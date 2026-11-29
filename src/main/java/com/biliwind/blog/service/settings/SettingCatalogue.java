@@ -120,6 +120,7 @@ public final class SettingCatalogue {
         add(definitions, gamification());
         add(definitions, dailyCheckInRewards());
         add(definitions, googleAdsense());
+        add(definitions, mofhHosting());
         return Map.copyOf(definitions);
     }
 
@@ -805,6 +806,57 @@ public final class SettingCatalogue {
         value.put("collapseUnfilled", true);
         value.put("blocks", "[]");
         return definition(SettingKey.GOOGLE_ADSENSE, value, "advertising", schema, "Google AdSense 广告、懒加载与广告块设置");
+    }
+
+    private static SettingDefinition mofhHosting() {
+        ObjectNode schema = objectSchema();
+        ArrayNode fields = schema.putArray("fields");
+        fields.addObject().put("key", "enabled").put("label", "启用 MyOwnFreeHost 免费主机服务").put("widget", "switch")
+                .put("hint", "开启后仅对非 CN 区域（global/us/eu/jp/hk/tw）开放注册与管理功能。");
+        fields.addObject().put("key", "api_base_url").put("label", "MOFH API 基础地址").put("widget", "input")
+                .put("hint", "默认：https://panel.myownfreehost.net");
+        fields.addObject().put("key", "api_username").put("label", "API 用户名").put("widget", "input");
+        fields.addObject().put("key", "api_password").put("label", "API 密码").put("widget", "password");
+        fields.addObject().put("key", "default_plan").put("label", "默认主机套餐名称").put("widget", "input")
+                .put("hint", "与 MOFH Reseller Panel 中配置的套餐名称保持一致（通常为小写）。");
+        fields.addObject().put("key", "allowed_subdomains").put("label", "允许的免费二级域名后缀").put("widget", "tag_input")
+                .put("hint", "例如：example.com；用户可注册 xxx.example.com。");
+        fields.addObject().put("key", "allow_custom_domain").put("label", "允许绑定自有域名").put("widget", "switch");
+        fields.addObject().put("key", "nameservers").put("label", "DNS Nameservers").put("widget", "tag_input")
+                .put("hint", "展示给用户用于将自有域名 NS 指向您的 MOFH 节点。");
+        fields.addObject().put("key", "vpanel_url").put("label", "VistaPanel 控制面板地址").put("widget", "input")
+                .put("hint", "例如：https://cpanel.yourdomain.com；用于一键跳转/表单登录控制面板。");
+        fields.addObject().put("key", "ftp_host").put("label", "FTP 服务器地址").put("widget", "input");
+        fields.addObject().put("key", "mysql_host_hint").put("label", "MySQL 主机提示").put("widget", "input")
+                .put("hint", "例如：sqlXXX.byetcluster.com（可在 VistaPanel 查看实际节点）。");
+        fields.addObject().put("key", "max_accounts_per_user").put("label", "单用户最大主机数量").put("widget", "number");
+        fields.addObject().put("key", "require_verified_email").put("label", "注册主机要求已验证邮箱").put("widget", "switch");
+        fields.addObject().put("key", "callback_secret").put("label", "Webhook 回调密钥").put("widget", "password")
+                .put("hint", "在 MOFH 回调 URL 上附带 ?token=密钥，或通过 X-Mofh-Callback-Token 请求头校验。");
+        fields.addObject().put("key", "notice").put("label", "前台公告说明").put("widget", "textarea");
+
+        ObjectNode value = MAPPER.createObjectNode();
+        value.put("enabled", false);
+        value.put("api_base_url", "https://panel.myownfreehost.net");
+        value.put("api_username", "");
+        value.put("api_password", "");
+        value.put("default_plan", "");
+        value.putArray("allowed_subdomains");
+        value.put("allow_custom_domain", true);
+        ArrayNode ns = value.putArray("nameservers");
+        ns.add("ns1.byet.org");
+        ns.add("ns2.byet.org");
+        value.put("vpanel_url", "");
+        value.put("ftp_host", "ftpupload.net");
+        value.put("mysql_host_hint", "");
+        value.put("max_accounts_per_user", 3);
+        value.put("require_verified_email", true);
+        value.put("callback_secret", "");
+        value.put("notice", "");
+
+        return definition(SettingKey.MOFH_HOSTING, value, "hosting", schema,
+                "MyOwnFreeHost (MOFH) 免费主机 API 对接配置（仅对非 CN 区域开放）",
+                SettingLevel.CRITICAL, false, Set.of("api_password", "callback_secret"), RegionalKind.NONE);
     }
 
     private static SettingDefinition definition(SettingKey key, JsonNode defaultValue, String group,

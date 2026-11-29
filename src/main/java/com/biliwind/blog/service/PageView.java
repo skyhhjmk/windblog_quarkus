@@ -42,7 +42,8 @@ public enum PageView {
     USER_RESET_PASSWORD("user/reset-password.html", "user/reset-password.content.html"),
     USER_CENTER("user/center.html", "user/center.content.html"),
     OFFLINE("system/offline.html", "system/offline.content.html"),
-    PASSWORD("blog/password.html", "blog/password.content.html");
+    PASSWORD("blog/password.html", "blog/password.content.html"),
+    HOSTING("hosting/index.html", "hosting/index.content.html");
 
     private final String documentId;
     private final String fragmentId;

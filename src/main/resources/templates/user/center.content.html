@@ -65,6 +65,7 @@
                 </div>
             </section>
             {#if allowUserPostSubmission}<section class="border border-[var(--border)] bg-[var(--panel-bg)] p-5 sm:p-7"><div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><p class="text-xs font-bold uppercase tracking-[0.2em] text-[var(--accent)]">Mission board</p><h2 class="mt-1 text-xl font-black">分享你的新发现</h2><p class="mt-1 text-sm text-gray-400">发布文章、提交审核，和社区一起解锁更多内容。</p></div><button type="button" data-user-tab-target="posts" class="rounded-lg bg-[var(--accent)] px-4 py-2 text-sm font-bold text-[var(--accent-foreground)]">进入投稿工作台 →</button></div></section>{/if}
+            {#if config:mofhHostingVisible}<section class="border border-[var(--border)] bg-[var(--panel-bg)] p-5 sm:p-7"><div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><p class="text-xs font-bold uppercase tracking-[0.2em] text-[var(--accent)]">Cloud hosting</p><h2 class="mt-1 text-xl font-black">{i18n.t('common.hosting')}</h2><p class="mt-1 text-sm text-gray-400">{i18n.t('hosting.subtitle')}</p></div><a href="{languagePrefix}/hosting" class="rounded-lg bg-[var(--accent)] px-4 py-2 text-sm font-bold text-[var(--accent-foreground)]">进入主机控制台 →</a></div></section>{/if}
         </section>
 
         {#if allowUserPostSubmission}

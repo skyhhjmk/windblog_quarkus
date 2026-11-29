@@ -300,4 +300,11 @@ public class ConfigTemplateData {
     public static boolean internalLinkGraphEnabled() {
         return settings().flag(SettingKey.SEO, "internal_link_graph_enabled");
     }
+
+    public static boolean mofhHostingVisible() {
+        if (currentRegion() == BlogRegion.CN) {
+            return false;
+        }
+        return settings().flag(SettingKey.MOFH_HOSTING, "enabled");
+    }
 }

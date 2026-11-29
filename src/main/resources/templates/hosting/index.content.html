@@ -1,0 +1,236 @@
+<div id="pjax-content-root" data-seeray-layout-version="windblog-pjax-v1"
+     data-page-title="{i18n.t('hosting.title')}">
+{#if pjaxRequest}
+<template id="pjax-head-metadata">
+{#include fragments/head-metadata.html /}
+</template>
+{/if}
+    <div id="pjax-nav-path" class="hidden">{config:siteNavRoot} / hosting</div>
+    <div id="pjax-sidebar-html" class="hidden">
+        {#include sidebar/area.html area='default' /}
+    </div>
+
+    <section id="mofhHostingApp"
+             class="max-w-5xl mx-auto space-y-6"
+             data-logged-in="{#if loggedIn}true{#else}false{/if}"
+             data-email-verified="{#if emailVerified}true{#else}false{/if}"
+             data-require-verified-email="{#if mofhConfig.requireVerifiedEmail}true{#else}false{/if}"
+             data-configured="{#if mofhConfigured}true{#else}false{/if}"
+             data-allow-custom-domain="{#if mofhConfig.allowCustomDomain}true{#else}false{/if}"
+             data-max-accounts="{mofhConfig.maxAccountsPerUser}"
+             data-vpanel-url="{mofhConfig.vpanelUrl}"
+             data-ftp-host="{mofhConfig.ftpHost}"
+             data-language-prefix="{languagePrefix}">
+
+        <!-- Header -->
+        <header class="relative overflow-hidden rounded-2xl border border-border bg-card p-6 sm:p-8">
+            <div class="absolute -right-20 -top-24 h-64 w-64 rounded-full bg-accent/10 blur-3xl pointer-events-none"></div>
+            <div class="relative z-10 space-y-4">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-accent/10 border border-accent/20 text-accent text-xs font-mono">
+                    <span class="w-1.5 h-1.5 rounded-full bg-accent animate-pulse"></span>
+                    <span>MyOwnFreeHost · Non-CN Region</span>
+                </div>
+                <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                    <div>
+                        <h1 class="text-2xl sm:text-3xl font-black text-main tracking-tight">{i18n.t('hosting.title')}</h1>
+                        <p class="mt-2 text-xs sm:text-sm text-body max-w-2xl leading-relaxed">
+                            {i18n.t('hosting.subtitle')}
+                        </p>
+                    </div>
+                    {#if mofhConfig.vpanelUrl}
+                        <a href="{mofhConfig.vpanelUrl}" target="_blank" rel="noopener noreferrer"
+                           class="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-border bg-bg/60 text-xs font-semibold text-main hover:border-accent hover:text-accent transition-colors shrink-0">
+                            <span>VistaPanel</span>
+                            <span aria-hidden="true">↗</span>
+                        </a>
+                    {/if}
+                </div>
+
+                {#if mofhConfig.notice}
+                    <div class="rounded-xl border border-accent/30 bg-accent/5 px-4 py-3 text-xs sm:text-sm text-body">
+                        {mofhConfig.notice}
+                    </div>
+                {/if}
+
+                {#if !mofhConfigured}
+                    <div class="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs sm:text-sm text-amber-300">
+                        {i18n.t('hosting.not_configured')}
+                    </div>
+                {/if}
+
+                <!-- DNS & FTP Info Bar -->
+                <div class="grid gap-3 sm:grid-cols-3 pt-2">
+                    <div class="rounded-xl border border-border/80 bg-bg/60 p-3.5">
+                        <div class="text-[10px] font-mono uppercase tracking-wider text-meta mb-1.5">DNS Nameservers</div>
+                        <div class="flex flex-wrap gap-1.5">
+                            {#for ns in nameservers}
+                                <button type="button" data-copy-text="{ns}"
+                                        class="px-2 py-0.5 rounded-md border border-border bg-card text-xs font-mono text-main hover:border-accent hover:text-accent transition-colors"
+                                        title="点击复制">
+                                    {ns}
+                                </button>
+                            {/for}
+                        </div>
+                    </div>
+                    <div class="rounded-xl border border-border/80 bg-bg/60 p-3.5">
+                        <div class="text-[10px] font-mono uppercase tracking-wider text-meta mb-1.5">FTP Host</div>
+                        <button type="button" data-copy-text="{mofhConfig.ftpHost}"
+                                class="text-xs font-mono text-main hover:text-accent transition-colors" title="点击复制">
+                            {mofhConfig.ftpHost}
+                        </button>
+                    </div>
+                    <div class="rounded-xl border border-border/80 bg-bg/60 p-3.5">
+                        <div class="text-[10px] font-mono uppercase tracking-wider text-meta mb-1.5">Hosting Plan &amp; Quota</div>
+                        <div class="text-xs font-mono text-main">
+                            {#if mofhConfig.defaultPlan}{mofhConfig.defaultPlan}{#else}default{/if}
+                            <span class="text-meta">· Max {mofhConfig.maxAccountsPerUser} / user</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Domain Availability Checker -->
+        <section class="rounded-2xl border border-border bg-card p-6 space-y-4">
+            <div>
+                <p class="text-[10px] font-bold uppercase tracking-[0.2em] text-accent">Domain Check</p>
+                <h2 class="mt-1 text-lg font-bold text-main">{i18n.t('hosting.check_title')}</h2>
+                <p class="mt-1 text-xs text-meta">{i18n.t('hosting.check_desc')}</p>
+            </div>
+            <form id="mofhDomainCheckForm" class="flex flex-col sm:flex-row gap-3">
+                <div class="flex-1 flex flex-col sm:flex-row gap-2">
+                    <input id="mofhCheckPrefixInput" type="text" required
+                           placeholder="{#if allowedSubdomains.isEmpty}mysite.com{#else}输入子域名前缀或完整域名{/if}"
+                           class="flex-1 rounded-xl border border-border bg-input-bg px-3.5 py-2.5 text-sm text-main placeholder:text-meta/70 focus:outline-none focus:border-accent" />
+                    {#if !allowedSubdomains.isEmpty}
+                        <select id="mofhCheckSuffixSelect"
+                                class="rounded-xl border border-border bg-input-bg px-3 py-2.5 text-sm text-main focus:outline-none focus:border-accent">
+                            {#for sub in allowedSubdomains}
+                                <option value=".{sub}">.{sub}</option>
+                            {/for}
+                            {#if mofhConfig.allowCustomDomain}
+                                <option value="">自有域名（完整输入）</option>
+                            {/if}
+                        </select>
+                    {/if}
+                </div>
+                <button type="submit" id="mofhCheckBtn"
+                        class="px-5 py-2.5 rounded-xl bg-accent text-[var(--accent-foreground)] text-sm font-bold hover:opacity-90 transition-opacity shrink-0">
+                    {i18n.t('hosting.check_btn')}
+                </button>
+            </form>
+            <div id="mofhCheckResult" class="hidden rounded-xl border px-4 py-3 text-xs sm:text-sm"></div>
+        </section>
+
+        <!-- Create Hosting Account -->
+        <section class="rounded-2xl border border-border bg-card p-6 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                <div>
+                    <p class="text-[10px] font-bold uppercase tracking-[0.2em] text-accent">Provisioning</p>
+                    <h2 class="mt-1 text-lg font-bold text-main">{i18n.t('hosting.create_title')}</h2>
+                </div>
+                <span id="mofhQuotaBadge" class="text-xs font-mono text-meta"></span>
+            </div>
+
+            {#if !loggedIn}
+                <div class="rounded-xl border border-border bg-bg/60 p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                    <div class="text-sm text-body">
+                        {i18n.t('hosting.login_required')}
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <a href="{languagePrefix}/user/login?redirect=/hosting"
+                           class="px-4 py-2 rounded-xl bg-accent text-[var(--accent-foreground)] text-xs font-bold">
+                            {i18n.t('common.login')}
+                        </a>
+                        <a href="{languagePrefix}/user/register?redirect=/hosting"
+                           class="px-4 py-2 rounded-xl border border-border text-xs font-semibold text-main hover:border-accent">
+                            {i18n.t('common.register')}
+                        </a>
+                    </div>
+                </div>
+            {#else}
+                {#if mofhConfig.requireVerifiedEmail && !emailVerified}
+                    <div class="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs sm:text-sm text-amber-300 flex flex-wrap items-center justify-between gap-2">
+                        <span>{i18n.t('hosting.email_verify_required')}</span>
+                        <a href="{languagePrefix}/user/center" class="underline font-semibold">前往个人中心 →</a>
+                    </div>
+                {/if}
+                <form id="mofhCreateAccountForm" class="space-y-4">
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <div>
+                            <label for="mofhCreateDomainPrefix" class="block text-xs text-meta mb-1.5">域名 / 子域名前缀</label>
+                            <div class="flex gap-2">
+                                <input id="mofhCreateDomainPrefix" type="text" required
+                                       placeholder="{#if allowedSubdomains.isEmpty}example.com{#else}myblog{/if}"
+                                       class="flex-1 min-w-0 rounded-xl border border-border bg-input-bg px-3.5 py-2 text-sm text-main focus:outline-none focus:border-accent" />
+                                {#if !allowedSubdomains.isEmpty}
+                                    <select id="mofhCreateDomainSuffix"
+                                            class="rounded-xl border border-border bg-input-bg px-3 py-2 text-sm text-main focus:outline-none focus:border-accent">
+                                        {#for sub in allowedSubdomains}
+                                            <option value=".{sub}">.{sub}</option>
+                                        {/for}
+                                        {#if mofhConfig.allowCustomDomain}
+                                            <option value="">自有域名</option>
+                                        {/if}
+                                    </select>
+                                {/if}
+                            </div>
+                        </div>
+                        <div>
+                            <label for="mofhCreateLabel" class="block text-xs text-meta mb-1.5">主机备注名称（可选）</label>
+                            <input id="mofhCreateLabel" type="text" maxlength="100" placeholder="例如：个人测试站"
+                                   class="w-full rounded-xl border border-border bg-input-bg px-3.5 py-2 text-sm text-main focus:outline-none focus:border-accent" />
+                        </div>
+                    </div>
+
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <div>
+                            <label for="mofhCreatePassword" class="block text-xs text-meta mb-1.5">控制面板与 FTP 密码（8-15 位字母数字）</label>
+                            <div class="flex gap-2">
+                                <input id="mofhCreatePassword" type="text" required minlength="8" maxlength="15"
+                                       pattern="[A-Za-z0-9]{8,15}" placeholder="8-15位字母或数字"
+                                       class="flex-1 rounded-xl border border-border bg-input-bg px-3.5 py-2 text-sm font-mono text-main focus:outline-none focus:border-accent" />
+                                <button type="button" id="mofhGeneratePasswordBtn"
+                                        class="px-3 py-2 rounded-xl border border-border text-xs font-semibold text-main hover:border-accent shrink-0">
+                                    随机生成
+                                </button>
+                            </div>
+                        </div>
+                        <div>
+                            <label for="mofhCreateEmail" class="block text-xs text-meta mb-1.5">联系邮箱</label>
+                            <input id="mofhCreateEmail" type="email" required value="{currentUser.email}"
+                                   class="w-full rounded-xl border border-border bg-input-bg px-3.5 py-2 text-sm text-main focus:outline-none focus:border-accent" />
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-3">
+                        <button type="submit" id="mofhCreateSubmitBtn"
+                                class="px-5 py-2.5 rounded-xl bg-accent text-[var(--accent-foreground)] text-sm font-bold hover:opacity-90 transition-opacity">
+                            {i18n.t('hosting.create_btn')}
+                        </button>
+                        <span class="text-xs text-meta">自有域名需提前将 NS 指向上述 Nameserver。</span>
+                    </div>
+                    <div id="mofhCreateFeedback" class="hidden rounded-xl border px-4 py-3 text-xs sm:text-sm"></div>
+                </form>
+            {/if}
+        </section>
+
+        <!-- My Hosting Accounts -->
+        {#if loggedIn}
+            <section class="rounded-2xl border border-border bg-card p-6 space-y-4">
+                <div class="flex items-center justify-between gap-3">
+                    <div>
+                        <p class="text-[10px] font-bold uppercase tracking-[0.2em] text-accent">Instances</p>
+                        <h2 class="mt-1 text-lg font-bold text-main">{i18n.t('hosting.accounts_title')}</h2>
+                    </div>
+                    <button type="button" id="mofhRefreshAccountsBtn"
+                            class="px-3.5 py-1.5 rounded-xl border border-border text-xs font-semibold text-main hover:border-accent">
+                        刷新列表
+                    </button>
+                </div>
+                <div id="mofhAccountsFeedback" class="hidden rounded-xl border px-4 py-3 text-xs sm:text-sm"></div>
+                <div id="mofhAccountsList" class="space-y-4 text-sm text-meta">正在加载主机列表…</div>
+            </section>
+        {/if}
+    </section>
+</div>

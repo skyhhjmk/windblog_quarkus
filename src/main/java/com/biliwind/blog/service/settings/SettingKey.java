@@ -28,7 +28,8 @@ public enum SettingKey {
     LEGAL_PRIVACY("legal_privacy"),
     GAMIFICATION("gamification"),
     DAILY_CHECK_IN_REWARDS("daily_check_in_rewards"),
-    GOOGLE_ADSENSE("google_adsense");
+    GOOGLE_ADSENSE("google_adsense"),
+    MOFH_HOSTING("mofh_hosting");
 
     private static final Map<String, SettingKey> BY_KEY = new HashMap<>();
 

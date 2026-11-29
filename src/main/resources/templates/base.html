@@ -642,6 +642,9 @@
             <div class="flex items-center gap-1 xl:gap-1.5 shrink-0">
                 <a href="{languagePrefix}/" class="px-2.5 xl:px-3 py-1.5 rounded-lg text-sm font-medium text-body hover:text-main hover:bg-hover-surface transition-all whitespace-nowrap shrink-0">{i18n.t('common.home')}</a>
                 <a href="{languagePrefix}/tools" class="px-2.5 xl:px-3 py-1.5 rounded-lg text-sm font-medium text-body hover:text-main hover:bg-hover-surface transition-all whitespace-nowrap shrink-0">{i18n.t('common.tools')}</a>
+                {#if config:mofhHostingVisible}
+                    <a href="{languagePrefix}/hosting" class="px-2.5 xl:px-3 py-1.5 rounded-lg text-sm font-medium text-body hover:text-main hover:bg-hover-surface transition-all whitespace-nowrap shrink-0">{i18n.t('common.hosting')}</a>
+                {/if}
                 <a href="{languagePrefix}/link" class="px-2.5 xl:px-3 py-1.5 rounded-lg text-sm font-medium text-body hover:text-main hover:bg-hover-surface transition-all whitespace-nowrap shrink-0">{i18n.t('common.links')}</a>
                 <a href="{languagePrefix}/tag" class="px-2.5 xl:px-3 py-1.5 rounded-lg text-sm font-medium text-body hover:text-main hover:bg-hover-surface transition-all whitespace-nowrap shrink-0">{i18n.t('common.tags')}</a>
                 <a href="{languagePrefix}/category" class="px-2.5 xl:px-3 py-1.5 rounded-lg text-sm font-medium text-body hover:text-main hover:bg-hover-surface transition-all whitespace-nowrap shrink-0">{i18n.t('common.categories')}</a>
@@ -775,6 +778,12 @@
                     <svg class="w-4 h-4 opacity-70 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
                     <span>{i18n.t('common.tools')}</span>
                 </a>
+                {#if config:mofhHostingVisible}
+                    <a href="{languagePrefix}/hosting" class="flex items-center gap-3 text-sm py-2.5 px-3 rounded-xl text-body hover:text-main hover:bg-hover-surface transition-colors font-medium">
+                        <svg class="w-4 h-4 opacity-70 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2"/></svg>
+                        <span>{i18n.t('common.hosting')}</span>
+                    </a>
+                {/if}
                 <a href="{languagePrefix}/link" class="flex items-center gap-3 text-sm py-2.5 px-3 rounded-xl text-body hover:text-main hover:bg-hover-surface transition-colors font-medium">
                     <svg class="w-4 h-4 opacity-70 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
                     <span>{i18n.t('common.links')}</span>
@@ -955,5 +964,6 @@
 <script src="/assets/vendor/asciinema-player/asciinema-player.min.js" defer></script>
 <script src="/assets/js/asciinema-block{assetMinSuffix}.js?v={assetVersion}" defer></script>
 <script src="/assets/js/relax-games{assetMinSuffix}.js?v={assetVersion}" defer></script>
+<script src="/assets/js/mofh-hosting{assetMinSuffix}.js?v={assetVersion}" defer></script>
 </body>
 </html>

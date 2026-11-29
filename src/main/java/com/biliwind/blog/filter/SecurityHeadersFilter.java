@@ -2,6 +2,7 @@ package com.biliwind.blog.filter;
 
 import com.biliwind.blog.context.CspNonceContext;
 import com.biliwind.blog.service.AnalyticsTrackingSettings;
+import com.biliwind.blog.service.mofh.MofhSettingsService;
 import com.biliwind.blog.service.security.SecurityHttpSettings;
 import com.biliwind.blog.service.settings.SettingKey;
 import com.biliwind.blog.service.settings.SettingsReader;
@@ -37,6 +38,9 @@ public class SecurityHeadersFilter implements ContainerResponseFilter {
 
     @Inject
     SettingsReader settings;
+
+    @Inject
+    MofhSettingsService mofhSettingsService;
 
     @Override
     public void filter(ContainerRequestContext requestContext, ContainerResponseContext responseContext) {
@@ -90,7 +94,9 @@ public class SecurityHeadersFilter implements ContainerResponseFilter {
                     + " https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net"
                     + " https://tpc.googlesyndication.com";
         }
-        String csp = "default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors "
+        String vpanelOrigin = mofhSettingsService == null ? "" : mofhSettingsService.vpanelOrigin();
+        String formAction = vpanelOrigin.isBlank() ? "'self'" : "'self' " + vpanelOrigin;
+        String csp = "default-src 'self'; object-src 'none'; base-uri 'self'; form-action " + formAction + "; frame-ancestors "
                 + frameAncestors + "; "
                 + "img-src " + imageSources + "; style-src 'self' 'nonce-" + nonce + "'; style-src-attr 'unsafe-inline'; "
                 + "script-src " + scriptSources + "; connect-src " + connectSources + "; font-src 'self'; "
