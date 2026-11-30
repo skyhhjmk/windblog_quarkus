@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{language ?: 'zh-CN'}">
+<html lang="{language ?: 'zh-CN'}" data-theme="{config:activeTheme}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -32,17 +32,8 @@
             }
         }
     </script>
-    <script nonce="{cspNonce}">
-        (function () {
-            const theme = localStorage.getItem('theme') || (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
-            if (theme === 'light') {
-                document.documentElement.classList.add('light');
-            }
-        })();
-    </script>
-
     <!-- Theme & UI Styles -->
-    <link rel="stylesheet" href="/assets/css/theme{assetMinSuffix}.css?v={assetVersion}"/>
+    {#include fragments/theme-bootstrap.html /}
     <link rel="stylesheet" href="/assets/css/ui{assetMinSuffix}.css?v={assetVersion}"/>
 
     <style nonce="{cspNonce}">
@@ -216,6 +207,7 @@
     </div>
 </div>
 
+<script src="/assets/js/theme-manager{assetMinSuffix}.js?v={assetVersion}" defer></script>
 <script src="/assets/js/ui{assetMinSuffix}.js?v={assetVersion}"></script>
 <script nonce="{cspNonce}">
     function copyTrackingText() {

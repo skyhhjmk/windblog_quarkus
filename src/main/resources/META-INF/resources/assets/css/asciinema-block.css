@@ -169,10 +169,6 @@
     background: var(--term-stage-bg, #0b0e14);
 }
 
-html.light .wb-asciinema-stage {
-    --term-stage-bg: #f8fafc;
-}
-
 .wb-asciinema-mount {
     width: 100%;
     max-width: 100%;
@@ -312,7 +308,7 @@ html.light .wb-asciinema-stage {
 .wb-asciinema-btn-final:hover,
 .wb-asciinema-btn-final.is-active {
     color: #059669;
-    html:not(.light) & {
+    html[data-theme="dark"] & {
         color: #34d399;
     }
     border-color: #10b981;

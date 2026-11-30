@@ -30,6 +30,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.ArrayList;
+import java.io.InputStream;
 
 @Path("/api/admin/settings")
 @Produces(MediaType.APPLICATION_JSON)
@@ -63,6 +64,12 @@ public class AdminSystemSettingsController {
 
     @Inject
     com.biliwind.blog.service.ai.AiProviderConfigService aiProviderConfigService;
+
+    @Inject
+    com.biliwind.blog.service.settings.ThemeRegistry themeRegistry;
+
+    @Inject
+    com.biliwind.blog.service.settings.ThemeFileService themeFileService;
 
     @Inject
     RoutingContext routingContext;
@@ -131,6 +138,16 @@ public class AdminSystemSettingsController {
 
         JsonNode newValue = mapper.valueToTree(configValueObj);
         newValue = settings.mergeSecretValues(SettingKey.fromKey(setting.configKey), setting.configValue, newValue);
+
+        // appearance.themes 校验：activeTheme 必须是已知且启用的主题；
+        // customThemes 的 id 限格式、cssUrl 必须同源白名单、enabled 布尔。不合规 400。
+        if (SettingKey.APPEARANCE.key().equals(setting.configKey)) {
+            String invalid = validateThemes(newValue);
+            if (invalid != null) {
+                return Response.status(Response.Status.BAD_REQUEST)
+                        .entity(Map.of("success", false, "message", invalid)).build();
+            }
+        }
         Object reasonObj = body.get("reason");
         String reason = null;
         if (reasonObj != null) {
@@ -314,6 +331,200 @@ public class AdminSystemSettingsController {
         com.biliwind.blog.service.security.ClientIpResolver.ClientIpResolution resolution = clientIpResolver.resolve(remoteIp, headerValue);
         return Response.ok(Map.of("success", true, "data", resolution)).build();
     }
+    /**
+     *appearance.themes 校验：activeTheme 必须通过 ThemeRegistry 校验（未知/禁用回退 dark 由
+     * registry 兜底，但显式提交非法值时直接 400，避免静默写坏注册表）；
+     * customThemes 的 id 限 ^[a-z0-9-]{1,32}$，cssUrl 必须同源 http(s) 且路径在 /assets/ 或
+     * uploads 白名单内，enabled 必须布尔。返回 null 表示通过，否则为错误消息。
+     */
+    private String validateThemes(JsonNode value) {
+        JsonNode themes = value == null ? null : value.get("themes");
+        if (themes == null || themes.isNull()) {
+            return null; // mergeMissingObjectFields 会在读取侧补默认
+        }
+        JsonNode active = themes.get("activeTheme");
+        if (active != null && !active.isNull()) {
+            if (!active.isTextual() || active.asText().isBlank()) {
+                return "themes.activeTheme 必须是非空字符串";
+            }
+            com.biliwind.blog.service.settings.ThemeRegistry registry =
+                    com.biliwind.blog.service.settings.ThemeRegistry.injected();
+            if (registry != null && registry.list(settings).stream()
+                    .noneMatch(entry -> entry.id().equals(active.asText().trim()) && entry.enabled())) {
+                return "themes.activeTheme 不是已知或已启用的主题：" + active.asText();
+            }
+        }
+        JsonNode customs = themes.get("customThemes");
+        if (customs == null || customs.isNull() || !customs.isArray()) {
+            return null;
+        }
+        for (JsonNode node : customs) {
+            if (node == null || node.isNull()) continue;
+            JsonNode idNode = node.get("id");
+            if (idNode == null || !idNode.isTextual()
+                    || !idNode.asText().matches("^[a-z0-9-]{1,32}$")) {
+                return "customThemes[].id 必须匹配 ^[a-z0-9-]{1,32}$";
+            }
+            JsonNode urlNode = node.get("cssUrl");
+            if (urlNode != null && !urlNode.isNull()) {
+                if (!urlNode.isTextual()) return "customThemes[].cssUrl 必须是字符串";
+                String message = validateSameOriginAssetUrl(urlNode.asText());
+                if (message != null) return "customThemes[].cssUrl " + message;
+            }
+            JsonNode enabledNode = node.get("enabled");
+            if (enabledNode != null && !enabledNode.isNull() && !enabledNode.isBoolean()) {
+                return "customThemes[].enabled 必须是布尔值";
+            }
+        }
+        return null;
+    }
+
+    private String validateSameOriginAssetUrl(String raw) {
+        try {
+            java.net.URI uri = java.net.URI.create(raw.trim());
+            String scheme = uri.getScheme();
+            String host = uri.getHost();
+            if (host == null || uri.getUserInfo() != null
+                    || !("https".equalsIgnoreCase(scheme) || "http".equalsIgnoreCase(scheme))) {
+                return "必须是 http(s) URL";
+            }
+            String path = uri.getPath() == null ? "" : uri.getPath();
+            if (!path.startsWith("/assets/") && !path.startsWith("/uploads/")) {
+                return "路径必须在 /assets/ 或 /uploads/ 白名单内";
+            }
+            return null;
+        } catch (IllegalArgumentException e) {
+            return "格式非法：" + e.getMessage();
+        }
+    }
+
+    // ==================== 主题管理（Theme Registry） ====================
+
+    @GET
+    @Path("/themes")
+    @SecurityRequirement(name = "adminBearerAuth")
+    @Operation(summary = "列出可用主题（内置 + DB 自定义 + 文件系统扫描）")
+    public Response listThemes() {
+        List<com.biliwind.blog.service.settings.ThemeRegistry.ThemeEntry> entries = themeRegistry.list(settings);
+        String active = themeRegistry.validateActive(settings, activeThemeFromDb());
+        List<Map<String, Object>> data = new ArrayList<>();
+        for (com.biliwind.blog.service.settings.ThemeRegistry.ThemeEntry entry : entries) {
+            Map<String, Object> row = new HashMap<>();
+            row.put("id", entry.id());
+            row.put("label", entry.label() == null ? entry.id() : entry.label());
+            row.put("builtin", entry.builtin());
+            row.put("enabled", entry.enabled());
+            row.put("cssUrl", entry.cssUrl());
+            row.put("isDefault", com.biliwind.blog.service.settings.ThemeRegistry.DARK.equalsIgnoreCase(entry.id()));
+            row.put("active", entry.id().equals(active));
+            data.add(row);
+        }
+        return Response.ok(Map.of("success", true, "activeTheme", active, "data", data)).build();
+    }
+
+    @POST
+    @Path("/themes/scan")
+    @SecurityRequirement(name = "adminBearerAuth")
+    @Operation(summary = "强制重新扫描主题文件系统并刷新注册表")
+    public Response scanThemes() {
+        themeRegistry.invalidateScan();
+        List<com.biliwind.blog.service.settings.ThemeRegistry.ThemeEntry> entries = themeRegistry.list(settings);
+        List<Map<String, Object>> data = new ArrayList<>();
+        for (com.biliwind.blog.service.settings.ThemeRegistry.ThemeEntry e : entries) {
+            data.add(Map.of(
+                    "id", e.id(),
+                    "label", e.label() == null ? e.id() : e.label(),
+                    "builtin", e.builtin(),
+                    "enabled", e.enabled(),
+                    "cssUrl", e.cssUrl() == null ? "" : e.cssUrl(),
+                    "isDefault", com.biliwind.blog.service.settings.ThemeRegistry.DARK.equalsIgnoreCase(e.id())));
+        }
+        return Response.ok(Map.of("success", true, "count", entries.size(), "data", data)).build();
+    }
+
+    @POST
+    @Path("/themes/upload")
+    @Consumes(MediaType.MULTIPART_FORM_DATA)
+    @SecurityRequirement(name = "adminBearerAuth")
+    @Operation(summary = "上传主题 CSS 文件（写入 uploads/themes/{id}.css）")
+    public Response uploadTheme(@FormParam("id") String id,
+                                @FormParam("file") InputStream fileStream) {
+        if (id == null || id.isBlank()) {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(Map.of("success", false, "message", "缺少主题 id")).build();
+        }
+        byte[] bytes;
+        try {
+            bytes = fileStream.readAllBytes();
+        } catch (Exception e) {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(Map.of("success", false, "message", "文件读取失败")).build();
+        }
+        String invalid = themeFileService.uploadTheme(id.trim(), bytes);
+        if (invalid != null) {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(Map.of("success", false, "message", invalid)).build();
+        }
+        themeRegistry.invalidateScan();
+        auditService.log("system_setting", "appearance", "theme_upload", null,
+                Map.of("themeId", id.trim()));
+        return Response.ok(Map.of("success", true, "message", "主题已上传并生效")).build();
+    }
+
+    @DELETE
+    @Path("/themes/{id}")
+    @SecurityRequirement(name = "adminBearerAuth")
+    @Operation(summary = "删除主题（默认主题与内置主题不可删除）")
+    public Response deleteTheme(@PathParam("id") String id) {
+        String invalid = themeFileService.deleteTheme(id);
+        if (invalid != null) {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(Map.of("success", false, "message", invalid)).build();
+        }
+        themeRegistry.invalidateScan();
+        auditService.log("system_setting", "appearance", "theme_delete", null,
+                Map.of("themeId", id));
+        return Response.ok(Map.of("success", true, "message", "主题已删除")).build();
+    }
+
+    @POST
+    @Path("/themes/{id}/activate")
+    @SecurityRequirement(name = "adminBearerAuth")
+    @Operation(summary = "激活主题（未知/禁用/文件缺失自动回退默认主题）")
+    @Transactional
+    public Response activateTheme(@PathParam("id") String id) {
+        String resolved = themeRegistry.validateActive(settings, id);
+        if (com.biliwind.blog.service.settings.ThemeRegistry.DARK.equals(resolved)
+                && id != null && !com.biliwind.blog.service.settings.ThemeRegistry.DARK.equalsIgnoreCase(id.trim())) {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(Map.of("success", false, "message",
+                            "主题不存在、已禁用或样式文件缺失，无法激活")).build();
+        }
+        SystemSetting setting = SystemSetting.findByKey(SettingKey.APPEARANCE.key());
+        if (setting == null) {
+            return Response.status(Response.Status.NOT_FOUND).build();
+        }
+        JsonNode themes = setting.configValue.get("themes");
+        if (themes == null || !themes.isObject()) {
+            return Response.status(Response.Status.CONFLICT)
+                    .entity(Map.of("success", false, "message", "appearance.themes 配置缺失")).build();
+        }
+        ((ObjectNode) themes).put("activeTheme", resolved);
+        setting.persist();
+        configChangedEvent.fire(new ConfigChangedEvent(SettingKey.APPEARANCE.key(), setting.configValue));
+        auditService.log("system_setting", String.valueOf(setting.id), "theme_activate", null,
+                Map.of("activeTheme", resolved));
+        return Response.ok(Map.of("success", true, "message", "主题已激活",
+                "data", Map.of("activeTheme", resolved))).build();
+    }
+
+    private String activeThemeFromDb() {
+        JsonNode value = settings.object(SettingKey.APPEARANCE);
+        JsonNode themes = value == null ? null : value.get("themes");
+        return themes == null ? com.biliwind.blog.service.settings.ThemeRegistry.DARK
+                : themes.path("activeTheme").asText(com.biliwind.blog.service.settings.ThemeRegistry.DARK);
+    }
+
     private Map<String, Object> sanitizeForAudit(String key, JsonNode value) {
         Map<String, Object> result = new HashMap<>();
         result.put("key", key);

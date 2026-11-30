@@ -1242,13 +1242,11 @@ button:disabled {
     letter-spacing: .04em;
 }
 
-@media (prefers-color-scheme: dark) {
-    :root:not(.light) .windblog-pagination {
-        --pagination-surface: #151b24;
-        --pagination-border: #303b4a;
-        --pagination-ink: #e4e9f0;
-        --pagination-muted: #8491a2;
-    }
+html[data-theme="dark"] .windblog-pagination {
+    --pagination-surface: #151b24;
+    --pagination-border: #303b4a;
+    --pagination-ink: #e4e9f0;
+    --pagination-muted: #8491a2;
 }
 
 @media (max-width: 700px) {

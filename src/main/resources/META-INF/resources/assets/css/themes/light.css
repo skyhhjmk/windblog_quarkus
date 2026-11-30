@@ -1,0 +1,182 @@
+/*
+ * Light theme — variable overrides + theme-scoped component rules.
+ * Migrated verbatim from theme.css (the `.light { ... }` variable block and the
+ * `.light .xxx` scoped rules). theme.css keeps only the dark :root defaults and
+ * theme-agnostic component rules; this sheet is loaded only while light is the
+ * active theme, so it is absent from the DOM, the network, and the CSSOM for
+ * every other theme.
+ *
+ * Both selectors are written out: `.light` keeps the in-repo JS call sites that
+ * read the class working today, `html[data-theme="light"]` is the migration
+ * anchor for the second phase, after which the `.light` pair can be deleted.
+ */
+.light {
+    /* Light Theme Overrides - Clean Paper Aesthetic */
+    --bg: #f8fafc;
+    --bg-rgb: 248, 250, 252;
+    --bg-channels: 248 250 252;
+    --card-bg: #ffffff;
+    --card-bg-channels: 255 255 255;
+    --panel-bg: var(--card-bg);
+    --input-bg: #f1f5f9;
+    --input-bg-channels: 241 245 249;
+    --border: rgba(15, 23, 42, 0.08);
+    --border-channels: 15 23 42;
+    --border-alpha: 0.08;
+    --border-hover: rgba(15, 23, 42, 0.16);
+    --card-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.04), 0 4px 16px -2px rgba(15, 23, 42, 0.04);
+    --card-hover-shadow: 0 10px 25px -4px rgba(15, 23, 42, 0.08), 0 0 0 1px rgba(15, 23, 42, 0.12);
+    --text-main: #0f172a;
+    --text-main-channels: 15 23 42;
+    --fg: var(--text-main);
+    --text-body: #334155;
+    --text-body-channels: 51 65 85;
+    --text-meta: #64748b;
+    --text-meta-channels: 100 116 139;
+    --text-muted: #64748b;
+    --accent: #0284c7;
+    --accent-rgb: 2, 132, 199;
+    --accent-channels: 2 132 199;
+    --accent-dim: rgba(2, 132, 199, 0.1);
+    --accent-foreground: #ffffff;
+    --accent-line: rgba(2, 132, 199, 0.2);
+    --card-hover: rgba(15, 23, 42, 0.015);
+    --hover-surface: rgba(15, 23, 42, 0.06);
+    --placeholder: rgba(15, 23, 42, 0.35);
+    --glass-bg: rgba(255, 255, 255, 0.85);
+    --glass-border: rgba(15, 23, 42, 0.08);
+    --overlay-bg: rgba(15, 23, 42, 0.4);
+    --inset-bg: #f1f5f9;
+    --inset-border: #e2e8f0;
+    --tag-bg: #f0f9ff;
+    --tag-bg-hover: #e0f2fe;
+    --tag-text: #0369a1;
+    --tag-border: #bae6fd;
+    --image-placeholder-base: #f0fdf4;
+    --image-placeholder-sheen: rgba(2, 132, 199, 0.3);
+    --image-placeholder-border: rgba(2, 132, 199, 0.7);
+    --image-placeholder-stripe: rgba(2, 132, 199, 0.1);
+}
+
+/* data-theme migration anchor — same variables, same values. */
+html[data-theme="light"] {
+    --bg: #f8fafc;
+    --bg-rgb: 248, 250, 252;
+    --bg-channels: 248 250 252;
+    --card-bg: #ffffff;
+    --card-bg-channels: 255 255 255;
+    --panel-bg: var(--card-bg);
+    --input-bg: #f1f5f9;
+    --input-bg-channels: 241 245 249;
+    --border: rgba(15, 23, 42, 0.08);
+    --border-channels: 15 23 42;
+    --border-alpha: 0.08;
+    --border-hover: rgba(15, 23, 42, 0.16);
+    --card-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.04), 0 4px 16px -2px rgba(15, 23, 42, 0.04);
+    --card-hover-shadow: 0 10px 25px -4px rgba(15, 23, 42, 0.08), 0 0 0 1px rgba(15, 23, 42, 0.12);
+    --text-main: #0f172a;
+    --text-main-channels: 15 23 42;
+    --fg: var(--text-main);
+    --text-body: #334155;
+    --text-body-channels: 51 65 85;
+    --text-meta: #64748b;
+    --text-meta-channels: 100 116 139;
+    --text-muted: #64748b;
+    --accent: #0284c7;
+    --accent-rgb: 2, 132, 199;
+    --accent-channels: 2 132 199;
+    --accent-dim: rgba(2, 132, 199, 0.1);
+    --accent-foreground: #ffffff;
+    --accent-line: rgba(2, 132, 199, 0.2);
+    --card-hover: rgba(15, 23, 42, 0.015);
+    --hover-surface: rgba(15, 23, 42, 0.06);
+    --placeholder: rgba(15, 23, 42, 0.35);
+    --glass-bg: rgba(255, 255, 255, 0.85);
+    --glass-border: rgba(15, 23, 42, 0.08);
+    --overlay-bg: rgba(15, 23, 42, 0.4);
+    --inset-bg: #f1f5f9;
+    --inset-border: #e2e8f0;
+    --tag-bg: #f0f9ff;
+    --tag-bg-hover: #e0f2fe;
+    --tag-text: #0369a1;
+    --tag-border: #bae6fd;
+    --image-placeholder-base: #f0fdf4;
+    --image-placeholder-sheen: rgba(2, 132, 199, 0.3);
+    --image-placeholder-border: rgba(2, 132, 199, 0.7);
+    --image-placeholder-stripe: rgba(2, 132, 199, 0.1);
+}
+
+/* Theme-scoped component rules, migrated verbatim from theme.css. */
+.light .code-block-wrapper {
+    background: #f8fafc;
+    border-color: rgba(15, 23, 42, 0.12);
+    box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.06), 0 0 0 1px rgba(15, 23, 42, 0.08);
+}
+
+.light .code-block-wrapper:hover {
+    border-color: rgba(15, 23, 42, 0.2);
+    box-shadow: 0 8px 28px -4px rgba(15, 23, 42, 0.1), 0 0 0 1px rgba(15, 23, 42, 0.14);
+}
+
+.light .code-block-header {
+    background: rgba(15, 23, 42, 0.035);
+    border-bottom-color: rgba(15, 23, 42, 0.08);
+}
+
+.light .code-block-expand-overlay {
+    background: linear-gradient(to bottom, rgba(248, 250, 252, 0) 0%, rgba(248, 250, 252, 0.92) 75%, #f8fafc 100%);
+}
+
+.light .prose pre {
+    color: #1e293b;
+}
+
+.light .prose pre:not([data-code-decorated="true"]) {
+    background: #f8fafc !important;
+    border-color: rgba(15, 23, 42, 0.12) !important;
+}
+
+.light mark {
+    background: rgba(250, 204, 21, 0.3);
+    color: #713f12;
+}
+
+.light .badge-ai {
+    background: rgba(2, 132, 199, 0.08);
+    border-color: rgba(2, 132, 199, 0.2);
+    color: #0284c7;
+}
+
+.light .badge-category {
+    background: #f0f9ff;
+    color: #0284c7;
+    border-color: #bae6fd;
+}
+
+.light .badge-category:hover {
+    background: #e0f2fe;
+    border-color: #7dd3fc;
+}
+
+.light .badge-tag {
+    background: var(--tag-bg);
+    color: var(--tag-text);
+    border-color: var(--tag-border);
+}
+
+.light .badge-tag:hover {
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+}
+
+.light .comment-feedback-error {
+    color: #b91c1c;
+}
+
+.light .comment-feedback-success {
+    color: #047857;
+}
+
+/* Migrated from asciinema-block.css (component falls back to var(--term-stage-bg)). */
+.light .wb-asciinema-stage {
+    --term-stage-bg: #f8fafc;
+}

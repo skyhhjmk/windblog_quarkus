@@ -287,6 +287,45 @@ public class ConfigTemplateData {
         return settings().text(SettingKey.APPEARANCE, "theme_color");
     }
 
+    /**
+     * 当前激活主题 id，经 ThemeRegistry 校验（未知或禁用主题回退 dark）。
+     * 服务端据此渲染 <html data-theme> 与激活主题的 stylesheet link，保证首屏零闪烁。
+     */
+    public static String activeTheme() {
+        String requested = appearanceThemes().path("activeTheme").asText("");
+        try {
+            com.biliwind.blog.service.settings.ThemeRegistry registry =
+                    Arc.container().instance(com.biliwind.blog.service.settings.ThemeRegistry.class).get();
+            if (registry != null) {
+                return registry.validateActive(settings(), requested);
+            }
+        } catch (RuntimeException ignored) {
+            // 无容器（单元测试）场景回退 dark
+        }
+        return "dark";
+    }
+
+    /**
+     * 合并后的主题注册表 manifest（公开字段），供公开端点 / 前端扩展使用。
+     */
+    public static String themeManifest() {
+        try {
+            com.biliwind.blog.service.settings.ThemeRegistry registry =
+                    Arc.container().instance(com.biliwind.blog.service.settings.ThemeRegistry.class).get();
+            if (registry != null) {
+                return registry.manifestJson(settings());
+            }
+        } catch (RuntimeException ignored) {
+            // 无容器场景返回空注册表
+        }
+        return "{\"activeTheme\":\"dark\",\"themes\":[]}";
+    }
+
+    private static com.fasterxml.jackson.databind.JsonNode appearanceThemes() {
+        com.fasterxml.jackson.databind.JsonNode value = settings().object(SettingKey.APPEARANCE);
+        return value == null ? com.fasterxml.jackson.databind.node.MissingNode.getInstance() : value.get("themes");
+    }
+
     public static String social(String platform) {
         return settings().text(SettingKey.SOCIAL_LINKS, platform);
     }

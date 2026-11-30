@@ -257,12 +257,21 @@ public final class SettingCatalogue {
                     .put("hint", "可选；留空时自动继承默认 Favicon 并按当前区域自动切换 CDN/域名。");
         }
         fields.addObject().put("key", "theme_color").put("label", "主题色").put("widget", "input");
+        fields.addObject()
+                .put("key", "themes")
+                .put("label", "主题注册表")
+                .put("widget", "hidden_json")
+                .put("hint", "内置主题（dark/light）由 ThemeRegistry 提供；自定义主题可在此扩展，"
+                        + "每项 {id,label,cssUrl,enabled}，cssUrl 必须同源且指向 /assets/ 或 uploads。");
 
         ObjectNode value = MAPPER.createObjectNode();
         value.put("logo_url", "");
         value.put("favicon_url", "");
         value.putObject("favicon_url_regions");
         value.put("theme_color", "#1A1A1A");
+        ObjectNode themes = value.putObject("themes");
+        themes.put("activeTheme", ThemeRegistry.DARK);
+        themes.putArray("customThemes");
         return withRegion(definition(SettingKey.APPEARANCE, value, "外观设置", schema, "外观样式设置"),
                 RegionalKind.FAVICON);
     }

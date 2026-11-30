@@ -234,20 +234,27 @@
             });
         }
 
-        // Theme Toggle Logic
+        // Theme Toggle Logic — delegates to theme-manager.js (window.WindBlogTheme),
+        // which owns sheet loading/unloading, reference counting, the 260ms
+        // transition and the `.light` mirror. These helpers stay as thin
+        // compatibility wrappers so existing call sites keep working.
         const themeToggles = document.querySelectorAll('.theme-toggle');
-        const darkIcons = document.querySelectorAll('.theme-icon-dark');
-        const lightIcons = document.querySelectorAll('.theme-icon-light');
-        const themeColorMeta = document.querySelector('meta[name="theme-color"]');
         const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-        let themeTransitionTimer = null;
 
         function updateThemeUI() {
+            if (window.WindBlogTheme && typeof window.WindBlogTheme.syncToggleIcons === 'function') {
+                window.WindBlogTheme.syncToggleIcons();
+                return;
+            }
+            // Fallback when theme-manager failed to load.
             const isLight = document.documentElement.classList.contains('light');
-            darkIcons.forEach(icon => isLight ? icon.classList.add('hidden') : icon.classList.remove('hidden'));
-            lightIcons.forEach(icon => isLight ? icon.classList.remove('hidden') : icon.classList.add('hidden'));
+            document.querySelectorAll('.theme-icon-dark').forEach(icon =>
+                isLight ? icon.classList.add('hidden') : icon.classList.remove('hidden'));
+            document.querySelectorAll('.theme-icon-light').forEach(icon =>
+                isLight ? icon.classList.remove('hidden') : icon.classList.add('hidden'));
             const colorSchemeMeta = document.getElementById('color-scheme-meta');
             if (colorSchemeMeta) colorSchemeMeta.setAttribute('content', isLight ? 'light' : 'dark');
+            const themeColorMeta = document.querySelector('meta[name="theme-color"]');
             if (themeColorMeta) {
                 const pageBackground = window.getComputedStyle(document.documentElement)
                     .getPropertyValue('--bg').trim();
@@ -256,20 +263,24 @@
         }
 
         function applyTheme(isLight) {
+            if (window.WindBlogTheme && typeof window.WindBlogTheme.switchTheme === 'function') {
+                window.WindBlogTheme.switchTheme(isLight ? 'light' : 'dark');
+                return;
+            }
+            // Fallback when theme-manager failed to load.
             const root = document.documentElement;
             if (!prefersReducedMotion.matches) {
                 root.classList.add('theme-transitioning');
-                window.clearTimeout(themeTransitionTimer);
-                themeTransitionTimer = window.setTimeout(() => {
-                    root.classList.remove('theme-transitioning');
-                }, 260);
+                window.setTimeout(() => root.classList.remove('theme-transitioning'), 260);
             }
             root.classList.toggle('light', isLight);
             localStorage.setItem('theme', isLight ? 'light' : 'dark');
             updateThemeUI();
         }
 
-        if (themeToggles.length > 0) {
+        if (themeToggles.length > 0 && window.WindBlogTheme && typeof window.WindBlogTheme.bindToggles === 'function') {
+            window.WindBlogTheme.bindToggles();
+        } else if (themeToggles.length > 0) {
             updateThemeUI();
             themeToggles.forEach(btn => {
                 btn.addEventListener('click', () => {

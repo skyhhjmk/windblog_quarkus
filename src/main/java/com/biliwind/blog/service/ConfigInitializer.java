@@ -3,6 +3,8 @@ package com.biliwind.blog.service;
 import com.biliwind.blog.model.SystemSetting;
 import com.biliwind.blog.service.settings.SettingCatalogue;
 import com.biliwind.blog.service.settings.SettingDefinition;
+import com.biliwind.blog.service.settings.SettingsReader;
+import com.biliwind.blog.service.settings.ThemeRegistry;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.quarkus.runtime.StartupEvent;
@@ -26,6 +28,9 @@ public class ConfigInitializer {
 
     @Inject
     ConfigManager configManager;
+
+    @Inject
+    SettingsReader settingsReader;
 
     void onStart(@Observes StartupEvent ignored) {
         LOG.info("Syncing system setting definitions...");
@@ -76,6 +81,29 @@ public class ConfigInitializer {
                         if ("/logo.png".equals(setting.configValue.path("logo_url").asText())) {
                             ((ObjectNode) setting.configValue).put("logo_url", "");
                             defaultValueChanged = true;
+                        }
+                        // 存量行缺 themes 或 activeTheme 缺失/非法时回填 dark，
+                        // 与 favicon/logo 回填同风格。校验委托 ThemeRegistry，
+                        // 保证非法激活值与运行时 validateActive 行为一致。
+                        JsonNode themesNode = setting.configValue.get("themes");
+                        if (themesNode == null || !themesNode.isObject()
+                                || themesNode.path("activeTheme").isMissingNode()
+                                || themesNode.path("activeTheme").asText().isBlank()) {
+                            ObjectNode themes = ((ObjectNode) setting.configValue).putObject("themes");
+                            themes.put("activeTheme", ThemeRegistry.DARK);
+                            defaultValueChanged = true;
+                        } else {
+                            String resolved = new ThemeRegistry()
+                                    .validateActive(settingsReader,
+                                            themesNode.path("activeTheme").asText());
+                            if (!ThemeRegistry.DARK.equalsIgnoreCase(resolved)) {
+                                ((ObjectNode) themesNode).put("activeTheme", resolved);
+                                defaultValueChanged = true;
+                            }
+                            if (!themesNode.has("customThemes")) {
+                                    ((ObjectNode) themesNode).putArray("customThemes");
+                                    defaultValueChanged = true;
+                                }
                         }
                     }
                 }

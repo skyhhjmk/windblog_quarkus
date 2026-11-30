@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{language ?: 'zh-CN'}" data-default-language="{defaultLanguage ?: 'zh-cn'}" data-perf-tier="minimal">
+<html lang="{language ?: 'zh-CN'}" data-default-language="{defaultLanguage ?: 'zh-cn'}" data-perf-tier="minimal" data-theme="{config:activeTheme}">
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
@@ -43,6 +43,14 @@
     <meta name="csrf-token" content="{csrfToken ?: ''}">
     <meta name="windblog-asset-version" content="{assetVersion}">
     <meta name="windblog-asset-minified" content="{assetMinified}">
+
+    <!-- Server-rendered registry handed to theme-manager.js; no FOUC script here
+         because <html data-theme> is already emitted by the shell itself.
+         themeManifest() merges builtin + DB custom themes, so isKnown() can
+         activate custom themes instead of silently falling back to dark. -->
+    <script nonce="{cspNonce}">
+        window.__wbThemeRegistry = {config:themeManifest.raw};
+    </script>
 
     <!-- 本地化 Font Awesome，避免运行时依赖外部 CDN -->
     <link rel="stylesheet" href="/assets/vendor/fontawesome/css/all.min.css"/>
@@ -185,7 +193,9 @@
     </script>
 
     <!-- Custom Theme Styles -->
-    <link rel="stylesheet" href="/assets/css/theme{assetMinSuffix}.css?v={assetVersion}" />
+    <!-- Theme bootstrap — resident baseline + active-theme sheet + first-paint
+       variables, shared with system/error.html so the two shells cannot drift. -->
+    {#include fragments/theme-bootstrap.html /}
     <link rel="stylesheet" href="/assets/css/drag-character-trail{assetMinSuffix}.css?v={assetVersion}" media="(min-width: 1024px) and (hover: hover) and (pointer: fine)" />
     <link rel="stylesheet" href="/assets/css/ruler-hud{assetMinSuffix}.css?v={assetVersion}" media="(min-width: 1024px) and (hover: hover) and (pointer: fine)" />
     <link rel="stylesheet" href="/assets/css/ui{assetMinSuffix}.css?v={assetVersion}"/>
@@ -942,6 +952,7 @@
 </style>
 
 <!-- JS Scripts -->
+<script src="/assets/js/theme-manager{assetMinSuffix}.js?v={assetVersion}" defer></script>
 <script src="/assets/js/perf-tier{assetMinSuffix}.js?v={assetVersion}" defer></script>
 <script src="/assets/js/pjax-lifecycle{assetMinSuffix}.js?v={assetVersion}" defer></script>
 <script src="/assets/js/inline-loader{assetMinSuffix}.js?v={assetVersion}" defer></script>
