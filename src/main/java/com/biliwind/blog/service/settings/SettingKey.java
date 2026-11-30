@@ -29,7 +29,8 @@ public enum SettingKey {
     GAMIFICATION("gamification"),
     DAILY_CHECK_IN_REWARDS("daily_check_in_rewards"),
     GOOGLE_ADSENSE("google_adsense"),
-    MOFH_HOSTING("mofh_hosting");
+    MOFH_HOSTING("mofh_hosting"),
+    WESP_API_EGRESS("wesp_api_egress");
 
     private static final Map<String, SettingKey> BY_KEY = new HashMap<>();
 

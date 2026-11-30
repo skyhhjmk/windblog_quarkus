@@ -1,6 +1,7 @@
 package com.biliwind.blog.service.ai;
 
 import com.biliwind.blog.model.AiProviderConfig;
+import com.biliwind.blog.service.edge.WespApiEgressService;
 import com.biliwind.blog.service.security.ExternalHttpEndpointPolicy;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -72,21 +73,25 @@ public class AiHttpClientHelper {
 
     // 直连客户端在每次请求前固定已验证的 DNS 地址。
     private static volatile AiPinnedHttpClient defaultClient;
+    private static volatile WespApiEgressService wespApiEgressService;
 
     // 缓存不同代理设置的 HttpClient 实例，避免重复创建线程和连接池消耗系统资源
     private static final ConcurrentHashMap<String, AiPinnedHttpClient> clientCache = new ConcurrentHashMap<>();
 
+    public static void setWespApiEgressService(WespApiEgressService service) {
+        wespApiEgressService = service;
+    }
+
     public static AiPinnedHttpClient getClient(AiProviderConfig config, ObjectMapper objectMapper) {
         validateConfiguredEndpoint(config);
-        // 如果配置为空或无扩展配置，默认降级使用无代理的 client
+        // 如果配置为空或无扩展配置，优先检查 WESP API 出口路由，否则降级使用直连 client
         if (config == null) {
-            return getDefaultClient();
+            AiPinnedHttpClient wespClient = wespEgressClientIfEnabled();
+            return wespClient != null ? wespClient : getDefaultClient();
         }
-        if (config.config == null) {
-            return directClient(config);
-        }
-        if (config.config.isBlank()) {
-            return directClient(config);
+        if (config.config == null || config.config.isBlank()) {
+            AiPinnedHttpClient wespClient = wespEgressClientIfEnabled();
+            return wespClient != null ? wespClient : directClient(config);
         }
 
         try {
@@ -98,7 +103,8 @@ public class AiHttpClientHelper {
             }
 
             if (proxyEnabled == false) {
-                return directClient(config);
+                AiPinnedHttpClient wespClient = wespEgressClientIfEnabled();
+                return wespClient != null ? wespClient : directClient(config);
             }
 
             String proxyType = "HTTP";
@@ -185,6 +191,14 @@ public class AiHttpClientHelper {
         return client.sendAsync(request, bodyHandler);
     }
 
+    private static AiPinnedHttpClient wespEgressClientIfEnabled() {
+        WespApiEgressService service = wespApiEgressService;
+        if (service != null && service.isRouteEnabled(WespApiEgressService.TargetService.AI)) {
+            return AiPinnedHttpClient.wespEgress(service, WespApiEgressService.TargetService.AI);
+        }
+        return null;
+    }
+
     private static AiPinnedHttpClient directClient(AiProviderConfig config) {
         String host = "";
         if (config != null && config.endpoint != null && !config.endpoint.isBlank()) {
@@ -200,7 +214,7 @@ public class AiHttpClientHelper {
         return existing == null ? created : existing;
     }
 
-    private static AiPinnedHttpClient getDefaultClient() {
+    static AiPinnedHttpClient getDefaultClient() {
         AiPinnedHttpClient cached = defaultClient;
         if (cached != null) {
             return cached;

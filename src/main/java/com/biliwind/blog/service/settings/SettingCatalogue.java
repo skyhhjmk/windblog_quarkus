@@ -121,6 +121,7 @@ public final class SettingCatalogue {
         add(definitions, dailyCheckInRewards());
         add(definitions, googleAdsense());
         add(definitions, mofhHosting());
+        add(definitions, wespApiEgress());
         return Map.copyOf(definitions);
     }
 
@@ -857,6 +858,20 @@ public final class SettingCatalogue {
         return definition(SettingKey.MOFH_HOSTING, value, "hosting", schema,
                 "MyOwnFreeHost (MOFH) 免费主机 API 对接配置（仅对非 CN 区域开放）",
                 SettingLevel.CRITICAL, false, Set.of("api_password", "callback_secret"), RegionalKind.NONE);
+    }
+
+    private static SettingDefinition wespApiEgress() {
+        ObjectNode schema = objectSchema();
+        ArrayNode fields = schema.putArray("fields");
+        fields.addObject().put("key", "routes").put("label", "WESP API 出口路由").put("widget", "json")
+                .put("hint", "按外部 API 服务配置出口 WESP 节点列表、策略（FAILOVER/ROUND_ROBIN）与回退策略。");
+
+        ObjectNode value = MAPPER.createObjectNode();
+        value.putObject("routes");
+
+        return definition(SettingKey.WESP_API_EGRESS, value, "network", schema,
+                "WESP 节点 API 出口代理路由配置（可为 AI、MOFH 等外部 API 指定一个或多个 WESP 出口节点）",
+                SettingLevel.CRITICAL);
     }
 
     private static SettingDefinition definition(SettingKey key, JsonNode defaultValue, String group,

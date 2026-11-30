@@ -506,3 +506,13 @@ TLS 负责传输保护，独立操作签名负责经过多个接入节点转存�
 对当前低成本拓扑（公网主节点 + 一个或多个主动出站的家庭节点），mTLS 不是协议正确性的必要条件：公网入口使用正常 HTTPS 服务端证书，节点使用强随机 Bearer token，操作再用同一密钥做 HMAC，已经同时提供传输保密、请求授权、报文完整性和幂等重放防护。mTLS 不会改变流量是否被识别，也不能解决运营商上行限速；它只加强“哪个节点获得了入口权限”的身份绑定。
 
 建议按风险分档：单一自管家庭与公网主、入口前有 WAF/限流时先不上 mTLS，以减少证书签发、轮换和断网维护成本；存在多个相互不完全信任的主节点、token 泄露后果较高、或入口没有可靠的应用层 ACL 时，再在反向代理或 Quarkus TLS 层启用双向证书校验。启用后仍保留 token 和 HMAC 作为应用层授权/报文校验，并采用“新旧凭据并行一段时间 → 轮换家庭客户端证书 → 撤销旧证书”的迁移顺序。
+
+### 16.2 API 出口代理（API Egress）
+
+WESP v1 支持将主节点对指定外部 API（如 `ai`、`mofh`、`web_search`、`mcp`、`google_search_console`、`indexnow`、`ip_location`）的 HTTP/HTTPS 访问代理到一台或多台公网可达的 WESP 节点执行：
+
+- 会话能力协商：`POST /sync/v1/sessions` 在 `accepted_capabilities` 中声明 `"api_egress"`。
+- 出口健康探测：`GET /sync/v1/egress/health` 返回出口启用状态、单请求/响应字节上限与最大超时时间。
+- 出口请求转发：`POST /sync/v1/egress/http` 携带 `Authorization`、`X-WESP-Node-Id`、`X-WESP-Request-Id` 与强制 `X-WESP-Body-SHA256`，并通过单次 `request_id` 速率限制防重放。
+- 出口端安全边界：出口节点在本地执行域名解析与公网地址校验（SSRF DNS pinning），拒绝内网/回环地址、`/sync/v1` 内部路径及携带 `X-WESP-Egress-Hop` 的循环请求，剥离 hop-by-hop 请求头与响应头并强制读写字节上限。
+- 主节点多节点调度：支持为每类外部 API 独立配置一个或多个 WESP 节点，支持 `FAILOVER`（按优先级故障转移）与 `ROUND_ROBIN`（轮询负载均衡），并可配置是否在全部出口节点不可用时回退主节点直连。

@@ -2,6 +2,7 @@ package com.biliwind.blog.controller.api.internal;
 
 import com.biliwind.blog.service.edge.WespSyncService;
 import com.biliwind.blog.service.edge.WespActivePollChannel;
+import com.biliwind.blog.service.edge.WespApiEgressExecutor;
 import com.biliwind.blog.service.edge.NodeRoleService;
 import com.biliwind.blog.service.edge.PrimaryRoutedHttpExecutor;
 import com.biliwind.blog.service.edge.RoutedHttpExchange;
@@ -42,6 +43,7 @@ import java.util.concurrent.CompletionStage;
 public class WespSyncResource {
     @Inject WespSyncService sync;
     @Inject WespActivePollChannel activePoll;
+    @Inject WespApiEgressExecutor apiEgressExecutor;
     @Inject NodeRoleService nodeRoleService;
     @Inject PrimaryRoutedHttpExecutor primaryRoutedHttpExecutor;
     @Inject com.biliwind.blog.service.security.SecurityRateLimitService securityRateLimitService;
@@ -94,11 +96,16 @@ public class WespSyncResource {
         try {
             sync.validateSessionRequest(body);
             sync.recordPeerSession(nodeId);
+            java.util.List<String> capabilities = new java.util.ArrayList<>(
+                    java.util.List.of("blocks", "manifests", "changes", "idempotent_batches"));
+            if (apiEgressExecutor != null && apiEgressExecutor.isEnabled()) {
+                capabilities.add("api_egress");
+            }
             return Response.ok(Map.of("session_id", UUID.randomUUID().toString(), "protocol_major", 1,
                     "protocol_minor", 0,
                     "schema_version", 1, "authority_mode", "single", "authority_epoch", "1",
                     "required_public_copies", 1, "retry_after_seconds", 30,
-                    "accepted_capabilities", new String[]{"blocks", "manifests", "changes", "idempotent_batches"})).build();
+                    "accepted_capabilities", capabilities)).build();
         } catch (WespSyncService.WespProtocolException exception) {
             return protocolError(requestId, exception);
         }
@@ -191,6 +198,118 @@ public class WespSyncResource {
             return error(Response.Status.BAD_REQUEST, requestId, "INVALID_ROUTED_REQUEST", false);
         } catch (Exception exception) {
             return error(Response.Status.BAD_GATEWAY, requestId, "ROUTED_REQUEST_FAILED", true);
+        }
+    }
+
+    @GET
+    @Path("/egress/health")
+    @Operation(summary = "Check whether this WESP node accepts API egress proxy requests")
+    public Response egressHealth(@HeaderParam("Authorization") String authorization,
+                                 @HeaderParam("X-WESP-Node-Id") String nodeId,
+                                 @HeaderParam("X-WESP-Request-Id") String requestId) {
+        Response auth = authorize(authorization, nodeId, requestId, "");
+        if (auth != null) return auth;
+        if (apiEgressExecutor == null || !apiEgressExecutor.isEnabled()) {
+            return error(Response.Status.SERVICE_UNAVAILABLE, requestId, "EGRESS_DISABLED", false);
+        }
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("enabled", true);
+        result.put("node_id", nodeRoleService == null ? "" : nodeRoleService.getNodeId());
+        result.put("max_request_bytes", apiEgressExecutor.maxRequestBytes());
+        result.put("max_response_bytes", apiEgressExecutor.maxResponseBytes());
+        result.put("max_timeout_seconds", apiEgressExecutor.maxTimeoutSeconds());
+        return Response.ok(result).build();
+    }
+
+    @POST
+    @Path("/egress/http")
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Blocking
+    @Operation(summary = "Execute an external API HTTP request via this WESP node as egress")
+    public Response egressHttp(String body,
+                               @HeaderParam("Authorization") String authorization,
+                               @HeaderParam("X-WESP-Node-Id") String nodeId,
+                               @HeaderParam("X-WESP-Request-Id") String requestId) {
+        Response auth = authorize(authorization, nodeId, requestId, body);
+        if (auth != null) return auth;
+        String digest = requestHeaders == null ? null : requestHeaders.getHeaderString("X-WESP-Body-SHA256");
+        if (digest == null || digest.isBlank()) {
+            return error(Response.Status.BAD_REQUEST, requestId, "BODY_HASH_REQUIRED", false);
+        }
+        if (securityRateLimitService != null && !securityRateLimitService.tryAcquire(
+                "wesp-egress-request-id:" + requestId.toLowerCase(java.util.Locale.ROOT),
+                1, java.time.Duration.ofMinutes(30))) {
+            return error(Response.Status.CONFLICT, requestId, "REQUEST_REPLAYED", false);
+        }
+        if (apiEgressExecutor == null || !apiEgressExecutor.isEnabled()) {
+            return error(Response.Status.SERVICE_UNAVAILABLE, requestId, "EGRESS_DISABLED", false);
+        }
+        try {
+            JsonNode request = mapper.readTree(body);
+            String targetService = text(request, "target_service");
+            String method = text(request, "method");
+            String url = text(request, "url");
+            if (method == null || url == null) {
+                return error(Response.Status.BAD_REQUEST, requestId, "INVALID_EGRESS_REQUEST", false);
+            }
+            String encodedBody = text(request, "body");
+            byte[] requestBody = encodedBody == null || encodedBody.isBlank()
+                    ? new byte[0] : Base64.getDecoder().decode(encodedBody);
+            Map<String, java.util.List<String>> headers = new LinkedHashMap<>();
+            JsonNode headerNode = request.get("headers");
+            if (headerNode != null && headerNode.isObject()) {
+                headerNode.properties().forEach(entry -> {
+                    String key = entry.getKey();
+                    JsonNode value = entry.getValue();
+                    if (key == null || key.isBlank() || value == null || value.isNull()) {
+                        return;
+                    }
+                    java.util.List<String> values = new java.util.ArrayList<>();
+                    if (value.isArray()) {
+                        value.forEach(item -> {
+                            if (item != null && item.isTextual()) {
+                                values.add(item.asText());
+                            }
+                        });
+                    } else if (value.isTextual()) {
+                        values.add(value.asText());
+                    }
+                    if (!values.isEmpty()) {
+                        headers.put(key, values);
+                    }
+                });
+            }
+            int timeoutMs = request.path("timeout_ms").asInt(0);
+            int maxResponseBytes = request.path("max_response_bytes").asInt(0);
+
+            WespApiEgressExecutor.EgressHttpResponse egressResponse = apiEgressExecutor.execute(
+                    new WespApiEgressExecutor.EgressHttpRequest(
+                            targetService, method, url, headers, requestBody, timeoutMs, maxResponseBytes));
+
+            ObjectNode result = mapper.createObjectNode();
+            result.put("status", egressResponse.status());
+            ObjectNode responseHeaders = result.putObject("headers");
+            if (egressResponse.headers() != null) {
+                egressResponse.headers().forEach((key, values) -> {
+                    if (key != null && values != null) {
+                        var array = responseHeaders.putArray(key);
+                        values.forEach(array::add);
+                    }
+                });
+            }
+            result.put("body", Base64.getEncoder().encodeToString(
+                    egressResponse.body() == null ? new byte[0] : egressResponse.body()));
+            result.put("egress_node_id", egressResponse.egressNodeId() == null ? "" : egressResponse.egressNodeId());
+            result.put("duration_ms", egressResponse.durationMs());
+            return Response.ok(result).build();
+        } catch (WespApiEgressExecutor.EgressPolicyException exception) {
+            return error(exception.statusCode, requestId, exception.code, exception.retryable);
+        } catch (WespApiEgressExecutor.EgressUpstreamException exception) {
+            return error(Response.Status.BAD_GATEWAY, requestId, exception.code, true);
+        } catch (IllegalArgumentException exception) {
+            return error(Response.Status.BAD_REQUEST, requestId, "INVALID_EGRESS_REQUEST", false);
+        } catch (Exception exception) {
+            return error(Response.Status.BAD_GATEWAY, requestId, "EGRESS_UPSTREAM_FAILED", true);
         }
     }
 

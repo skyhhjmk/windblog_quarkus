@@ -1,6 +1,7 @@
 package com.biliwind.blog.service;
 
 import com.biliwind.blog.common.CacheService;
+import com.biliwind.blog.service.edge.WespApiEgressService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.quarkus.runtime.annotations.RegisterForReflection;
@@ -48,6 +49,9 @@ public class IpLocationService {
 
     @Inject
     CacheService cacheService;
+
+    @Inject
+    WespApiEgressService wespApiEgressService;
 
     @ConfigProperty(name = "windblog.ip-lookup.enabled", defaultValue = "true")
     boolean enabled = true;
@@ -208,8 +212,15 @@ public class IpLocationService {
                 .GET()
                 .build();
 
-        HttpResponse<String> response = getHttpClient(safeTimeout).send(
-                request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        HttpResponse<String> response = (wespApiEgressService != null
+                ? wespApiEgressService.tryExecuteJdkString(
+                        WespApiEgressService.TargetService.IP_LOCATION, request, 1024 * 1024)
+                : Optional.<HttpResponse<String>>empty())
+                .orElse(null);
+        if (response == null) {
+            response = getHttpClient(safeTimeout).send(
+                    request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        }
         if (response.statusCode() != 200) {
             LOG.debugf("ipnest 返回非 200 状态码: %d (ip=%s)", response.statusCode(), normalizedIp);
             return null;

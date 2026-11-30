@@ -6,6 +6,7 @@ import com.biliwind.blog.model.EdgeConnectionType;
 import com.biliwind.blog.model.EdgeNode;
 import com.biliwind.blog.model.EdgeSyncRecord;
 import com.biliwind.blog.service.edge.EdgeNodeRegistry;
+import com.biliwind.blog.service.edge.WespApiEgressService;
 import com.biliwind.blog.service.edge.WespRuntimeConfig;
 import com.biliwind.blog.service.edge.WespNodeConnectionService;
 import com.biliwind.blog.service.edge.WespSyncService;
@@ -65,6 +66,9 @@ public class AdminEdgeNodeApiController {
 
     @Inject
     WespRuntimeConfig wespRuntimeConfig;
+
+    @Inject
+    WespApiEgressService wespApiEgressService;
 
     @GET
     @Operation(summary = "获取所有边缘节点", description = "获取所有已注册的边缘节点及其状态")
@@ -168,6 +172,30 @@ public class AdminEdgeNodeApiController {
         } catch (IllegalArgumentException exception) {
             throw new BadRequestException(exception.getMessage());
         }
+    }
+
+    @GET
+    @Path("/api-egress")
+    @Operation(summary = "获取 WESP API 出口代理配置", description = "获取支持通过 WESP 出口的外部 API 列表、当前路由配置及可用 WESP 节点")
+    public WespApiEgressService.EgressConfigView getApiEgressConfig() {
+        return wespApiEgressService.getConfigView();
+    }
+
+    @PUT
+    @Path("/api-egress")
+    @Operation(summary = "保存 WESP API 出口代理配置", description = "为指定外部 API 配置一个或多个 WESP 节点作为出口代理")
+    public WespApiEgressService.EgressConfigView updateApiEgressConfig(UpdateApiEgressRequest request) {
+        if (request == null) {
+            throw new BadRequestException("请求体不能为空");
+        }
+        return wespApiEgressService.saveRoutes(request.routes());
+    }
+
+    @POST
+    @Path("/{nodeId}/egress-probe")
+    @Operation(summary = "探测 WESP 节点 API 出口能力", description = "向指定 WESP 节点发起健康检查并测量出口代理延迟")
+    public WespApiEgressService.EgressProbeResult probeApiEgress(@PathParam("nodeId") String nodeId) {
+        return wespApiEgressService.probeNode(nodeId);
     }
 
     @GET
@@ -529,6 +557,12 @@ public class AdminEdgeNodeApiController {
             String authToken,
             String incarnation,
             Boolean activePoll
+    ) {
+    }
+
+    @RegisterForReflection
+    public record UpdateApiEgressRequest(
+            java.util.Map<String, WespApiEgressService.ServiceRouteConfig> routes
     ) {
     }
 

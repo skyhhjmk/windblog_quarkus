@@ -3,6 +3,8 @@ package com.biliwind.blog.service.ai.tool;
 import com.biliwind.blog.service.ai.AiTool;
 import com.biliwind.blog.service.ai.AiToolContext;
 import com.biliwind.blog.service.ai.AiToolDefinition;
+import com.biliwind.blog.service.edge.WespApiEgressService;
+import com.biliwind.blog.service.security.ExternalHttpEndpointPolicy;
 import com.biliwind.blog.service.security.SafeExternalHttpService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -59,6 +61,9 @@ public class WebSearchTool implements AiTool {
 
     @Inject
     ObjectMapper objectMapper;
+
+    @Inject
+    WespApiEgressService wespApiEgressService;
 
     @Override
     public AiToolDefinition definition() {
@@ -127,7 +132,11 @@ public class WebSearchTool implements AiTool {
         if (apiKey == null || apiKey.isBlank()) {
             throw new IllegalStateException("未配置 Tavily API Key");
         }
-        URI uri = safeExternalHttpService.validatePublicHttpUri("https://api.tavily.com/search");
+        boolean egressEnabled = wespApiEgressService != null
+                && wespApiEgressService.isRouteEnabled(WespApiEgressService.TargetService.WEB_SEARCH);
+        URI uri = egressEnabled
+                ? ExternalHttpEndpointPolicy.validateHttpUri(URI.create("https://api.tavily.com/search"), "Tavily API")
+                : safeExternalHttpService.validatePublicHttpUri("https://api.tavily.com/search");
         String body = objectMapper.writeValueAsString(Map.of(
                 "api_key", apiKey,
                 "query", query,
@@ -139,7 +148,17 @@ public class WebSearchTool implements AiTool {
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8))
                 .build();
-        HttpResponse<String> response = postClient.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        HttpResponse<String> response = egressEnabled
+                ? wespApiEgressService.tryExecuteJdkString(
+                        WespApiEgressService.TargetService.WEB_SEARCH, request, 2 * 1024 * 1024)
+                .orElse(null)
+                : null;
+        if (response == null) {
+            if (egressEnabled) {
+                safeExternalHttpService.validatePublicHttpUri("https://api.tavily.com/search");
+            }
+            response = postClient.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        }
         if (response.statusCode() >= 400) {
             throw new IllegalStateException("Tavily HTTP " + response.statusCode());
         }
@@ -163,7 +182,11 @@ public class WebSearchTool implements AiTool {
         if (apiKey == null || apiKey.isBlank()) {
             throw new IllegalStateException("未配置 Serper API Key");
         }
-        URI uri = safeExternalHttpService.validatePublicHttpUri("https://google.serper.dev/search");
+        boolean egressEnabled = wespApiEgressService != null
+                && wespApiEgressService.isRouteEnabled(WespApiEgressService.TargetService.WEB_SEARCH);
+        URI uri = egressEnabled
+                ? ExternalHttpEndpointPolicy.validateHttpUri(URI.create("https://google.serper.dev/search"), "Serper API")
+                : safeExternalHttpService.validatePublicHttpUri("https://google.serper.dev/search");
         String body = objectMapper.writeValueAsString(Map.of("q", query, "num", maxResults));
         HttpRequest request = HttpRequest.newBuilder(uri)
                 .timeout(Duration.ofSeconds(20))
@@ -171,7 +194,17 @@ public class WebSearchTool implements AiTool {
                 .header("X-API-KEY", apiKey)
                 .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8))
                 .build();
-        HttpResponse<String> response = postClient.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        HttpResponse<String> response = egressEnabled
+                ? wespApiEgressService.tryExecuteJdkString(
+                        WespApiEgressService.TargetService.WEB_SEARCH, request, 2 * 1024 * 1024)
+                .orElse(null)
+                : null;
+        if (response == null) {
+            if (egressEnabled) {
+                safeExternalHttpService.validatePublicHttpUri("https://google.serper.dev/search");
+            }
+            response = postClient.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        }
         if (response.statusCode() >= 400) {
             throw new IllegalStateException("Serper HTTP " + response.statusCode());
         }

@@ -1,5 +1,7 @@
 package com.biliwind.blog.service.ai;
 
+import com.biliwind.blog.service.edge.WespApiEgressExecutor;
+import com.biliwind.blog.service.edge.WespApiEgressService;
 import com.biliwind.blog.service.security.ExternalHttpEndpointPolicy;
 import org.apache.hc.client5.http.DnsResolver;
 import org.apache.hc.client5.http.async.methods.SimpleHttpRequest;
@@ -61,13 +63,19 @@ final class AiPinnedHttpClient {
     private final HttpClient jdkClient;
     private final CloseableHttpAsyncClient apacheClient;
     private final PinnedDnsResolver dnsResolver;
+    private final WespApiEgressService wespEgressService;
+    private final WespApiEgressService.TargetService wespTargetService;
 
     private AiPinnedHttpClient(HttpClient jdkClient,
                                CloseableHttpAsyncClient apacheClient,
-                               PinnedDnsResolver dnsResolver) {
+                               PinnedDnsResolver dnsResolver,
+                               WespApiEgressService wespEgressService,
+                               WespApiEgressService.TargetService wespTargetService) {
         this.jdkClient = jdkClient;
         this.apacheClient = apacheClient;
         this.dnsResolver = dnsResolver;
+        this.wespEgressService = wespEgressService;
+        this.wespTargetService = wespTargetService;
     }
 
     static AiPinnedHttpClient direct() {
@@ -87,11 +95,16 @@ final class AiPinnedHttpClient {
                 .disableAutomaticRetries()
                 .build();
         client.start();
-        return new AiPinnedHttpClient(null, client, resolver);
+        return new AiPinnedHttpClient(null, client, resolver, null, null);
     }
 
     static AiPinnedHttpClient jdk(HttpClient client) {
-        return new AiPinnedHttpClient(client, null, null);
+        return new AiPinnedHttpClient(client, null, null, null, null);
+    }
+
+    static AiPinnedHttpClient wespEgress(WespApiEgressService service,
+                                         WespApiEgressService.TargetService targetService) {
+        return new AiPinnedHttpClient(null, null, null, service, targetService);
     }
 
     boolean isDirect() {
@@ -102,6 +115,9 @@ final class AiPinnedHttpClient {
             HttpRequest request, BodyHandler<T> bodyHandler) {
         if (jdkClient != null) {
             return jdkClient.sendAsync(request, bodyHandler);
+        }
+        if (wespEgressService != null) {
+            return sendViaWespEgress(request, bodyHandler);
         }
 
         try {
@@ -219,6 +235,120 @@ final class AiPinnedHttpClient {
             return ContentType.parse(value);
         } catch (RuntimeException exception) {
             return ContentType.APPLICATION_OCTET_STREAM;
+        }
+    }
+
+    private <T> CompletableFuture<java.net.http.HttpResponse<T>> sendViaWespEgress(
+            HttpRequest request, BodyHandler<T> bodyHandler) {
+        int timeoutMs = request.timeout()
+                .map(d -> (int) Math.min(Integer.MAX_VALUE, d.toMillis()))
+                .orElse((int) Math.min(Integer.MAX_VALUE, AiHttpClientHelper.getAiTimeout().toMillis()));
+        return CompletableFuture.supplyAsync(() -> {
+            URI uri = ExternalHttpEndpointPolicy.validateHttpUri(request.uri(), "AI endpoint");
+            byte[] body = request.bodyPublisher().map(AiPinnedHttpClient::collectBody).orElse(new byte[0]);
+            WespApiEgressExecutor.EgressHttpRequest egressRequest = new WespApiEgressExecutor.EgressHttpRequest(
+                    wespTargetService.key(),
+                    request.method(),
+                    uri.toString(),
+                    request.headers().map(),
+                    body,
+                    timeoutMs,
+                    MAX_RESPONSE_BODY_BYTES
+            );
+            Optional<WespApiEgressExecutor.EgressHttpResponse> egressResponse =
+                    wespEgressService.tryExecute(wespTargetService, egressRequest);
+            if (egressResponse.isEmpty()) {
+                return AiHttpClientHelper.getDefaultClient().sendAsync(request, bodyHandler).join();
+            }
+            return adaptEgressResponse(request, bodyHandler, egressResponse.get());
+        });
+    }
+
+    private static <T> java.net.http.HttpResponse<T> adaptEgressResponse(
+            HttpRequest request,
+            BodyHandler<T> bodyHandler,
+            WespApiEgressExecutor.EgressHttpResponse response) {
+        HttpHeaders httpHeaders = HttpHeaders.of(
+                response.headers() == null ? Map.of() : response.headers(),
+                (name, value) -> true);
+        ResponseInfo info = new ResponseInfo() {
+            @Override
+            public int statusCode() {
+                return response.status();
+            }
+
+            @Override
+            public HttpHeaders headers() {
+                return httpHeaders;
+            }
+
+            @Override
+            public Version version() {
+                return Version.HTTP_1_1;
+            }
+        };
+        BodySubscriber<T> subscriber = bodyHandler.apply(info);
+        subscriber.onSubscribe(new SingleBufferSubscription());
+        byte[] body = response.body();
+        if (body != null && body.length > 0) {
+            subscriber.onNext(List.of(ByteBuffer.wrap(body)));
+        }
+        subscriber.onComplete();
+        T value = subscriber.getBody().toCompletableFuture().join();
+        return new JdkEgressHttpResponse<>(request, response.status(), httpHeaders, value);
+    }
+
+    private static final class JdkEgressHttpResponse<T> implements java.net.http.HttpResponse<T> {
+        private final HttpRequest request;
+        private final int status;
+        private final HttpHeaders headers;
+        private final T body;
+
+        private JdkEgressHttpResponse(HttpRequest request, int status, HttpHeaders headers, T body) {
+            this.request = request;
+            this.status = status;
+            this.headers = headers;
+            this.body = body;
+        }
+
+        @Override
+        public int statusCode() {
+            return status;
+        }
+
+        @Override
+        public HttpRequest request() {
+            return request;
+        }
+
+        @Override
+        public Optional<java.net.http.HttpResponse<T>> previousResponse() {
+            return Optional.empty();
+        }
+
+        @Override
+        public HttpHeaders headers() {
+            return headers;
+        }
+
+        @Override
+        public T body() {
+            return body;
+        }
+
+        @Override
+        public Optional<SSLSession> sslSession() {
+            return Optional.empty();
+        }
+
+        @Override
+        public URI uri() {
+            return request.uri();
+        }
+
+        @Override
+        public Version version() {
+            return Version.HTTP_1_1;
         }
     }
 

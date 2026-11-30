@@ -1,6 +1,8 @@
 package com.biliwind.blog.service.ai.tool;
 
 import com.biliwind.blog.service.ai.AiToolDefinition;
+import com.biliwind.blog.service.edge.WespApiEgressService;
+import com.biliwind.blog.service.security.ExternalHttpEndpointPolicy;
 import com.biliwind.blog.service.security.SafeExternalHttpService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -43,6 +45,9 @@ public class McpHttpClient {
 
     @Inject
     ObjectMapper objectMapper;
+
+    @Inject
+    WespApiEgressService wespApiEgressService;
 
     public List<RemoteMcpTool> listTools(AiMcpSettingsService.McpServerConfig server) {
         if (server == null || !server.enabled() || server.url().isBlank()) {
@@ -110,7 +115,11 @@ public class McpHttpClient {
 
     private JsonNode rpcCall(AiMcpSettingsService.McpServerConfig server,
                              String method, Object params, int id) throws Exception {
-        URI uri = safeExternalHttpService.validatePublicHttpUri(server.url());
+        boolean egressEnabled = wespApiEgressService != null
+                && wespApiEgressService.isRouteEnabled(WespApiEgressService.TargetService.MCP);
+        URI uri = egressEnabled
+                ? ExternalHttpEndpointPolicy.validateHttpUri(URI.create(server.url().trim()), "MCP 地址")
+                : safeExternalHttpService.validatePublicHttpUri(server.url());
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("jsonrpc", "2.0");
         body.put("id", id);
@@ -125,8 +134,19 @@ public class McpHttpClient {
         if (server.apiKey() != null && !server.apiKey().isBlank()) {
             builder.header("Authorization", "Bearer " + server.apiKey());
         }
-        HttpResponse<String> response = httpClient.send(builder.build(),
-                HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        HttpRequest built = builder.build();
+        HttpResponse<String> response = egressEnabled
+                ? wespApiEgressService.tryExecuteJdkString(
+                        WespApiEgressService.TargetService.MCP, built, 4 * 1024 * 1024)
+                .orElse(null)
+                : null;
+        if (response == null) {
+            if (egressEnabled) {
+                safeExternalHttpService.validatePublicHttpUri(server.url());
+            }
+            response = httpClient.send(built,
+                    HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        }
         if (response.statusCode() >= 400) {
             throw new IllegalStateException("HTTP " + response.statusCode());
         }

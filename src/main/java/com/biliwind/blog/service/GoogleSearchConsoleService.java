@@ -1,5 +1,6 @@
 package com.biliwind.blog.service;
 
+import com.biliwind.blog.service.edge.WespApiEgressService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -21,6 +22,7 @@ public class GoogleSearchConsoleService {
     @ConfigProperty(name = "windblog.seo.gsc.refresh-token") Optional<String> refreshToken;
     @ConfigProperty(name = "windblog.seo.gsc.site-url") Optional<String> siteUrl;
     @Inject ObjectMapper mapper;
+    @Inject WespApiEgressService wespApiEgressService;
     private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10))
             .followRedirects(HttpClient.Redirect.NEVER).build();
     private String accessToken;
@@ -69,7 +71,20 @@ public class GoogleSearchConsoleService {
     private JsonNode send(HttpRequest request) {
         try {
             HttpRequest bounded = HttpRequest.newBuilder(request, (name, value) -> true).timeout(Duration.ofSeconds(25)).build();
-            HttpResponse<String> response = client.send(bounded, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response = wespApiEgressService != null
+                    ? wespApiEgressService.tryExecuteJdkString(
+                            WespApiEgressService.TargetService.GOOGLE_SEARCH_CONSOLE, bounded, 4 * 1024 * 1024)
+                    .orElseGet(() -> {
+                        try {
+                            return client.send(bounded, HttpResponse.BodyHandlers.ofString());
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                            throw new RuntimeException(e);
+                        } catch (java.io.IOException e) {
+                            throw new java.io.UncheckedIOException(e);
+                        }
+                    })
+                    : client.send(bounded, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
                 if (response.statusCode() == 401) { expiresAt = Instant.EPOCH; accessToken = null; }
                 throw new WebApplicationException("Google Search Console 请求失败，HTTP " + response.statusCode() + "；请检查授权、站点权限及 API 配额", 502);

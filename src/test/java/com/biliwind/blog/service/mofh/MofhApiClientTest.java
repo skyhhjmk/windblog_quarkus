@@ -100,4 +100,59 @@ class MofhApiClientTest {
         assertEquals("test.example.org", pairs.domains().get(1).domain());
         assertEquals("SUSPENDED", pairs.domains().get(1).status());
     }
+
+    @Test
+    void routesRequestsThroughWespApiEgressWhenEnabled() {
+        MofhApiClient client = new MofhApiClient();
+        client.wespApiEgressService = new com.biliwind.blog.service.edge.WespApiEgressService() {
+            @Override
+            public boolean isRouteEnabled(TargetService service) {
+                return service == TargetService.MOFH;
+            }
+
+            @Override
+            public java.util.Optional<com.biliwind.blog.service.edge.WespApiEgressExecutor.EgressHttpResponse> tryExecute(
+                    TargetService service,
+                    com.biliwind.blog.service.edge.WespApiEgressExecutor.EgressHttpRequest request) {
+                if (request.url().contains("checkavailable.php")) {
+                    return java.util.Optional.of(new com.biliwind.blog.service.edge.WespApiEgressExecutor.EgressHttpResponse(
+                            200, java.util.Map.of(), "1".getBytes(java.nio.charset.StandardCharsets.UTF_8), "edge-1", 5));
+                }
+                return java.util.Optional.of(new com.biliwind.blog.service.edge.WespApiEgressExecutor.EgressHttpResponse(
+                        200,
+                        java.util.Map.of(),
+                        "{\"result\":[{\"status\":1,\"statusmsg\":\"Created\",\"options\":{\"vpusername\":\"b12_12345\"}}]}"
+                                .getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                        "edge-1",
+                        8));
+            }
+        };
+
+        var settings = new MofhSettingsService.MofhSettings(
+                true,
+                "https://unresolvable.mofh.invalid",
+                "api_user",
+                "api_pass",
+                "free",
+                java.util.List.of("example.com"),
+                true,
+                java.util.List.of("ns1.example.com"),
+                "https://cpanel.example.com",
+                "ftpupload.net",
+                "",
+                3,
+                true,
+                "",
+                ""
+        );
+
+        CheckAvailableResult avail = client.checkAvailable(settings, "test.example.com");
+        assertTrue(avail.success());
+        assertTrue(avail.available());
+
+        CreateAccountResult created = client.createAccount(
+                settings, "u12345", "pass1234", "a@example.com", "test.example.com", "free");
+        assertTrue(created.success());
+        assertEquals("b12_12345", created.vpUsername());
+    }
 }

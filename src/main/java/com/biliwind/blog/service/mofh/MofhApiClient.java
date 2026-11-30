@@ -1,5 +1,7 @@
 package com.biliwind.blog.service.mofh;
 
+import com.biliwind.blog.service.edge.WespApiEgressExecutor;
+import com.biliwind.blog.service.edge.WespApiEgressService;
 import com.biliwind.blog.service.mofh.MofhSettingsService.MofhSettings;
 import com.biliwind.blog.service.security.ExternalHttpEndpointPolicy;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -53,6 +55,9 @@ public class MofhApiClient {
 
     @Inject
     ObjectMapper objectMapper;
+
+    @Inject
+    WespApiEgressService wespApiEgressService;
 
     private ObjectMapper mapper() {
         return objectMapper != null ? objectMapper : DEFAULT_MAPPER;
@@ -330,23 +335,85 @@ public class MofhApiClient {
     }
 
     private String executeGet(String url, MofhSettings config) {
-        URI uri = validateUri(url);
+        URI uri = validateSyntaxOnly(url);
+        if (wespApiEgressService != null
+                && wespApiEgressService.isRouteEnabled(WespApiEgressService.TargetService.MOFH)) {
+            java.util.Map<String, List<String>> headers = buildAuthHeaders(config, false);
+            var egressResp = wespApiEgressService.tryExecute(
+                    WespApiEgressService.TargetService.MOFH,
+                    new WespApiEgressExecutor.EgressHttpRequest(
+                            WespApiEgressService.TargetService.MOFH.key(),
+                            "GET",
+                            uri.toString(),
+                            headers,
+                            new byte[0],
+                            30_000,
+                            MAX_RESPONSE_BYTES
+                    )
+            );
+            if (egressResp.isPresent()) {
+                return new String(egressResp.get().body(), StandardCharsets.UTF_8);
+            }
+        }
+        ExternalHttpEndpointPolicy.requirePublicAddresses(uri.getHost());
         HttpGet request = new HttpGet(uri);
         return executeRequest(uri, request, config);
     }
 
     private String executePost(String url, MofhSettings config, List<NameValuePair> params) {
-        URI uri = validateUri(url);
+        URI uri = validateSyntaxOnly(url);
+        UrlEncodedFormEntity entity = new UrlEncodedFormEntity(params, StandardCharsets.UTF_8);
+        if (wespApiEgressService != null
+                && wespApiEgressService.isRouteEnabled(WespApiEgressService.TargetService.MOFH)) {
+            byte[] bodyBytes = readEntityBytes(entity);
+            java.util.Map<String, List<String>> headers = buildAuthHeaders(config, true);
+            var egressResp = wespApiEgressService.tryExecute(
+                    WespApiEgressService.TargetService.MOFH,
+                    new WespApiEgressExecutor.EgressHttpRequest(
+                            WespApiEgressService.TargetService.MOFH.key(),
+                            "POST",
+                            uri.toString(),
+                            headers,
+                            bodyBytes,
+                            30_000,
+                            MAX_RESPONSE_BYTES
+                    )
+            );
+            if (egressResp.isPresent()) {
+                return new String(egressResp.get().body(), StandardCharsets.UTF_8);
+            }
+        }
+        ExternalHttpEndpointPolicy.requirePublicAddresses(uri.getHost());
         HttpPost request = new HttpPost(uri);
-        request.setEntity(new UrlEncodedFormEntity(params, StandardCharsets.UTF_8));
+        request.setEntity(entity);
         return executeRequest(uri, request, config);
     }
 
-    private URI validateUri(String url) {
+    private URI validateSyntaxOnly(String url) {
         URI uri = URI.create(url);
         ExternalHttpEndpointPolicy.validateHttpUri(uri, "MOFH API 地址");
-        ExternalHttpEndpointPolicy.requirePublicAddresses(uri.getHost());
         return uri;
+    }
+
+    private static java.util.Map<String, List<String>> buildAuthHeaders(MofhSettings config, boolean formPost) {
+        String credentials = config.apiUsername() + ":" + config.apiPassword();
+        String encodedAuth = Base64.getEncoder().encodeToString(credentials.getBytes(StandardCharsets.UTF_8));
+        java.util.Map<String, List<String>> headers = new java.util.LinkedHashMap<>();
+        headers.put("Authorization", List.of("Basic " + encodedAuth));
+        headers.put("User-Agent", List.of("WindBlog-MOFH-Client/1.0"));
+        if (formPost) {
+            headers.put("Content-Type", List.of("application/x-www-form-urlencoded; charset=UTF-8"));
+        }
+        return headers;
+    }
+
+    private static byte[] readEntityBytes(UrlEncodedFormEntity entity) {
+        try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            entity.writeTo(out);
+            return out.toByteArray();
+        } catch (IOException e) {
+            throw new IllegalStateException("编码 MOFH 表单请求体失败", e);
+        }
     }
 
     private String executeRequest(URI uri, HttpUriRequestBase request, MofhSettings config) {

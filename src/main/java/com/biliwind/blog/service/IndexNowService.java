@@ -6,6 +6,7 @@ import com.biliwind.blog.model.Post;
 import com.biliwind.blog.model.PostStatus;
 import com.biliwind.blog.model.SeoPostPolicy;
 import com.biliwind.blog.service.edge.PostSyncedEvent;
+import com.biliwind.blog.service.edge.WespApiEgressService;
 import com.biliwind.blog.service.settings.SettingKey;
 import com.biliwind.blog.service.settings.SettingsReader;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -28,6 +29,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.regex.Pattern;
 
 /**
@@ -51,6 +53,9 @@ public class IndexNowService {
 
     @Inject
     CanonicalUrlService canonicalUrlService;
+
+    @Inject
+    WespApiEgressService wespApiEgressService;
 
     @Inject
     FeedService feedService;
@@ -150,7 +155,14 @@ public class IndexNowService {
                     .header("Content-Type", "application/json; charset=utf-8")
                     .POST(HttpRequest.BodyPublishers.ofString(json, StandardCharsets.UTF_8))
                     .build();
-            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response = (wespApiEgressService != null
+                    ? wespApiEgressService.tryExecuteJdkString(
+                            WespApiEgressService.TargetService.INDEXNOW, request, 1024 * 1024)
+                    : Optional.<HttpResponse<String>>empty())
+                    .orElse(null);
+            if (response == null) {
+                response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            }
             int status = response.statusCode();
             if (status >= 200 && status < 300) {
                 LOG.infof("IndexNow submitted %d URL(s), status=%d", urls.size(), status);
