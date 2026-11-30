@@ -15,7 +15,7 @@ The working tree also contains ignored runtime data (`postgres-data/`, `uploads/
 
 ## Commands
 
-Backend commands run from the repository root:
+Backend commands run from the repository root. The admin UI is a separate submodule with its own toolchain (`cd admin-flutter`):
 
 ```bash
 bash scripts/run-local-dev.sh            # loads .env, maps POSTGRES_*/REDIS_* to DB_*/REDIS_URL, runs quarkus:dev
