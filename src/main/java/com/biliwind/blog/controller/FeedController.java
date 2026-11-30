@@ -1,6 +1,11 @@
 package com.biliwind.blog.controller;
 
+import com.biliwind.blog.context.LanguageContext;
+import com.biliwind.blog.service.CanonicalUrlService;
+import com.biliwind.blog.service.ConfigTemplateData;
+import com.biliwind.blog.service.FaviconResolverService;
 import com.biliwind.blog.service.FeedService;
+import io.quarkus.arc.Arc;
 import io.quarkus.qute.Location;
 import io.quarkus.qute.Template;
 import io.quarkus.qute.TemplateInstance;
@@ -15,8 +20,19 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 @io.smallrye.common.annotation.Blocking
 public class FeedController {
 
+    private static final String OPENSEARCH_MEDIA_TYPE = "application/opensearchdescription+xml; charset=UTF-8";
+
     @Inject
     FeedService feedService;
+
+    @Inject
+    CanonicalUrlService canonicalUrlService;
+
+    @Inject
+    LanguageContext languageContext;
+
+    @Inject
+    FaviconResolverService faviconResolverService;
 
     @ConfigProperty(name = "blog.title")
     String blogTitle;
@@ -51,6 +67,10 @@ public class FeedController {
     @Inject
     @Location("feeds/rss.xml")
     Template rssTemplate;
+
+    @Inject
+    @Location("feeds/opensearch.xml")
+    Template openSearchTemplate;
 
     @GET
     @Path("/sitemap.xml")
@@ -166,6 +186,75 @@ public class FeedController {
     @Produces(MediaType.APPLICATION_XML)
     public TemplateInstance feed() {
         return rss();
+    }
+
+    @GET
+    @Path("/opensearch.xml")
+    @Produces(OPENSEARCH_MEDIA_TYPE)
+    public TemplateInstance opensearch() {
+        String shortName = firstNonBlank(
+                Arc.container() != null ? ConfigTemplateData.siteTitle() : null,
+                blogTitle,
+                "WindBlog");
+        String description = firstNonBlank(
+                Arc.container() != null ? ConfigTemplateData.siteDescription() : null,
+                blogDescription,
+                shortName);
+        String language = languageContext != null ? languageContext.getLang() : null;
+        String searchTemplateUrl = canonicalUrlService.buildLocalizedPath("/search", language) + "?q={searchTerms}";
+        String faviconUrl = resolveAbsoluteFaviconUrl();
+        String faviconType = resolveFaviconMimeType(faviconUrl);
+        return openSearchTemplate
+                .data("shortName", shortName)
+                .data("description", description)
+                .data("searchTemplateUrl", searchTemplateUrl)
+                .data("faviconUrl", faviconUrl)
+                .data("faviconType", faviconType);
+    }
+
+    private String resolveAbsoluteFaviconUrl() {
+        String raw = faviconResolverService != null ? faviconResolverService.resolveFaviconUrl() : "";
+        String candidate = firstNonBlank(raw, "/favicon.svg");
+        if (candidate.startsWith("http://") || candidate.startsWith("https://")) {
+            return candidate;
+        }
+        return canonicalUrlService.buildPath(candidate);
+    }
+
+    private static String resolveFaviconMimeType(String url) {
+        if (url == null || url.isBlank()) {
+            return "";
+        }
+        String normalized = url.toLowerCase();
+        int queryIdx = normalized.indexOf('?');
+        if (queryIdx >= 0) {
+            normalized = normalized.substring(0, queryIdx);
+        }
+        if (normalized.endsWith(".svg")) {
+            return "image/svg+xml";
+        }
+        if (normalized.endsWith(".png")) {
+            return "image/png";
+        }
+        if (normalized.endsWith(".ico")) {
+            return "image/x-icon";
+        }
+        if (normalized.endsWith(".webp")) {
+            return "image/webp";
+        }
+        if (normalized.endsWith(".jpg") || normalized.endsWith(".jpeg")) {
+            return "image/jpeg";
+        }
+        return "";
+    }
+
+    private static String firstNonBlank(String... values) {
+        for (String value : values) {
+            if (value != null && !value.isBlank()) {
+                return value.trim();
+            }
+        }
+        return "";
     }
 
     @GET

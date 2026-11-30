@@ -20,7 +20,7 @@ public class SeoRedirectFilter {
         String path = request.getUriInfo().getRequestUri().getPath();
         if (path.startsWith("/api/") || path.startsWith("/q/") || path.startsWith("/assets/")
                 || path.startsWith("/uploads/") || path.equals("/sw.js")
-                || path.equals("/manifest.webmanifest")) return Uni.createFrom().nullItem();
+                || path.equals("/manifest.webmanifest") || path.equals("/opensearch.xml")) return Uni.createFrom().nullItem();
         return Uni.createFrom().item(() -> {
             SeoManagementService.RedirectResolution resolution = seo.resolveRedirect(path);
             if (resolution == null) return (Response) null;
