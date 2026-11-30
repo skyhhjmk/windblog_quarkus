@@ -48,7 +48,6 @@ public class MofhHostingService {
     private static final Pattern HOSTNAME_LABEL = Pattern.compile("^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$");
     private static final Pattern IPV4_PATTERN = Pattern.compile("^\\d{1,3}(?:\\.\\d{1,3}){3}$");
     private static final Pattern MOFH_PASSWORD_PATTERN = Pattern.compile("^[A-Za-z0-9]{8,15}$");
-    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     private static final ObjectMapper DEFAULT_MAPPER = new ObjectMapper();
 
     @Inject
@@ -546,11 +545,12 @@ public class MofhHostingService {
     }
 
     private String generateUniqueMofhUsername() {
+        SecureRandom secureRandom = new SecureRandom();
         for (int attempt = 0; attempt < 20; attempt++) {
             StringBuilder sb = new StringBuilder(8);
-            sb.append(USERNAME_FIRST_CHARS.charAt(SECURE_RANDOM.nextInt(USERNAME_FIRST_CHARS.length())));
+            sb.append(USERNAME_FIRST_CHARS.charAt(secureRandom.nextInt(USERNAME_FIRST_CHARS.length())));
             for (int i = 1; i < 8; i++) {
-                sb.append(USERNAME_CHARS.charAt(SECURE_RANDOM.nextInt(USERNAME_CHARS.length())));
+                sb.append(USERNAME_CHARS.charAt(secureRandom.nextInt(USERNAME_CHARS.length())));
             }
             String candidate = sb.toString();
             if (accountRepository.findByMofhUsername(candidate) == null) {

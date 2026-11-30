@@ -308,7 +308,7 @@
                             <executable>sh</executable>
                             <arguments>
                                 <argument>-c</argument>
-                                <argument>if command -v node >/dev/null; then node scripts/minify-assets.mjs; else echo "[minify-assets] node not found, skipping minification"; fi</argument>
+                                <argument>if command -v node >/dev/null; then node scripts/minify-assets.mjs &amp;&amp; node scripts/pack-resources.mjs; else echo "[minify-assets] node not found, skipping minification and resource packing"; fi</argument>
                             </arguments>
                         </configuration>
                     </execution>
