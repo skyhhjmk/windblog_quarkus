@@ -270,7 +270,7 @@ public final class SettingCatalogue {
         value.putObject("favicon_url_regions");
         value.put("theme_color", "#1A1A1A");
         ObjectNode themes = value.putObject("themes");
-        themes.put("activeTheme", ThemeRegistry.DARK);
+        themes.put("activeTheme", ThemeRegistry.DEFAULT);
         themes.putArray("customThemes");
         return withRegion(definition(SettingKey.APPEARANCE, value, "外观设置", schema, "外观样式设置"),
                 RegionalKind.FAVICON);

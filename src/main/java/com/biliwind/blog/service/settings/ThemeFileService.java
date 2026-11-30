@@ -16,6 +16,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
 
@@ -99,14 +100,25 @@ public class ThemeFileService {
             return;
         }
         try (var stream = Files.list(dir)) {
-            stream.filter(Files::isRegularFile)
-                    .filter(p -> CSS_SUFFIX.matcher(p.getFileName().toString()).matches())
-                    .forEach(p -> {
-                        String id = p.getFileName().toString().replaceFirst("\\.css$", "");
-                        if (!THEME_ID.matcher(id).matches() || found.containsKey(id)) {
-                            return;
-                        }
-                        found.put(id, "/uploads/themes/" + id + ".css");
+            stream.forEach(p -> {
+                String name = p.getFileName().toString();
+                if (!THEME_ID.matcher(name).matches() || found.containsKey(name)) {
+                    return;
+                }
+                // 目录型主题（ThemePackService 解压产物）：uploads/themes/{id}/style.css
+                if (Files.isDirectory(p)) {
+                    if (Files.isRegularFile(p.resolve("style.css"))) {
+                        found.put(name, "/uploads/themes/" + name + "/style.css");
+                    }
+                    return;
+                }
+                // 单文件主题（旧路径）：uploads/themes/{id}.css
+                if (CSS_SUFFIX.matcher(name).matches()) {
+                    String bareId = name.replaceFirst("\\.css$", "");
+                    if (THEME_ID.matcher(bareId).matches()) {
+                        found.put(bareId, "/uploads/themes/" + bareId + ".css");
+                    }
+                }
             });
         } catch (Exception e) {
             LOG.warnf(e, "扫描上传主题目录失败");
@@ -142,18 +154,30 @@ public class ThemeFileService {
     }
 
     /**
-     * 删除上传的主题文件。默认主题（dark）不可删除，内置主题不可删除。
+     * 删除上传的主题。默认主题与内置主题不可删除。
+     * 支持两种形态：单文件 themes/{id}.css 与目录型 themes/{id}/（整目录删除）。
      */
     public String deleteTheme(String id) {
         if (ThemeRegistry.BUILTINS.containsKey(id)) {
             return "内置主题不可删除";
         }
-        Path target = Paths.get(uploadDir(), "themes", id + ".css");
-        if (!Files.isRegularFile(target)) {
-            return "主题文件不存在：" + id;
+        Path single = Paths.get(uploadDir(), "themes", id + ".css");
+        Path dir = Paths.get(uploadDir(), "themes", id);
+        boolean hasSingle = Files.isRegularFile(single);
+        boolean hasDir = Files.isDirectory(dir);
+        if (!hasSingle && !hasDir) {
+            return "主题不存在：" + id;
         }
         try {
-            Files.delete(target);
+            if (hasDir) {
+                try (var walk = Files.walk(dir)) {
+                    List<Path> paths = walk.sorted(java.util.Comparator.reverseOrder()).toList();
+                    for (Path p : paths) {
+                        Files.deleteIfExists(p);
+                    }
+                }
+            }
+            Files.deleteIfExists(single);
             // 从 DB 注册表移除该自定义主题，避免引用悬空
             removeCustomThemeFromDb(id);
             LOG.infof("主题已删除: %s", id);

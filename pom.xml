@@ -199,6 +199,18 @@
             <version>0.1.2</version>
         </dependency>
         <dependency>
+            <!-- 主题包解压：zip / tar.gz / tar.xz -->
+            <groupId>org.apache.commons</groupId>
+            <artifactId>commons-compress</artifactId>
+            <version>1.27.1</version>
+        </dependency>
+        <dependency>
+            <!-- 主题包解压：tar.zst（主推压缩格式） -->
+            <groupId>com.github.luben</groupId>
+            <artifactId>zstd-jni</artifactId>
+            <version>1.5.6-4</version>
+        </dependency>
+        <dependency>
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-grpc</artifactId>
         </dependency>

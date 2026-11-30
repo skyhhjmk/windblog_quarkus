@@ -1,9 +1,0 @@
-/*
- * Dark theme — the resident baseline.
- *
- * All dark variables live in theme.css `:root`, which is loaded on every page
- * and is never managed or unloaded by theme-manager.js. This file exists only so
- * the builtin registry is structurally symmetric with light (and so future
- * dark-scoped rules have a home); it renders no <link> on first paint, so dark
- * costs no extra request.
- */

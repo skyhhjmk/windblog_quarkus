@@ -263,8 +263,8 @@
         }
 
         function applyTheme(isLight) {
-            if (window.WindBlogTheme && typeof window.WindBlogTheme.switchTheme === 'function') {
-                window.WindBlogTheme.switchTheme(isLight ? 'light' : 'dark');
+            if (window.WindBlogTheme && typeof window.WindBlogTheme.setMode === 'function') {
+                window.WindBlogTheme.setMode(isLight);
                 return;
             }
             // Fallback when theme-manager failed to load.
@@ -278,15 +278,8 @@
             updateThemeUI();
         }
 
-        if (themeToggles.length > 0 && window.WindBlogTheme && typeof window.WindBlogTheme.bindToggles === 'function') {
-            window.WindBlogTheme.bindToggles();
-        } else if (themeToggles.length > 0) {
+        if (themeToggles.length > 0) {
             updateThemeUI();
-            themeToggles.forEach(btn => {
-                btn.addEventListener('click', () => {
-                    applyTheme(!document.documentElement.classList.contains('light'));
-                });
-            });
         }
 
         const languageMenuBtn = document.getElementById('languageMenuBtn');

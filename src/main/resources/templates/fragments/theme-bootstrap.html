@@ -1,47 +1,47 @@
 <!-- Shared theme bootstrap — rendered by base.html and system/error.html alike so
      the two shells cannot drift. Server-side rendering guarantees zero FOUC:
      <html data-theme> is emitted before any stylesheet applies, and the inline
-     variable block paints the critical tokens before theme.css even finishes
-     loading. -->
-<link rel="stylesheet" href="/assets/css/theme{assetMinSuffix}.css?v={assetVersion}"/>
-{#if config:activeTheme != 'dark'}
-<link rel="stylesheet" href="/assets/css/themes/{config:activeTheme}{assetMinSuffix}.css?v={assetVersion}" data-wb-theme="{config:activeTheme}"/>
-{/if}
-{#if config:activeTheme == 'light'}
+     variable block paints the critical tokens before the active theme sheet
+     even finishes loading. The visitor toggle flips .dark/.light within the
+     active theme (WordPress-style: visitors choose modes, admins choose themes). -->
 <style nonce="{cspNonce}">
-/* First-paint critical variables for the light theme. Must sit AFTER theme.css:
-   .light and :root share specificity, so this inline block wins the cascade
-   and the page paints correctly before themes/light.css arrives. */
-.light {
-    --bg: #f8fafc;
-    --bg-channels: 248 250 252;
-    --card-bg: #ffffff;
-    --card-bg-channels: 255 255 255;
-    --input-bg: #f1f5f9;
-    --input-bg-channels: 241 245 249;
-    --border: rgba(15, 23, 42, 0.08);
-    --border-channels: 15 23 42;
+/* First-paint critical variables for the active theme (default theme's
+   dark mode — the builtin baseline). Written as :root so they apply
+   regardless of class state; the theme sheet (.dark / .light) re-declares
+   the same values with higher specificity once loaded. */
+:root {
+    --bg: #090B10;
+    --bg-channels: 9 11 16;
+    --card-bg: #0F131C;
+    --card-bg-channels: 15 19 28;
+    --input-bg: #141924;
+    --input-bg-channels: 20 25 36;
+    --border: rgba(255, 255, 255, 0.08);
+    --border-channels: 255 255 255;
     --border-alpha: 0.08;
-    --border-hover: rgba(15, 23, 42, 0.16);
-    --text-main: #0f172a;
-    --text-main-channels: 15 23 42;
-    --text-body: #334155;
-    --text-body-channels: 51 65 85;
+    --border-hover: rgba(255, 255, 255, 0.16);
+    --text-main: #f3f4f6;
+    --text-main-channels: 243 244 246;
+    --text-body: #94a3b8;
+    --text-body-channels: 148 163 184;
     --text-meta: #64748b;
     --text-meta-channels: 100 116 139;
-    --accent: #0284c7;
-    --accent-channels: 2 132 199;
-    --accent-dim: rgba(2, 132, 199, 0.1);
-    --accent-foreground: #ffffff;
-    --glass-bg: rgba(255, 255, 255, 0.85);
-    --overlay-bg: rgba(15, 23, 42, 0.4);
-    --hover-surface: rgba(15, 23, 42, 0.06);
-    --placeholder: rgba(15, 23, 42, 0.35);
-    --tag-bg: #f0f9ff;
-    --tag-text: #0369a1;
-    --tag-border: #bae6fd;
+    --accent: #0ea5e9;
+    --accent-channels: 14 165 233;
+    --accent-dim: rgba(14, 165, 233, 0.14);
+    --accent-foreground: #040810;
+    --glass-bg: rgba(15, 19, 28, 0.78);
+    --overlay-bg: rgba(9, 11, 16, 0.75);
+    --hover-surface: rgba(255, 255, 255, 0.06);
+    --placeholder: rgba(255, 255, 255, 0.28);
+    --tag-bg: rgba(14, 165, 233, 0.08);
+    --tag-text: #7dd3fc;
+    --tag-border: rgba(56, 189, 248, 0.2);
 }
 </style>
+<link rel="stylesheet" href="/assets/css/theme{assetMinSuffix}.css?v={assetVersion}"/>
+{#if config:activeThemeCssUrl}
+<link rel="stylesheet" href="{config:activeThemeCssUrl}" data-wb-theme="{config:activeTheme}"/>
 {/if}
 <script nonce="{cspNonce}">
 /* Inline fallback: when the document was rendered without data-theme (fragment
@@ -50,9 +50,8 @@
    server-rendered path above is the primary one. */
 (function () {
     var registry = window.__wbThemeRegistry;
-    var themeId = registry && registry.activeTheme ? registry.activeTheme : 'dark';
+    var themeId = registry && registry.activeTheme ? registry.activeTheme : 'default';
     if (document.documentElement.dataset.theme) return;
     document.documentElement.dataset.theme = themeId;
-    if (themeId === 'light') document.documentElement.classList.add('light');
 })();
 </script>

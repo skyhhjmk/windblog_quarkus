@@ -90,13 +90,13 @@ public class ConfigInitializer {
                                 || themesNode.path("activeTheme").isMissingNode()
                                 || themesNode.path("activeTheme").asText().isBlank()) {
                             ObjectNode themes = ((ObjectNode) setting.configValue).putObject("themes");
-                            themes.put("activeTheme", ThemeRegistry.DARK);
+                            themes.put("activeTheme", ThemeRegistry.DEFAULT);
                             defaultValueChanged = true;
                         } else {
                             String resolved = new ThemeRegistry()
                                     .validateActive(settingsReader,
                                             themesNode.path("activeTheme").asText());
-                            if (!ThemeRegistry.DARK.equalsIgnoreCase(resolved)) {
+                            if (!ThemeRegistry.DEFAULT.equalsIgnoreCase(resolved)) {
                                 ((ObjectNode) themesNode).put("activeTheme", resolved);
                                 defaultValueChanged = true;
                             }

@@ -72,6 +72,9 @@ public class AdminSystemSettingsController {
     com.biliwind.blog.service.settings.ThemeFileService themeFileService;
 
     @Inject
+    com.biliwind.blog.service.settings.ThemePackService themePackService;
+
+    @Inject
     RoutingContext routingContext;
 
     @GET
@@ -415,7 +418,9 @@ public class AdminSystemSettingsController {
             row.put("builtin", entry.builtin());
             row.put("enabled", entry.enabled());
             row.put("cssUrl", entry.cssUrl());
-            row.put("isDefault", com.biliwind.blog.service.settings.ThemeRegistry.DARK.equalsIgnoreCase(entry.id()));
+            row.put("layoutCssUrl", entry.layoutCssUrl());
+            row.put("previewUrl", entry.previewUrl());
+            row.put("isDefault", com.biliwind.blog.service.settings.ThemeRegistry.DEFAULT.equalsIgnoreCase(entry.id()));
             row.put("active", entry.id().equals(active));
             data.add(row);
         }
@@ -437,7 +442,9 @@ public class AdminSystemSettingsController {
                     "builtin", e.builtin(),
                     "enabled", e.enabled(),
                     "cssUrl", e.cssUrl() == null ? "" : e.cssUrl(),
-                    "isDefault", com.biliwind.blog.service.settings.ThemeRegistry.DARK.equalsIgnoreCase(e.id())));
+                    "layoutCssUrl", e.layoutCssUrl() == null ? "" : e.layoutCssUrl(),
+                    "previewUrl", e.previewUrl() == null ? "" : e.previewUrl(),
+                    "isDefault", com.biliwind.blog.service.settings.ThemeRegistry.DEFAULT.equalsIgnoreCase(e.id())));
         }
         return Response.ok(Map.of("success", true, "count", entries.size(), "data", data)).build();
     }
@@ -446,9 +453,10 @@ public class AdminSystemSettingsController {
     @Path("/themes/upload")
     @Consumes(MediaType.MULTIPART_FORM_DATA)
     @SecurityRequirement(name = "adminBearerAuth")
-    @Operation(summary = "上传主题 CSS 文件（写入 uploads/themes/{id}.css）")
+    @Operation(summary = "上传主题（CSS 文件或 zip/tar.gz/tar.xz/tar.zst 主题包，自适应目录包裹）")
     public Response uploadTheme(@FormParam("id") String id,
-                                @FormParam("file") InputStream fileStream) {
+                                @FormParam("file") InputStream fileStream,
+                                @FormParam("filename") String filename) {
         if (id == null || id.isBlank()) {
             return Response.status(Response.Status.BAD_REQUEST)
                     .entity(Map.of("success", false, "message", "缺少主题 id")).build();
@@ -460,15 +468,40 @@ public class AdminSystemSettingsController {
             return Response.status(Response.Status.BAD_REQUEST)
                     .entity(Map.of("success", false, "message", "文件读取失败")).build();
         }
+        String name = filename == null || filename.isBlank() ? "upload" : filename;
+        themeRegistry.invalidateScan();
+        if (isThemePack(name)) {
+            com.biliwind.blog.service.settings.ThemePackService.PackResult result =
+                    themePackService.extract(bytes, id.trim());
+            if (result.themeId() == null) {
+                String message = result.warnings().isEmpty() ? "主题包解压失败" : result.warnings().get(0);
+                return Response.status(Response.Status.BAD_REQUEST)
+                        .entity(Map.of("success", false, "message", message)).build();
+            }
+            auditService.log("system_setting", "appearance", "theme_upload", null,
+                    Map.of("themeId", result.themeId(), "pack", name));
+            return Response.ok(Map.of("success", true, "message", "主题包已解压并生效",
+                    "data", Map.of("themeId", result.themeId(),
+                            "styleCssUrl", result.styleCssUrl(),
+                            "layoutCssUrl", result.layoutCssUrl() == null ? "" : result.layoutCssUrl(),
+                            "previewUrl", result.previewUrl() == null ? "" : result.previewUrl(),
+                            "files", result.writtenFiles()))).build();
+        }
+        // 裸 CSS 文件（旧路径）：写入 uploads/themes/{id}.css
         String invalid = themeFileService.uploadTheme(id.trim(), bytes);
         if (invalid != null) {
             return Response.status(Response.Status.BAD_REQUEST)
                     .entity(Map.of("success", false, "message", invalid)).build();
         }
-        themeRegistry.invalidateScan();
         auditService.log("system_setting", "appearance", "theme_upload", null,
                 Map.of("themeId", id.trim()));
         return Response.ok(Map.of("success", true, "message", "主题已上传并生效")).build();
+    }
+
+    private static boolean isThemePack(String filename) {
+        String lower = filename.toLowerCase();
+        return lower.endsWith(".zip") || lower.endsWith(".tar.gz") || lower.endsWith(".tgz")
+                || lower.endsWith(".tar.xz") || lower.endsWith(".tar.zst") || lower.endsWith(".tzst");
     }
 
     @DELETE
@@ -494,8 +527,8 @@ public class AdminSystemSettingsController {
     @Transactional
     public Response activateTheme(@PathParam("id") String id) {
         String resolved = themeRegistry.validateActive(settings, id);
-        if (com.biliwind.blog.service.settings.ThemeRegistry.DARK.equals(resolved)
-                && id != null && !com.biliwind.blog.service.settings.ThemeRegistry.DARK.equalsIgnoreCase(id.trim())) {
+        if (com.biliwind.blog.service.settings.ThemeRegistry.DEFAULT.equals(resolved)
+                && id != null && !com.biliwind.blog.service.settings.ThemeRegistry.DEFAULT.equalsIgnoreCase(id.trim())) {
             return Response.status(Response.Status.BAD_REQUEST)
                     .entity(Map.of("success", false, "message",
                             "主题不存在、已禁用或样式文件缺失，无法激活")).build();
@@ -521,8 +554,8 @@ public class AdminSystemSettingsController {
     private String activeThemeFromDb() {
         JsonNode value = settings.object(SettingKey.APPEARANCE);
         JsonNode themes = value == null ? null : value.get("themes");
-        return themes == null ? com.biliwind.blog.service.settings.ThemeRegistry.DARK
-                : themes.path("activeTheme").asText(com.biliwind.blog.service.settings.ThemeRegistry.DARK);
+        return themes == null ? com.biliwind.blog.service.settings.ThemeRegistry.DEFAULT
+                : themes.path("activeTheme").asText(com.biliwind.blog.service.settings.ThemeRegistry.DEFAULT);
     }
 
     private Map<String, Object> sanitizeForAudit(String key, JsonNode value) {

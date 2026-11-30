@@ -27,22 +27,31 @@ public class ThemeRegistry {
 
     private static final Logger LOG = Logger.getLogger(ThemeRegistry.class);
 
-    public static final String DARK = "dark";
-    public static final String LIGHT = "light";
+    public static final String DEFAULT = "default";
 
     public static final Map<String, ThemeEntry> BUILTINS = Map.of(
-            DARK, new ThemeEntry(DARK, "Dark", true, true, null),
-            LIGHT, new ThemeEntry(LIGHT, "Light", true, true,
-                    "/assets/css/themes/light.css"));
+            DEFAULT, new ThemeEntry(DEFAULT, "Default", true, true,
+                    "/assets/css/themes/default.css"));
 
-    private static final String DEFAULT_ACTIVE = DARK;
+    private static final String DEFAULT_ACTIVE = DEFAULT;
 
-    /** 公开字段结构：{id,label,builtin,enabled,cssUrl}。 */
-    public record ThemeEntry(String id, String label, boolean builtin, boolean enabled, String cssUrl) {
+    /** 公开字段结构：{id,label,builtin,enabled,cssUrl,layoutCssUrl,previewUrl,version}。 */
+    public record ThemeEntry(String id, String label, boolean builtin, boolean enabled,
+                             String cssUrl, String layoutCssUrl, String previewUrl, long version) {
+        public ThemeEntry(String id, String label, boolean builtin, boolean enabled, String cssUrl) {
+            this(id, label, builtin, enabled, cssUrl, null, null, 0);
+        }
+        public ThemeEntry(String id, String label, boolean builtin, boolean enabled,
+                          String cssUrl, String layoutCssUrl, String previewUrl) {
+            this(id, label, builtin, enabled, cssUrl, layoutCssUrl, previewUrl, 0);
+        }
     }
 
     @Inject
     ThemeFileService themeFileService;
+
+    @Inject
+    ThemePackService themePackService;
 
     private volatile Map<String, String> scannedFiles = null;
     private static volatile long scanTimestampNanos = 0;
@@ -79,9 +88,67 @@ public class ThemeRegistry {
             if (BUILTINS.containsKey(id) || containsId(merged, id)) {
                 continue;
             }
-            merged.add(new ThemeEntry(id, humanize(id), false, true, file.getValue()));
+            merged.add(new ThemeEntry(id, humanize(id), false, true,
+                    versionToUrl(file.getValue()),
+                    layoutCssUrlFor(id), previewUrlFor(id)));
         }
         return merged;
+    }
+
+    /**
+     * 目录型主题的排版样式表：uploads/themes/{id}/layout.css 存在时返回
+     * /uploads/themes/{id}/layout.css。缺失返回 null（主题退回纯 CSS）。
+     */
+    private String layoutCssUrlFor(String id) {
+        String base = "/uploads/themes/" + id;
+        if (fileExists(base + "/layout.css")) {
+            return versionToUrl(base + "/layout.css");
+        }
+        return null;
+    }
+
+    /** 目录型主题的预览图：uploads/themes/{id}/preview.* 存在时返回 URL。 */
+    private String previewUrlFor(String id) {
+        String base = "/uploads/themes/" + id;
+        for (String ext : new String[]{"png", "jpg", "jpeg", "webp", "gif"}) {
+            if (fileExists(base + "/preview." + ext)) {
+                return versionToUrl(base + "/preview." + ext);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * 给上传主题 URL 追加 mtime 版本号（?v=…）：主题文件修改后版本号变化，
+     * 浏览器对 ?v= 不同的 URL 重新请求，绕过 immutable 缓存。
+     * /assets/ 内置资源不追加（版本已由 ?v={assetVersion} 全局控制）。
+     */
+    private String versionToUrl(String url) {
+        if (url.startsWith("/assets/") || !url.startsWith("/uploads/")) {
+            return url;
+        }
+        try {
+            java.nio.file.Path path = uploadsPath(url);
+            if (path == null || !Files.isRegularFile(path)) {
+                return url;
+            }
+            long lastModified = Files.getLastModifiedTime(path).toMillis();
+            if (lastModified <= 0) {
+                return url;
+            }
+            return url + (url.contains("?") ? "&" : "?") + "v=" + lastModified;
+        } catch (Exception e) {
+            return url;
+        }
+    }
+
+    /** /uploads/... URL -> media.upload.dir 下的物理路径。 */
+    private static java.nio.file.Path uploadsPath(String url) {
+        String dir = ConfigProvider.getConfig()
+                .getOptionalValue("media.upload.dir", String.class)
+                .orElse("uploads");
+        String relative = url.startsWith("/uploads/") ? url.substring("/uploads/".length()) : url;
+        return java.nio.file.Paths.get(dir, relative);
     }
 
     private static boolean containsId(List<ThemeEntry> entries, String id) {
@@ -129,6 +196,9 @@ public class ThemeRegistry {
                     .append(",\"builtin\":").append(entry.builtin())
                     .append(",\"enabled\":").append(entry.enabled())
                     .append(",\"cssUrl\":").append(entry.cssUrl() == null ? "null" : '"' + escape(entry.cssUrl()) + '"')
+                    .append(",\"layoutCssUrl\":").append(entry.layoutCssUrl() == null ? "null" : '"' + escape(entry.layoutCssUrl()) + '"')
+                    .append(",\"previewUrl\":").append(entry.previewUrl() == null ? "null" : '"' + escape(entry.previewUrl()) + '"')
+                    .append(",\"version\":").append(entry.version())
                     .append('}');
         }
         json.append("]}");
@@ -234,16 +304,17 @@ public class ThemeRegistry {
             return true;
         }
         try {
-            if (cssUrl.startsWith("/assets/")) {
-                String resource = "META-INF/resources" + cssUrl;
+            String pathOnly = cssUrl.split("[?#]", 2)[0]; // 剥离 ?v= 版本号
+            if (pathOnly.startsWith("/assets/")) {
+                String resource = "META-INF/resources" + pathOnly;
                 return Thread.currentThread().getContextClassLoader()
                         .getResource(resource) != null;
             }
-            if (cssUrl.startsWith("/uploads/")) {
+            if (pathOnly.startsWith("/uploads/")) {
                 String dir = ConfigProvider.getConfig()
                         .getOptionalValue("media.upload.dir", String.class)
                         .orElse("uploads");
-                Path path = Paths.get(dir, cssUrl.substring("/uploads/".length()));
+                Path path = Paths.get(dir, pathOnly.substring("/uploads/".length()));
                 return Files.isRegularFile(path);
             }
             return false;
@@ -256,5 +327,23 @@ public class ThemeRegistry {
     /** 测试与无容器场景下的直连入口。 */
     public static ThemeRegistry injected() {
         return Arc.container().instance(ThemeRegistry.class).get();
+    }
+
+    /**
+     * 返回指定主题的 CSS 样式表 URL（供模板 <link> 使用）。
+     * 从注册表获取 cssUrl，而非硬编码 /assets/css/themes/{id}.css，
+     * 使上传主题（/uploads/themes/{id}/style.css）也能正确加载。
+     * 主题不存在或 cssUrl 为空时返回 null。
+     */
+    public String cssUrlFor(SettingsReader reader, String themeId) {
+        if (themeId == null || themeId.isBlank()) {
+            return null;
+        }
+        for (ThemeEntry entry : list(reader)) {
+            if (entry.id().equals(themeId)) {
+                return entry.cssUrl();
+            }
+        }
+        return null;
     }
 }

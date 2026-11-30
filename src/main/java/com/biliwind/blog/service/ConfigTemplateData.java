@@ -300,9 +300,9 @@ public class ConfigTemplateData {
                 return registry.validateActive(settings(), requested);
             }
         } catch (RuntimeException ignored) {
-            // 无容器（单元测试）场景回退 dark
+            // 无容器（单元测试）场景回退 default
         }
-        return "dark";
+        return com.biliwind.blog.service.settings.ThemeRegistry.DEFAULT;
     }
 
     /**
@@ -318,7 +318,27 @@ public class ConfigTemplateData {
         } catch (RuntimeException ignored) {
             // 无容器场景返回空注册表
         }
-        return "{\"activeTheme\":\"dark\",\"themes\":[]}";
+        return "{\"activeTheme\":\"" + com.biliwind.blog.service.settings.ThemeRegistry.DEFAULT + "\",\"themes\":[]}";
+    }
+
+    /**
+     * 当前激活主题的 CSS 样式表 URL（供模板 <link> 使用）。
+     * 从 ThemeRegistry 注册表获取 cssUrl，而非硬编码 /assets/css/themes/{id}.css，
+     * 使上传主题（/uploads/themes/{id}/style.css）也能正确加载。
+     * 默认主题或 cssUrl 为空时返回 null（模板回退到 theme.css 内置变量）。
+     */
+    public static String activeThemeCssUrl() {
+        String active = activeTheme();
+        try {
+            com.biliwind.blog.service.settings.ThemeRegistry registry =
+                    Arc.container().instance(com.biliwind.blog.service.settings.ThemeRegistry.class).get();
+            if (registry != null) {
+                return registry.cssUrlFor(settings(), active);
+            }
+        } catch (RuntimeException ignored) {
+            // 无容器场景回退 null
+        }
+        return null;
     }
 
     private static com.fasterxml.jackson.databind.JsonNode appearanceThemes() {

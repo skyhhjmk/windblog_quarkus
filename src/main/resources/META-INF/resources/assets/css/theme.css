@@ -17,7 +17,7 @@
 }
 
 :root {
-    /* Shared Variables */
+    /* Shared Variables — consume-only tokens; themes override colours. */
     --radius-sm: 6px;
     --radius-md: 10px;
     --radius-lg: 14px;
@@ -25,51 +25,25 @@
     --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "WenQuanYi Micro Hei", sans-serif;
     --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
 
-    /* Dark Theme (Default) - Linear / Modern Clean Palette */
-    --bg: #090B10;
-    --bg-rgb: 9, 11, 16;
-    --bg-channels: 9 11 16;
-    --card-bg: #0F131C;
-    --card-bg-channels: 15 19 28;
-    --panel-bg: var(--card-bg);
-    --input-bg: #141924;
-    --input-bg-channels: 20 25 36;
-    --border: rgba(255, 255, 255, 0.08);
-    --border-channels: 255 255 255;
-    --border-alpha: 0.08;
-    --border-hover: rgba(255, 255, 255, 0.16);
-    --card-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.4), 0 6px 20px -4px rgba(0, 0, 0, 0.35);
-    --card-hover-shadow: 0 12px 32px -6px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.14);
-    --text-main: #f3f4f6;
-    --text-main-channels: 243 244 246;
-    --fg: var(--text-main);
-    --text-body: #94a3b8;
-    --text-body-channels: 148 163 184;
-    --text-meta: #64748b;
-    --text-meta-channels: 100 116 139;
-    --text-muted: #64748b;
-    --accent: #0ea5e9;
-    --accent-rgb: 14, 165, 233;
-    --accent-channels: 14 165 233;
-    --accent-dim: rgba(14, 165, 233, 0.14);
-    --accent-foreground: #040810;
-    --accent-line: rgba(14, 165, 233, 0.25);
-    --card-hover: rgba(255, 255, 255, 0.02);
-    --placeholder: rgba(255, 255, 255, 0.28);
-    --glass-bg: rgba(15, 19, 28, 0.78);
-    --glass-border: rgba(255, 255, 255, 0.09);
-    --overlay-bg: rgba(9, 11, 16, 0.75);
-    --inset-bg: #141924;
-    --inset-border: rgba(255, 255, 255, 0.1);
-    --tag-bg: rgba(14, 165, 233, 0.08);
-    --tag-bg-hover: rgba(14, 165, 233, 0.16);
-    --tag-text: #7dd3fc;
-    --tag-border: rgba(56, 189, 248, 0.2);
-    --image-placeholder-base: #101622;
-    --image-placeholder-sheen: rgba(14, 165, 233, 0.4);
-    --image-placeholder-border: rgba(14, 165, 233, 0.8);
-    --image-placeholder-stripe: rgba(14, 165, 233, 0.12);
-    --hover-surface: rgba(255, 255, 255, 0.06);
+    /* Layout tokens — theme packs override these via theme.json layoutTweaks
+       (compiled into layout.css) or a hand-written layout.css. Articles and
+       component rules below consume them; absent overrides keep these defaults. */
+    --layout-content-width: 100%;
+    --layout-content-max-width: 760px;
+    --layout-content-min-width: 320px;
+    --layout-paragraph-spacing: 1em;
+    --layout-line-height: 1.75;
+    --layout-font-scale: 1;
+    --layout-article-font-family: var(--font-sans);
+    --layout-article-font-size: 1rem;
+    --layout-heading-scale: 1.12;
+    --layout-code-block-font-size: 0.9rem;
+    --layout-code-block-line-height: 1.6;
+    --layout-list-indent: 1.5em;
+    --layout-table-font-size: 0.95rem;
+    --layout-quote-padding: 0.75rem 1rem;
+    --layout-radius-scale: 1;
+    --layout-content-padding: 1rem 0;
 }
 
 /* Dynamic values are applied through data attributes and CSSOM, not HTML style attributes. */
@@ -2101,4 +2075,69 @@ html[data-perf-tier="minimal"] *::after {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+}
+
+/* ==========================================================================
+   Layout tokens — article typography consumed by .prose / #post-content-section.
+   Theme packs override these via theme.json layoutTweaks (compiled into
+   layout.css) or a hand-written layout.css. Defaults live in :root above.
+   ========================================================================== */
+#post-content-section,
+.prose {
+    max-width: var(--layout-content-max-width, 760px);
+    min-width: var(--layout-content-min-width, 320px);
+    font-size: calc(var(--layout-article-font-size, 1rem) * var(--layout-font-scale, 1));
+    line-height: var(--layout-line-height, 1.75);
+    font-family: var(--layout-article-font-family, var(--font-sans));
+    padding: var(--layout-content-padding, 1rem 0);
+}
+
+#post-content-section p,
+.prose p {
+    margin-top: 0;
+    margin-bottom: var(--layout-paragraph-spacing, 1em);
+}
+
+#post-content-section h1,
+#post-content-section h2,
+#post-content-section h3,
+#post-content-section h4,
+#post-content-section h5,
+#post-content-section h6,
+.prose h1,
+.prose h2,
+.prose h3,
+.prose h4,
+.prose h5,
+.prose h6 {
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+    font-weight: 700;
+    /* scale headings relative to the base article font-size (theme-tunable) */
+    font-size: calc(1rem * var(--layout-heading-scale, 1.12) * var(--layout-font-scale, 1));
+}
+
+#post-content-section pre,
+.prose pre {
+    font-size: var(--layout-code-block-font-size, 0.9rem);
+    line-height: var(--layout-code-block-line-height, 1.6);
+    border-radius: calc(var(--radius-md, 10px) * var(--layout-radius-scale, 1));
+}
+
+#post-content-section ul,
+#post-content-section ol,
+.prose ul,
+.prose ol {
+    padding-left: var(--layout-list-indent, 1.5em);
+}
+
+#post-content-section table,
+.prose table {
+    font-size: var(--layout-table-font-size, 0.95rem);
+}
+
+#post-content-section blockquote,
+.prose blockquote {
+    padding: var(--layout-quote-padding, 0.75rem 1rem);
+    border-radius: calc(var(--radius-md, 10px) * var(--layout-radius-scale, 1));
 }

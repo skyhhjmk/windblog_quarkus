@@ -82,6 +82,48 @@ public class UploadFileController {
     }
 
     @GET
+    @Path("/themes/{themeId}/{fileName}")
+    @Produces(MediaType.WILDCARD)
+    public Response getThemeFile(@PathParam("themeId") String themeId,
+                                @PathParam("fileName") String fileName) {
+        // 主题包文件（style.css / layout.css / preview.* / fonts/** / assets/**）
+        // 不是媒体记录，不走 Media 表校验；themeId 由注册表正则约束，
+        // 物理路径再做一次 startsWith(root) 兜底防穿越。
+        if (themeId == null || !themeId.matches("^[a-z0-9-]{1,32}$")
+                || fileName == null || fileName.isBlank()
+                || fileName.contains("..")) {
+            throw new NotFoundException();
+        }
+        java.nio.file.Path root = java.nio.file.Paths.get(uploadDir).toAbsolutePath().normalize();
+        java.nio.file.Path target = root.resolve("themes/" + themeId + "/" + fileName).normalize();
+        if (!target.startsWith(root) || !Files.exists(target) || !Files.isRegularFile(target)) {
+            throw new NotFoundException();
+        }
+        return Response.ok(target.toFile(), probeMimeType(target))
+                .header("Cache-Control", "no-cache")
+                .build();
+    }
+
+    @GET
+    @Path("/themes/{themeCssName}")
+    @Produces(MediaType.WILDCARD)
+    public Response getLegacyThemeCss(@PathParam("themeCssName") String themeCssName) {
+        // 旧单文件主题路径：uploads/themes/{id}.css（JAX-RS 的 /{fileName} 会因
+        // 含 "/" 拒绝，这里单独收口；同样不走 Media 校验）。
+        if (themeCssName == null || !themeCssName.matches("^[a-z0-9-]{1,32}\\.css$")) {
+            throw new NotFoundException();
+        }
+        java.nio.file.Path root = java.nio.file.Paths.get(uploadDir).toAbsolutePath().normalize();
+        java.nio.file.Path target = root.resolve("themes/" + themeCssName).normalize();
+        if (!target.startsWith(root) || !Files.exists(target) || !Files.isRegularFile(target)) {
+            throw new NotFoundException();
+        }
+        return Response.ok(target.toFile(), probeMimeType(target))
+                .header("Cache-Control", "no-cache")
+                .build();
+    }
+
+    @GET
     @Path("/{fileName}")
     @Produces(MediaType.WILDCARD)
     public Response getFile(@PathParam("fileName") String fileName, @Context UriInfo uriInfo) {
