@@ -2,6 +2,13 @@ package com.biliwind.blog.service.security;
 
 import com.biliwind.blog.service.settings.SettingKey;
 import com.biliwind.blog.service.settings.SettingsReader;
+import com.biliwind.captcha.NewCenturyCaptcha;
+import com.biliwind.captcha.pow.PowCaptchaProvider;
+import com.biliwind.captcha.pow.PowConfig;
+import com.biliwind.captcha.spi.CaptchaChallenge;
+import com.biliwind.captcha.spi.CaptchaIssueRequest;
+import com.biliwind.captcha.spi.CaptchaVerifyRequest;
+import com.biliwind.captcha.spi.CaptchaVerifyResult;
 import io.quarkus.qute.RawString;
 import io.quarkus.qute.TemplateExtension;
 import io.quarkus.redis.datasource.RedisDataSource;
@@ -15,14 +22,10 @@ import jakarta.ws.rs.ServiceUnavailableException;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
 import java.lang.management.ManagementFactory;
 import java.lang.management.MemoryUsage;
 import java.lang.management.OperatingSystemMXBean;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
@@ -60,16 +63,11 @@ public class ProofOfWorkService {
     public static final int MAX_TTL_SECONDS = 1800;
     public static final int DEFAULT_TTL_SECONDS = 300;
     public static final long MAX_CLOCK_SKEW_SECONDS = 30;
-    private static final int MAX_ID_LENGTH = 512;
-    private static final int NONCE_BYTES = 16;
-    private static final int DIGEST_BYTES = 32;
-    private static final int MAX_PROOF_LENGTH = 16;
+    private static final String DERIVATION_DOMAIN = "windblog/comment-captcha/v1";
     private static final int STALE_UPGRADE_TOLERANCE = 4;
 
     private static final Duration GLOBAL_BURST_WINDOW = Duration.ofMinutes(5);
     private static final Duration FAILURE_WINDOW = Duration.ofMinutes(15);
-
-    private final SecureRandom random = new SecureRandom();
 
     @Inject
     SettingsReader settings;
@@ -92,8 +90,34 @@ public class ProofOfWorkService {
     @ConfigProperty(name = "security.event-hash-secret", defaultValue = "windblog-dev-event-hash-secret")
     String eventHashSecret;
 
-    private volatile byte[] signingKey;
+    private volatile NewCenturyCaptcha captchaEngine;
     private Supplier<SystemLoadSnapshot> loadProbe = ProofOfWorkService::readSystemLoad;
+
+    /** 获取当前接入的新世纪验证码（New Century Captcha）可插拔引擎实例。 */
+    public NewCenturyCaptcha captchaEngine() {
+        NewCenturyCaptcha existing = captchaEngine;
+        if (existing != null) {
+            return existing;
+        }
+        synchronized (this) {
+            if (captchaEngine != null) {
+                return captchaEngine;
+            }
+            String secret = resolveSecret();
+            PowConfig config = PowConfig.builder(secret)
+                    .derivationDomain(DERIVATION_DOMAIN)
+                    .difficultyBounds(MIN_DIFFICULTY, MAX_DIFFICULTY, DEFAULT_DIFFICULTY)
+                    .ttlBounds(MIN_TTL_SECONDS, MAX_TTL_SECONDS, DEFAULT_TTL_SECONDS)
+                    .maxClockSkewSeconds(MAX_CLOCK_SKEW_SECONDS)
+                    .build();
+            PowCaptchaProvider powProvider = new PowCaptchaProvider(config, this::markUsedOnce);
+            captchaEngine = NewCenturyCaptcha.builder()
+                    .register(powProvider)
+                    .defaultProvider(PowCaptchaProvider.PROVIDER_ID)
+                    .build();
+            return captchaEngine;
+        }
+    }
 
     public Challenge issue() {
         return issue(Instant.now().getEpochSecond(), ttlSeconds(), DEFAULT_DIFFICULTY);
@@ -122,26 +146,18 @@ public class ProofOfWorkService {
     }
 
     public Challenge issue(long issuedAtEpochSeconds, int ttlSeconds, int difficulty) {
-        byte[] nonce = new byte[NONCE_BYTES];
-        random.nextBytes(nonce);
-        int boundedDifficulty = clampDifficulty(difficulty);
-        String payload = VERSION_V1 + "." + issuedAtEpochSeconds + "." + ttlSeconds + "."
-                + boundedDifficulty + "." + encode(nonce);
-        String id = payload + "." + encode(hmac(payload));
-        return new Challenge(id, boundedDifficulty, issuedAtEpochSeconds + ttlSeconds);
+        CaptchaChallenge issued = captchaEngine().issue(
+                CaptchaIssueRequest.of(null, clampDifficulty(difficulty), ttlSeconds, issuedAtEpochSeconds));
+        return new Challenge(issued.id(), issued.difficulty(), issued.expiresAt());
     }
 
     public Challenge issue(PowScene scene, long issuedAtEpochSeconds, int ttlSeconds, int difficulty) {
         if (scene == null) {
             return issue(issuedAtEpochSeconds, ttlSeconds, difficulty);
         }
-        byte[] nonce = new byte[NONCE_BYTES];
-        random.nextBytes(nonce);
-        int boundedDifficulty = clampDifficulty(difficulty);
-        String payload = VERSION_V2 + "." + scene.scope() + "." + issuedAtEpochSeconds + "." + ttlSeconds + "."
-                + boundedDifficulty + "." + encode(nonce);
-        String id = payload + "." + encode(hmac(payload));
-        return new Challenge(id, boundedDifficulty, issuedAtEpochSeconds + ttlSeconds);
+        CaptchaChallenge issued = captchaEngine().issue(
+                CaptchaIssueRequest.of(scene.scope(), clampDifficulty(difficulty), ttlSeconds, issuedAtEpochSeconds));
+        return new Challenge(issued.id(), issued.difficulty(), issued.expiresAt());
     }
 
     public void verify(String id, String proof) {
@@ -149,34 +165,33 @@ public class ProofOfWorkService {
     }
 
     public void verify(String id, String proof, PowScene expectedScene) {
-        ChallengeParts parts = validateChallengeAndProof(id, proof, expectedScene);
-        long now = Instant.now().getEpochSecond();
-        markUsed(id, parts.expiresAt() - now);
+        String scope = expectedScene == null ? null : expectedScene.scope();
+        CaptchaVerifyResult result = captchaEngine().verify(CaptchaVerifyRequest.of(id, proof, scope, true));
+        if (!result.valid()) {
+            throw new BadRequestException(result.message());
+        }
     }
 
     public void verifyForRequest(String id, String proof, PowScene expectedScene, RoutingContext context) {
         PowScene effectiveScene = expectedScene == null ? PowScene.GENERAL : expectedScene;
         ActorContext actor = resolveActor(context);
-        ChallengeParts parts;
-        try {
-            parts = validateChallengeAndProof(id, proof, effectiveScene);
-        } catch (BadRequestException exception) {
+        CaptchaVerifyResult preCheck = captchaEngine().verify(
+                CaptchaVerifyRequest.of(id, proof, effectiveScene.scope(), false));
+        if (!preCheck.valid()) {
             recordFailure(effectiveScene, actor);
-            throw exception;
+            throw new BadRequestException(preCheck.message());
         }
 
         int currentRequired = computeDifficulty(effectiveScene, effectiveScene.defaultBaseDifficulty(), actor, false);
-        if (currentRequired - parts.difficulty() >= STALE_UPGRADE_TOLERANCE) {
+        if (currentRequired - preCheck.difficulty() >= STALE_UPGRADE_TOLERANCE) {
             recordFailure(effectiveScene, actor);
             throw new BadRequestException("安全校验强度已升级，请刷新校验后重试");
         }
 
         long now = Instant.now().getEpochSecond();
-        try {
-            markUsed(id, parts.expiresAt() - now);
-        } catch (BadRequestException exception) {
+        if (!markUsedOnce(id, preCheck.expiresAt() - now)) {
             recordFailure(effectiveScene, actor);
-            throw exception;
+            throw new BadRequestException("安全校验已失效，请重新提交");
         }
         recordSubmission(effectiveScene, actor);
     }
@@ -422,7 +437,7 @@ public class ProofOfWorkService {
     }
 
     private static String shortHash(String input) {
-        byte[] digest = sha256(input.getBytes(StandardCharsets.UTF_8));
+        byte[] digest = PowCaptchaProvider.sha256(input.getBytes(StandardCharsets.UTF_8));
         StringBuilder sb = new StringBuilder(16);
         for (int i = 0; i < 8; i++) {
             sb.append(String.format("%02x", digest[i] & 0xff));
@@ -430,122 +445,22 @@ public class ProofOfWorkService {
         return sb.toString();
     }
 
-    private ChallengeParts validateChallengeAndProof(String id, String proof, PowScene expectedScene) {
-        ChallengeParts parts = parse(id);
-        if (parts == null) {
-            throw new BadRequestException("请先完成安全校验");
-        }
-        if (expectedScene != null && !expectedScene.scope().equals(parts.scope())) {
-            throw new BadRequestException("安全校验场景不匹配，请重试");
-        }
-        long now = Instant.now().getEpochSecond();
-        if (parts.issuedAt() > now + MAX_CLOCK_SKEW_SECONDS || now > parts.expiresAt()) {
-            throw new BadRequestException("安全校验已过期，请重新提交");
-        }
-        if (!validProof(id, proof, parts.difficulty())) {
-            throw new BadRequestException("安全校验未通过，请重试");
-        }
-        return parts;
-    }
-
-    private ChallengeParts parse(String id) {
-        if (id == null || id.isEmpty() || id.length() > MAX_ID_LENGTH) {
-            return null;
-        }
-        String[] parts = id.split("\\.", -1);
-        if (parts.length == 6 && VERSION_V1.equals(parts[0])) {
-            return parsePayload(null, parts[1], parts[2], parts[3], parts[4], parts[5],
-                    String.join(".", parts[0], parts[1], parts[2], parts[3], parts[4]));
-        }
-        if (parts.length == 7 && VERSION_V2.equals(parts[0])) {
-            if (!hasText(parts[1]) || parts[1].length() > 32) {
-                return null;
-            }
-            return parsePayload(parts[1], parts[2], parts[3], parts[4], parts[5], parts[6],
-                    String.join(".", parts[0], parts[1], parts[2], parts[3], parts[4], parts[5]));
-        }
-        return null;
-    }
-
-    private ChallengeParts parsePayload(String scope, String issuedAtRaw, String ttlRaw,
-                                        String difficultyRaw, String nonceRaw, String signatureRaw,
-                                        String payload) {
-        long issuedAt;
-        int ttlSeconds;
-        int difficulty;
-        try {
-            issuedAt = Long.parseLong(issuedAtRaw);
-            ttlSeconds = Integer.parseInt(ttlRaw);
-            difficulty = Integer.parseInt(difficultyRaw);
-        } catch (NumberFormatException exception) {
-            return null;
-        }
-        if (issuedAt <= 0 || ttlSeconds < MIN_TTL_SECONDS || ttlSeconds > MAX_TTL_SECONDS
-                || difficulty < MIN_DIFFICULTY || difficulty > MAX_DIFFICULTY) {
-            return null;
-        }
-        byte[] nonce = decode(nonceRaw);
-        if (nonce == null || nonce.length != NONCE_BYTES) {
-            return null;
-        }
-        byte[] signature = decode(signatureRaw);
-        if (signature == null || signature.length != DIGEST_BYTES) {
-            return null;
-        }
-        if (!MessageDigest.isEqual(signature, hmac(payload))) {
-            return null;
-        }
-        return new ChallengeParts(scope, issuedAt, difficulty, issuedAt + ttlSeconds);
-    }
-
-    private boolean validProof(String id, String proof, int difficulty) {
-        if (proof == null || proof.isEmpty() || proof.length() > MAX_PROOF_LENGTH) {
-            return false;
-        }
-        for (int index = 0; index < proof.length(); index = index + 1) {
-            char current = proof.charAt(index);
-            if (current < '0' || current > '9') {
-                return false;
-            }
-        }
-        byte[] digest = sha256((id + ":" + proof).getBytes(StandardCharsets.UTF_8));
-        return hasLeadingZeroBits(digest, difficulty);
-    }
-
-    private void markUsed(String id, long remainingSeconds) {
+    private boolean markUsedOnce(String id, long remainingSeconds) {
         if (redis == null || remainingSeconds <= 0) {
-            return;
+            return true;
         }
-        String key = USED_KEY_PREFIX + encode(sha256(id.getBytes(StandardCharsets.UTF_8)));
+        String key = USED_KEY_PREFIX + encode(PowCaptchaProvider.sha256(id.getBytes(StandardCharsets.UTF_8)));
         try {
-            boolean fresh = redis.value(String.class)
+            return redis.value(String.class)
                     .setAndChanged(key, "1", new SetArgs().nx().ex(remainingSeconds));
-            if (!fresh) {
-                throw new BadRequestException("安全校验已失效，请重新提交");
-            }
-        } catch (BadRequestException exception) {
-            throw exception;
         } catch (Exception exception) {
-            LOG.debugf("PoW 单次使用标记不可用，降级放行: %s", exception.getMessage());
+            LOG.debugf("新世纪验证码单次使用标记不可用，降级放行: %s", exception.getMessage());
+            return true;
         }
     }
 
     public static boolean hasLeadingZeroBits(byte[] digest, int bits) {
-        if (digest == null || bits < 0 || digest.length * 8 < bits) {
-            return false;
-        }
-        int fullBytes = bits / 8;
-        for (int index = 0; index < fullBytes; index = index + 1) {
-            if (digest[index] != 0) {
-                return false;
-            }
-        }
-        int remainingBits = bits % 8;
-        if (remainingBits == 0) {
-            return true;
-        }
-        int mask = 0xFF << (8 - remainingBits);
-        return (digest[fullBytes] & 0xFF & mask) == 0;
+        return PowCaptchaProvider.hasLeadingZeroBits(digest, bits);
     }
 
     public static int clampDifficulty(int difficulty) {
@@ -562,27 +477,15 @@ public class ProofOfWorkService {
         this.loadProbe = loadProbe == null ? ProofOfWorkService::readSystemLoad : loadProbe;
     }
 
-    private byte[] signingKey() {
-        byte[] key = signingKey;
-        if (key != null) {
-            return key;
+    private String resolveSecret() {
+        String base = firstValidSecret(powSecret, legacyCaptchaSecret);
+        if (base.isEmpty()) {
+            base = eventHashSecret == null ? "" : eventHashSecret;
         }
-        synchronized (this) {
-            if (signingKey != null) {
-                return signingKey;
-            }
-            String base = firstValidSecret(powSecret, legacyCaptchaSecret);
-            if (base.isEmpty()) {
-                base = eventHashSecret == null ? "" : eventHashSecret;
-            }
-            if (base.isEmpty()) {
-                throw new ServiceUnavailableException("安全校验暂时不可用，请稍后重试");
-            }
-            byte[] derived = hmac(base.getBytes(StandardCharsets.UTF_8),
-                    "windblog/comment-captcha/v1".getBytes(StandardCharsets.UTF_8));
-            signingKey = derived;
-            return derived;
+        if (base.isEmpty()) {
+            throw new ServiceUnavailableException("安全校验暂时不可用，请稍后重试");
         }
+        return base;
     }
 
     private String firstValidSecret(Optional<String> primary, Optional<String> secondary) {
@@ -603,38 +506,8 @@ public class ProofOfWorkService {
         return "";
     }
 
-    private byte[] hmac(String payload) {
-        return hmac(signingKey(), payload.getBytes(StandardCharsets.UTF_8));
-    }
-
-    private static byte[] hmac(byte[] key, byte[] data) {
-        try {
-            Mac mac = Mac.getInstance("HmacSHA256");
-            mac.init(new SecretKeySpec(key, "HmacSHA256"));
-            return mac.doFinal(data);
-        } catch (Exception exception) {
-            throw new IllegalStateException("无法计算 PoW 签名", exception);
-        }
-    }
-
-    private static byte[] sha256(byte[] data) {
-        try {
-            return MessageDigest.getInstance("SHA-256").digest(data);
-        } catch (Exception exception) {
-            throw new IllegalStateException("无法计算 PoW 摘要", exception);
-        }
-    }
-
     private static String encode(byte[] value) {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(value);
-    }
-
-    private static byte[] decode(String value) {
-        try {
-            return Base64.getUrlDecoder().decode(value);
-        } catch (IllegalArgumentException exception) {
-            return null;
-        }
     }
 
     /**
@@ -699,7 +572,7 @@ public class ProofOfWorkService {
         html.append(" data-pow-visual-button=\"true\" data-pow-state=\"idle\" disabled>");
         html.append("<span class=\"pow-btn-progress\" aria-hidden=\"true\"></span>");
         html.append("<span class=\"pow-btn-visual\" aria-live=\"polite\">");
-        html.append("<span class=\"pow-btn-badge\">PoW 验证中</span>");
+        html.append("<span class=\"pow-btn-badge\">人机验证中</span>");
         html.append("<span class=\"pow-btn-difficulty hidden\"></span>");
         html.append("<span class=\"pow-btn-hash\">00000000…0000</span>");
         html.append("</span>");
@@ -730,9 +603,6 @@ public class ProofOfWorkService {
 
     private static boolean hasText(String value) {
         return value != null && !value.isBlank();
-    }
-
-    private record ChallengeParts(String scope, long issuedAt, int difficulty, long expiresAt) {
     }
 
     @RegisterForReflection

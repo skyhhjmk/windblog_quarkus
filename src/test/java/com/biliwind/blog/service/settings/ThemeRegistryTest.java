@@ -21,18 +21,30 @@ class ThemeRegistryTest {
     SettingsReader settings;
 
     @Test
-    void builtinRegistryContainsDefaultTheme() {
+    void builtinRegistryContainsDistinctStyledThemes() {
         List<ThemeRegistry.ThemeEntry> entries = registry.list(settings);
-        assertTrue(entries.stream().anyMatch(e -> "default".equals(e.id()) && e.builtin()), "default builtin");
+        assertTrue(entries.stream().anyMatch(e -> "default".equals(e.id()) && e.builtin() && "rounded".equals(e.style())),
+                "default builtin rounded theme");
+        assertTrue(entries.stream().anyMatch(e -> "paper".equals(e.id()) && e.builtin() && "paper".equals(e.style())),
+                "paper builtin receipt theme");
+        assertTrue(entries.stream().anyMatch(e -> "minecraft".equals(e.id()) && e.builtin() && "block".equals(e.style())),
+                "minecraft builtin blocky theme");
         assertEquals("/assets/css/themes/default.css",
                 entries.stream().filter(e -> "default".equals(e.id())).findFirst().orElseThrow().cssUrl(),
                 "default is a bundle");
+        assertEquals("/assets/css/themes/paper.css",
+                entries.stream().filter(e -> "paper".equals(e.id())).findFirst().orElseThrow().cssUrl(),
+                "paper is a bundle");
+        assertEquals("/assets/css/themes/minecraft.css",
+                entries.stream().filter(e -> "minecraft".equals(e.id())).findFirst().orElseThrow().cssUrl(),
+                "minecraft is a bundle");
     }
 
     @Test
     void validateActiveAcceptsKnownEnabledAndFallsBackToDefault() {
         assertEquals("default", registry.validateActive(settings, "default"));
-        assertEquals("default", registry.validateActive(settings, "forest"));
+        assertEquals("paper", registry.validateActive(settings, "paper"));
+        assertEquals("minecraft", registry.validateActive(settings, "minecraft"));
         assertEquals("default", registry.validateActive(settings, "nope"));
         assertEquals("default", registry.validateActive(settings, null));
     }

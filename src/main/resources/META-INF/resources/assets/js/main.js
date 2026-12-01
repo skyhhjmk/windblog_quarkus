@@ -2625,6 +2625,20 @@
                 return;
             }
 
+            const authModalTrigger = event.target.closest?.('[data-auth-modal-trigger]');
+            if (authModalTrigger &&
+                document.documentElement.dataset.loginModalEnabled !== 'false' &&
+                document.getElementById('wbAuthModal')) {
+                const currentPath = window.location.pathname.replace(/\/+$/, '');
+                if (!currentPath.endsWith('/user/login') && !currentPath.endsWith('/user/register')) {
+                    event.preventDefault();
+                    if (typeof window.openAuthModal === 'function') {
+                        window.openAuthModal(authModalTrigger.dataset.authModalTrigger || 'login');
+                    }
+                    return;
+                }
+            }
+
             const anchor = event.target.closest('a');
             const returnTargetUrl = getArticleListReturnUrl();
             const isArticleReturnNavigation = anchor &&

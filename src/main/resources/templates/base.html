@@ -1,5 +1,16 @@
 <!DOCTYPE html>
-<html lang="{language ?: 'zh-CN'}" data-default-language="{defaultLanguage ?: 'zh-cn'}" data-perf-tier="minimal" data-theme="{config:activeTheme}" class="dark">
+<html lang="{language ?: 'zh-CN'}"
+      data-default-language="{defaultLanguage ?: 'zh-cn'}"
+      data-perf-tier="minimal"
+      data-theme="{config:activeTheme}"
+      data-theme-mode="{config:defaultThemeMode}"
+      data-sidebar-position="{config:sidebarPosition}"
+      data-header-style="{config:headerStyle}"
+      data-backdrop-blur="{config:backdropBlurState}"
+      data-radius-override="{config:cardRadiusOverrideMode}"
+      data-theme-toggle-position="{config:themeTogglePosition}"
+      data-login-modal-enabled="{config:loginModalEnabled}"
+      class="{config:initialHtmlThemeClass}">
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
@@ -39,7 +50,7 @@
 
     <!-- Theme & SEO -->
     <meta name="theme-color" content="{config:themeColor}"/>
-    <meta id="color-scheme-meta" name="color-scheme" content="dark" />
+    <meta id="color-scheme-meta" name="color-scheme" content="{config:initialHtmlThemeClass}" />
     <meta name="csrf-token" content="{csrfToken ?: ''}">
     <meta name="windblog-asset-version" content="{assetVersion}">
     <meta name="windblog-asset-minified" content="{assetMinified}">
@@ -105,9 +116,26 @@
     </script>
     <script nonce="{cspNonce}">
         (function() {
-            const theme = localStorage.getItem('theme') || (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
-            if (theme === 'light') {
-                document.documentElement.classList.add('light');
+            const root = document.documentElement;
+            const togglePos = root.dataset.themeTogglePosition || 'header';
+            const defaultMode = root.dataset.themeMode || 'dark';
+            let resolvedMode = defaultMode;
+            if (togglePos !== 'hidden') {
+                const stored = localStorage.getItem('wb_theme_mode') || localStorage.getItem('theme');
+                if (stored === 'light' || stored === 'dark') {
+                    resolvedMode = stored;
+                }
+            }
+            if (resolvedMode === 'auto') {
+                const prefersLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+                resolvedMode = prefersLight ? 'light' : 'dark';
+            }
+            if (resolvedMode === 'light') {
+                root.classList.add('light');
+                root.classList.remove('dark');
+            } else {
+                root.classList.add('dark');
+                root.classList.remove('light');
             }
             // Default to 'minimal' (weakest tier: zero animation, zero overlay blocking)
             // before progressive evaluation upgrades the tier step-by-step.
@@ -647,7 +675,7 @@
 
 <!-- Header -->
 <header class="sticky top-0 z-50 bg-bg/85 backdrop-blur-md border-b border-border transition-colors">
-    <div class="max-w-1400 mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+    <div class="wb-layout-container wb-header-inner mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
         <!-- Logo / Brand -->
         <a href="{languagePrefix}/" class="flex items-center gap-3 group shrink-0 min-w-0" data-article-return-link>
             <div class="w-8 h-8 bg-accent text-[var(--accent-foreground)] rounded-lg flex items-center justify-center font-black text-base shadow-sm group-hover:scale-105 group-hover:shadow-[0_0_12px_rgba(var(--accent-rgb),0.35)] transition-all duration-300 shrink-0">
@@ -657,7 +685,7 @@
         </a>
 
         <!-- Desktop Navigation (shown on lg: >= 1024px) -->
-        <nav class="hidden lg:flex items-center gap-3 xl:gap-6 shrink-0">
+        <nav class="wb-desktop-nav hidden lg:flex items-center gap-3 xl:gap-6 shrink-0">
             <div class="flex items-center gap-1 xl:gap-1.5 shrink-0">
                 <a href="{languagePrefix}/" class="px-2.5 xl:px-3 py-1.5 rounded-lg text-sm font-medium text-body hover:text-main hover:bg-hover-surface transition-all whitespace-nowrap shrink-0">{i18n.t('common.home')}</a>
                 <a href="{languagePrefix}/tools" class="px-2.5 xl:px-3 py-1.5 rounded-lg text-sm font-medium text-body hover:text-main hover:bg-hover-surface transition-all whitespace-nowrap shrink-0">{i18n.t('common.tools')}</a>
@@ -707,11 +735,13 @@
             </div>
 
             <!-- Theme Toggle -->
+            {#if config:showHeaderThemeToggle}
             <button type="button" class="theme-toggle w-9 h-9 rounded-lg hover:bg-hover-surface transition-colors border border-border/60 hover:border-border text-meta hover:text-main flex items-center justify-center shrink-0"
                     title="{i18n.t('common.theme_toggle')}" aria-label="{i18n.t('common.theme_toggle')}">
                 <svg class="theme-icon-dark w-4 h-4 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
                 <svg class="theme-icon-light w-4 h-4 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364-6.364l-.707.707M6.343 17.657l-.707.707m12.728 0l-.707-.707M6.343 6.343l-.707-.707M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
             </button>
+            {/if}
 
             <!-- User -->
             <div class="relative shrink-0" id="userMenuContainer">
@@ -725,9 +755,9 @@
                 </button>
                 <div id="userDropdown" class="absolute right-0 top-full mt-2 w-48 bg-card border border-border rounded-xl shadow-2xl hidden p-1.5 z-50 overflow-hidden">
                     <div id="userNotLoggedIn" class="space-y-0.5">
-                        <a href="{languagePrefix}/user/login"
+                        <a href="{languagePrefix}/user/login" data-auth-modal-trigger="login"
                            class="block px-3 py-2 text-xs font-medium rounded-lg hover:bg-accent/10 hover:text-accent transition-colors whitespace-nowrap">{i18n.t('common.login')}</a>
-                        <a href="{languagePrefix}/user/register"
+                        <a href="{languagePrefix}/user/register" data-auth-modal-trigger="register"
                            class="block px-3 py-2 text-xs font-medium rounded-lg hover:bg-accent/10 hover:text-accent transition-colors whitespace-nowrap">{i18n.t('common.register')}</a>
                     </div>
                     <div id="userLoggedIn" class="hidden space-y-0.5">
@@ -743,11 +773,13 @@
 
         <!-- Mobile Controls (shown on < lg) -->
         <div class="flex items-center gap-2 lg:hidden shrink-0">
+            {#if config:showHeaderThemeToggle}
             <button type="button" class="theme-toggle w-9 h-9 rounded-lg hover:bg-hover-surface transition-colors border border-border/60 hover:border-border text-meta hover:text-main flex items-center justify-center shrink-0"
                     title="{i18n.t('common.theme_toggle')}" aria-label="{i18n.t('common.theme_toggle')}">
                 <svg class="theme-icon-dark w-4 h-4 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
                 <svg class="theme-icon-light w-4 h-4 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364-6.364l-.707.707M6.343 17.657l-.707.707m12.728 0l-.707-.707M6.343 6.343l-.707-.707M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
             </button>
+            {/if}
             <button type="button" id="mobileMenuBtn" aria-expanded="false" aria-controls="mobileMenu" aria-label="{i18n.t('common.open_menu')}" class="w-9 h-9 rounded-lg flex items-center justify-center text-meta hover:text-main hover:bg-hover-surface transition-colors border border-border/60 shrink-0">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16m-7 6h7"/></svg>
             </button>
@@ -849,8 +881,8 @@
         <div class="pt-4 border-t border-border" id="mobileUserAuth">
             <div class="text-[10px] font-bold tracking-wider uppercase text-meta px-2 mb-3 font-mono">{i18n.t('common.account')}</div>
             <div data-mobile-user-logged-out class="flex flex-col gap-2">
-                <a href="{languagePrefix}/user/login" class="flex items-center justify-center py-2.5 px-4 rounded-xl border border-border text-sm font-medium text-body hover:text-main hover:bg-hover-surface transition-colors">{i18n.t('common.login')}</a>
-                <a href="{languagePrefix}/user/register" class="flex items-center justify-center py-2.5 px-4 rounded-xl bg-accent text-[var(--accent-foreground)] text-sm font-bold shadow-md shadow-accent/20 hover:opacity-90 active:scale-98 transition-all">{i18n.t('common.register')}</a>
+                <a href="{languagePrefix}/user/login" data-auth-modal-trigger="login" class="flex items-center justify-center py-2.5 px-4 rounded-xl border border-border text-sm font-medium text-body hover:text-main hover:bg-hover-surface transition-colors">{i18n.t('common.login')}</a>
+                <a href="{languagePrefix}/user/register" data-auth-modal-trigger="register" class="flex items-center justify-center py-2.5 px-4 rounded-xl bg-accent text-[var(--accent-foreground)] text-sm font-bold shadow-md shadow-accent/20 hover:opacity-90 active:scale-98 transition-all">{i18n.t('common.register')}</a>
             </div>
             <div data-mobile-user-logged-in class="hidden flex flex-col gap-2">
                 <div class="px-3 py-2.5 rounded-xl bg-input-bg border border-border/60 text-xs text-meta flex items-center justify-between">
@@ -871,11 +903,11 @@
 </div>
 
 <!-- Main Content -->
-<main data-wb-ads-config="{config:adsenseConfig}" class="flex-grow max-w-1400 mx-auto w-full px-4 py-8 md:px-6 md:py-12">
+<main data-wb-ads-config="{config:adsenseConfig}" class="wb-layout-container flex-grow mx-auto w-full px-4 py-8 md:px-6 md:py-12">
     <nav aria-label="{i18n.t('common.breadcrumb')}" class="relative z-40 mb-8 text-xs text-meta font-mono flex items-center">
         <span id="nav-path-text" class="px-2.5 py-1 rounded-md bg-card/60 border border-border/60 text-meta max-w-full truncate inline-block">{#insert navPath}{config:siteNavRoot}{/insert}</span>
     </nav>
-    <div class="flex flex-col md:flex-row gap-8 md:gap-14">
+    <div class="wb-main-grid flex flex-col md:flex-row gap-8 md:gap-14">
         <!-- Primary Column -->
         <div id="pjax-container" class="flex-1 min-w-0">
             <div data-wb-ad-placement="content_top"></div>
@@ -899,7 +931,7 @@
 
 <!-- Footer -->
 <footer class="border-t border-border py-10 md:py-12 mt-20 md:mt-32">
-    <div class="max-w-1400 mx-auto px-6 flex flex-col md:flex-row justify-between items-center gap-6">
+    <div class="wb-layout-container mx-auto px-6 flex flex-col md:flex-row justify-between items-center gap-6">
         <div class="flex flex-col gap-2">
             <span class="meta-mono">{config:copyright}</span>
             {#if config:footerRecordsVisible}
@@ -955,6 +987,15 @@
 
 <!-- UI Components -->
     {#include system/ui.html /}
+    {#include fragments/auth-modal.html /}
+
+{#if config:showFloatingThemeToggle}
+<button type="button" class="theme-toggle wb-floating-theme-toggle"
+        title="{i18n.t('common.theme_toggle')}" aria-label="{i18n.t('common.theme_toggle')}">
+    <svg class="theme-icon-dark w-5 h-5 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+    <svg class="theme-icon-light w-5 h-5 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364-6.364l-.707.707M6.343 17.657l-.707.707m12.728 0l-.707-.707M6.343 6.343l-.707-.707M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+</button>
+{/if}
 
 <style nonce="{cspNonce}">
 .wb-ad-block { margin: 1.5rem 0; }

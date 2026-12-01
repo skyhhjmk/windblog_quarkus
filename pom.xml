@@ -32,6 +32,11 @@
 
     <dependencies>
         <dependency>
+            <groupId>org.geekcorelab</groupId>
+            <artifactId>new-century-captcha</artifactId>
+            <version>0.1.0</version>
+        </dependency>
+        <dependency>
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-messaging-rabbitmq</artifactId>
         </dependency>

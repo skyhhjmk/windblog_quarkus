@@ -160,6 +160,272 @@
         });
     }
 
+    let authModalGlobalBound = false;
+
+    function bindAuthModal() {
+        const modal = document.getElementById('wbAuthModal');
+        if (!modal) return;
+
+        const tabs = Array.from(modal.querySelectorAll('[data-auth-tab]'));
+        const panels = Array.from(modal.querySelectorAll('[data-auth-panel]'));
+        const loginForm = document.getElementById('modalLoginForm');
+        const registerForm = document.getElementById('modalRegisterForm');
+        const forgotForm = document.getElementById('modalForgotForm');
+
+        const setActiveTab = (tabName) => {
+            const target = panels.some(p => p.dataset.authPanel === tabName) ? tabName : 'login';
+            tabs.forEach(tab => {
+                const active = tab.dataset.authTab === target;
+                tab.classList.toggle('is-active', active);
+                tab.setAttribute('aria-selected', active ? 'true' : 'false');
+            });
+            panels.forEach(panel => {
+                panel.classList.toggle('hidden', panel.dataset.authPanel !== target);
+            });
+            const activePanel = panels.find(p => p.dataset.authPanel === target);
+            const firstInput = activePanel?.querySelector('input:not([type="hidden"])');
+            if (firstInput) {
+                window.setTimeout(() => firstInput.focus(), 40);
+            }
+        };
+
+        const closeModal = () => {
+            modal.classList.remove('is-open');
+            modal.setAttribute('aria-hidden', 'true');
+            document.body.style.overflow = '';
+        };
+
+        const openModal = (tabName) => {
+            const dropdown = document.getElementById('userDropdown');
+            const userBtn = document.getElementById('userMenuBtn');
+            if (dropdown && !dropdown.classList.contains('hidden')) {
+                dropdown.classList.add('hidden');
+                if (userBtn) userBtn.setAttribute('aria-expanded', 'false');
+            }
+            const mobileDrawerCloseBtn = document.getElementById('mobileDrawerCloseBtn');
+            const mobileMenu = document.getElementById('mobileMenu');
+            if (mobileMenu && mobileMenu.getAttribute('aria-hidden') === 'false' && mobileDrawerCloseBtn) {
+                mobileDrawerCloseBtn.click();
+            }
+            setActiveTab(tabName || 'login');
+            modal.classList.add('is-open');
+            modal.setAttribute('aria-hidden', 'false');
+            document.body.style.overflow = 'hidden';
+        };
+
+        window.openAuthModal = openModal;
+        window.closeAuthModal = closeModal;
+
+        if (!authModalGlobalBound) {
+            authModalGlobalBound = true;
+
+            document.addEventListener('click', (e) => {
+                const trigger = e.target.closest('[data-auth-modal-trigger]');
+                if (!trigger) return;
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                const enabled = document.documentElement.dataset.loginModalEnabled !== 'false';
+                if (!enabled || !document.getElementById('wbAuthModal')) return;
+                const path = window.location.pathname.replace(/\/+$/, '');
+                if (path.endsWith('/user/login') || path.endsWith('/user/register')) return;
+                e.preventDefault();
+                e.stopPropagation();
+                e.stopImmediatePropagation();
+                openModal(trigger.dataset.authModalTrigger || 'login');
+            }, true);
+
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && modal.classList.contains('is-open')) {
+                    closeModal();
+                }
+            });
+        }
+
+        if (modal.dataset.wbBound === '1') return;
+        modal.dataset.wbBound = '1';
+
+        modal.querySelectorAll('[data-auth-modal-close]').forEach(el => {
+            el.addEventListener('click', closeModal);
+        });
+        tabs.forEach(tab => {
+            tab.addEventListener('click', () => setActiveTab(tab.dataset.authTab));
+        });
+        modal.querySelectorAll('[data-auth-switch]').forEach(btn => {
+            btn.addEventListener('click', () => setActiveTab(btn.dataset.authSwitch));
+        });
+
+        if (loginForm) {
+            const errEl = document.getElementById('modalLoginError');
+            const statusEl = document.getElementById('modalLoginPowStatus');
+            const submitBtn = loginForm.querySelector('button[type="submit"]');
+            const powManager = createFormPowManager('login', statusEl, submitBtn);
+            if (powManager) {
+                loginForm.addEventListener('focusin', () => powManager.ensure().catch(() => {}), { passive: true });
+            }
+            loginForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                if (errEl) errEl.classList.add('hidden');
+                window.setLoading(submitBtn, true);
+                const formData = new URLSearchParams();
+                loginForm.querySelectorAll('input[name]').forEach(input => {
+                    if (input.type !== 'checkbox' || input.checked) {
+                        formData.append(input.name, input.value);
+                    }
+                });
+                formData.set('redirect', window.location.pathname + window.location.search);
+                try {
+                    if (powManager) {
+                        const proof = await powManager.acquire();
+                        formData.set('challengeId', proof.challengeId);
+                        formData.set('powNonce', proof.powNonce);
+                    }
+                    const res = await fetch('/user/api/login', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/x-www-form-urlencoded',
+                            'X-XSRF-TOKEN': window.getCsrfToken()
+                        },
+                        body: formData.toString()
+                    });
+                    const result = await res.json();
+                    if (result.success) {
+                        analyticsFormResult('login', true);
+                        window.showToast(result.message || window.wbT('login_success', '登录成功'), 'success');
+                        closeModal();
+                        checkUserStatus();
+                        window.setTimeout(() => window.location.reload(), 650);
+                        return;
+                    }
+                    analyticsFormResult('login', false);
+                    if (powManager) powManager.invalidate();
+                    if (errEl) {
+                        errEl.textContent = result.message || window.wbT('login_failed', '登录失败');
+                        errEl.classList.remove('hidden');
+                    }
+                } catch (err) {
+                    if (powManager) powManager.invalidate();
+                    if (errEl) {
+                        errEl.textContent = window.wbT('network_error', '网络错误，请稍后重试');
+                        errEl.classList.remove('hidden');
+                    }
+                } finally {
+                    window.setLoading(submitBtn, false);
+                }
+            });
+        }
+
+        if (registerForm) {
+            const errEl = document.getElementById('modalRegisterError');
+            const statusEl = document.getElementById('modalRegisterPowStatus');
+            const submitBtn = registerForm.querySelector('button[type="submit"]');
+            const powManager = createFormPowManager('register', statusEl, submitBtn);
+            if (powManager) {
+                registerForm.addEventListener('focusin', () => powManager.ensure().catch(() => {}), { passive: true });
+            }
+            registerForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                if (errEl) errEl.classList.add('hidden');
+                const pwd = registerForm.querySelector('input[name="password"]')?.value || '';
+                const confirm = registerForm.querySelector('input[name="confirmPassword"]')?.value || '';
+                if (pwd !== confirm) {
+                    if (errEl) {
+                        errEl.textContent = window.wbT('password_mismatch', '两次输入的密码不一致');
+                        errEl.classList.remove('hidden');
+                    }
+                    return;
+                }
+                window.setLoading(submitBtn, true);
+                const formData = new URLSearchParams();
+                registerForm.querySelectorAll('input[name]').forEach(input => {
+                    if (input.type !== 'checkbox' || input.checked) {
+                        formData.append(input.name, input.value);
+                    }
+                });
+                formData.set('redirect', window.location.pathname + window.location.search);
+                try {
+                    if (powManager) {
+                        const proof = await powManager.acquire();
+                        formData.set('challengeId', proof.challengeId);
+                        formData.set('powNonce', proof.powNonce);
+                    }
+                    const res = await fetch('/user/api/register', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/x-www-form-urlencoded',
+                            'X-XSRF-TOKEN': window.getCsrfToken()
+                        },
+                        body: formData.toString()
+                    });
+                    const result = await res.json();
+                    if (result.success) {
+                        analyticsFormResult('register', true);
+                        window.showToast(result.message || window.wbT('register_success', '注册成功'), 'success');
+                        closeModal();
+                        checkUserStatus();
+                        window.setTimeout(() => window.location.reload(), 800);
+                        return;
+                    }
+                    analyticsFormResult('register', false);
+                    if (powManager) powManager.invalidate();
+                    if (errEl) {
+                        errEl.textContent = result.message || window.wbT('register_failed', '注册失败');
+                        errEl.classList.remove('hidden');
+                    }
+                } catch (err) {
+                    if (powManager) powManager.invalidate();
+                    if (errEl) {
+                        errEl.textContent = window.wbT('network_error', '网络错误，请稍后重试');
+                        errEl.classList.remove('hidden');
+                    }
+                } finally {
+                    window.setLoading(submitBtn, false);
+                }
+            });
+        }
+
+        if (forgotForm) {
+            const msgEl = document.getElementById('modalForgotMessage');
+            const errEl = document.getElementById('modalForgotError');
+            const submitBtn = forgotForm.querySelector('button[type="submit"]');
+            forgotForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                if (msgEl) msgEl.classList.add('hidden');
+                if (errEl) errEl.classList.add('hidden');
+                window.setLoading(submitBtn, true);
+                const formData = new URLSearchParams();
+                forgotForm.querySelectorAll('input[name]').forEach(input => {
+                    formData.append(input.name, input.value);
+                });
+                try {
+                    const res = await fetch('/user/api/forgot-password', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/x-www-form-urlencoded',
+                            'X-XSRF-TOKEN': window.getCsrfToken()
+                        },
+                        body: formData.toString()
+                    });
+                    const result = await res.json();
+                    if (result.success) {
+                        if (msgEl) {
+                            msgEl.textContent = result.message || window.wbT('reset_email_sent', '重置邮件已发送，请查收邮箱');
+                            msgEl.classList.remove('hidden');
+                        }
+                    } else if (errEl) {
+                        errEl.textContent = result.message || window.wbT('request_failed', '请求失败，请稍后重试');
+                        errEl.classList.remove('hidden');
+                    }
+                } catch (err) {
+                    if (errEl) {
+                        errEl.textContent = window.wbT('network_error', '网络错误，请稍后重试');
+                        errEl.classList.remove('hidden');
+                    }
+                } finally {
+                    window.setLoading(submitBtn, false);
+                }
+            });
+        }
+    }
+
     function bindLoginForm() {
         const form = document.getElementById('loginForm');
         const errorDiv = document.getElementById('errorMessage');
@@ -1718,6 +1984,7 @@
     function init() {
         checkUserStatus();
         bindLogout();
+        bindAuthModal();
         bindLoginForm();
         bindRegisterForm();
         bindForgotPasswordForm();

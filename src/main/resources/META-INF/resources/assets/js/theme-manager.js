@@ -114,16 +114,18 @@
     }
 
     function restore() {
-        var stored = null;
-        try {
-            stored = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
-        } catch (e) { stored = null; }
-        if (stored === 'light' || stored === 'dark') return stored;
-        // No stored preference: honour the server-rendered default. The shell
-        // already carries class="dark" (or light) and the inline bootstrap block
-        // painted the matching variables, so an unknown mode must NOT force a
-        // class flip here — that would fight the server-rendered state.
+        var togglePos = ROOT.dataset.themeTogglePosition || 'header';
         var data = ROOT.dataset.themeMode;
+        if (togglePos !== 'hidden') {
+            var stored = null;
+            try {
+                stored = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
+            } catch (e) { stored = null; }
+            if (stored === 'light' || stored === 'dark') return stored;
+        }
+        if (data === 'auto') {
+            return (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark';
+        }
         if (data === 'light' || data === 'dark') return data;
         return null;
     }

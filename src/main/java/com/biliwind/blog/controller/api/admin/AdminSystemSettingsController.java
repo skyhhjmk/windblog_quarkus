@@ -426,6 +426,8 @@ public class AdminSystemSettingsController {
             row.put("cssUrl", entry.cssUrl());
             row.put("layoutCssUrl", entry.layoutCssUrl());
             row.put("previewUrl", entry.previewUrl());
+            row.put("style", entry.style() == null ? "custom" : entry.style());
+            row.put("description", entry.description() == null ? "" : entry.description());
             row.put("isDefault", com.biliwind.blog.service.settings.ThemeRegistry.DEFAULT.equalsIgnoreCase(entry.id()));
             row.put("active", entry.id().equals(active));
             data.add(row);
@@ -440,19 +442,24 @@ public class AdminSystemSettingsController {
     public Response scanThemes() {
         themeRegistry.invalidateScan();
         List<com.biliwind.blog.service.settings.ThemeRegistry.ThemeEntry> entries = themeRegistry.list(settings);
+        String active = themeRegistry.validateActive(settings, activeThemeFromDb());
         List<Map<String, Object>> data = new ArrayList<>();
         for (com.biliwind.blog.service.settings.ThemeRegistry.ThemeEntry e : entries) {
-            data.add(Map.of(
-                    "id", e.id(),
-                    "label", e.label() == null ? e.id() : e.label(),
-                    "builtin", e.builtin(),
-                    "enabled", e.enabled(),
-                    "cssUrl", e.cssUrl() == null ? "" : e.cssUrl(),
-                    "layoutCssUrl", e.layoutCssUrl() == null ? "" : e.layoutCssUrl(),
-                    "previewUrl", e.previewUrl() == null ? "" : e.previewUrl(),
-                    "isDefault", com.biliwind.blog.service.settings.ThemeRegistry.DEFAULT.equalsIgnoreCase(e.id())));
+            Map<String, Object> row = new HashMap<>();
+            row.put("id", e.id());
+            row.put("label", e.label() == null ? e.id() : e.label());
+            row.put("builtin", e.builtin());
+            row.put("enabled", e.enabled());
+            row.put("cssUrl", e.cssUrl() == null ? "" : e.cssUrl());
+            row.put("layoutCssUrl", e.layoutCssUrl() == null ? "" : e.layoutCssUrl());
+            row.put("previewUrl", e.previewUrl() == null ? "" : e.previewUrl());
+            row.put("style", e.style() == null ? "custom" : e.style());
+            row.put("description", e.description() == null ? "" : e.description());
+            row.put("isDefault", com.biliwind.blog.service.settings.ThemeRegistry.DEFAULT.equalsIgnoreCase(e.id()));
+            row.put("active", e.id().equals(active));
+            data.add(row);
         }
-        return Response.ok(Map.of("success", true, "count", entries.size(), "data", data)).build();
+        return Response.ok(Map.of("success", true, "activeTheme", active, "count", entries.size(), "data", data)).build();
     }
 
     @POST

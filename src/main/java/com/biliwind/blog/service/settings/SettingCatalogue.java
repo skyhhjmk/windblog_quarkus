@@ -259,12 +259,112 @@ public final class SettingCatalogue {
                     .put("widget", "media_picker")
                     .put("hint", "可选；留空时自动继承默认 Favicon 并按当前区域自动切换 CDN/域名。");
         }
-        fields.addObject().put("key", "theme_color").put("label", "主题色").put("widget", "input");
+        fields.addObject().put("key", "theme_color").put("label", "浏览器主题色 (theme-color)").put("widget", "input")
+                .put("hint", "移动端浏览器地址栏颜色（十六进制，如 #1A1A1A）。");
+
+        ObjectNode defaultModeField = fields.addObject();
+        defaultModeField.put("key", "default_theme_mode").put("label", "默认明暗模式").put("widget", "select")
+                .put("hint", "新访客首次打开站点时的默认配色模式；访客手动切换后优先记住访客偏好。");
+        ArrayNode defaultModeOptions = defaultModeField.putArray("options");
+        defaultModeOptions.addObject().put("label", "夜间深色模式").put("value", "dark");
+        defaultModeOptions.addObject().put("label", "日间亮色模式").put("value", "light");
+        defaultModeOptions.addObject().put("label", "跟随系统 / 昼夜自动").put("value", "auto");
+
+        ObjectNode accentPresetField = fields.addObject();
+        accentPresetField.put("key", "accent_preset").put("label", "全局高亮配色方案").put("widget", "select")
+                .put("hint", "借鉴 Zibll 配色体系：可选择跟随当前主题原生配色，或切换为全局统一高亮色。");
+        ArrayNode accentPresetOptions = accentPresetField.putArray("options");
+        accentPresetOptions.addObject().put("label", "跟随当前主题内置配色").put("value", "theme");
+        accentPresetOptions.addObject().put("label", "晴空蓝 (#0ea5e9)").put("value", "sky");
+        accentPresetOptions.addObject().put("label", "子比洋红 (#f04494)").put("value", "zibll-pink");
+        accentPresetOptions.addObject().put("label", "玫瑰红 (#fd2760)").put("value", "rose");
+        accentPresetOptions.addObject().put("label", "霓虹紫 (#ae53f3)").put("value", "violet");
+        accentPresetOptions.addObject().put("label", "靛蓝 (#627bf5)").put("value", "indigo");
+        accentPresetOptions.addObject().put("label", "湖水青 (#00a2e3)").put("value", "cyan");
+        accentPresetOptions.addObject().put("label", "翡翠绿 (#16b597)").put("value", "teal");
+        accentPresetOptions.addObject().put("label", "草方块绿 (#36af18)").put("value", "emerald");
+        accentPresetOptions.addObject().put("label", "青柠绿 (#8fb107)").put("value", "lime");
+        accentPresetOptions.addObject().put("label", "琥珀金 (#d97706)").put("value", "amber");
+        accentPresetOptions.addObject().put("label", "落日橙 (#e06711)").put("value", "orange");
+        accentPresetOptions.addObject().put("label", "绯红 (#f74735)").put("value", "crimson");
+
+        fields.addObject().put("key", "accent_color").put("label", "自定义高亮主色").put("widget", "input")
+                .put("hint", "可选，填写 #RRGGBB（如 #f04494），优先级高于上方预置配色；留空则使用预置配色。");
+        fields.addObject().put("key", "dark_accent_color").put("label", "夜间模式独立高亮色").put("widget", "input")
+                .put("hint", "可选，单独指定夜间模式下的高亮色（#RRGGBB）；留空则沿用上方主色。");
+
+        ObjectNode sidebarPosField = fields.addObject();
+        sidebarPosField.put("key", "sidebar_position").put("label", "侧边栏位置").put("widget", "select")
+                .put("hint", "控制主内容区与侧边栏的排列位置，或隐藏侧边栏以单栏阅读。");
+        ArrayNode sidebarPosOptions = sidebarPosField.putArray("options");
+        sidebarPosOptions.addObject().put("label", "右侧侧边栏（默认）").put("value", "right");
+        sidebarPosOptions.addObject().put("label", "左侧侧边栏").put("value", "left");
+        sidebarPosOptions.addObject().put("label", "隐藏侧边栏（宽屏单栏）").put("value", "hidden");
+
+        fields.addObject().put("key", "layout_max_width").put("label", "页面最大宽度 (px)").put("widget", "number")
+                .put("hint", "推荐 1200–1536px（默认 1400px，范围 1080–1920）。");
+
+        ObjectNode radiusField = fields.addObject();
+        radiusField.put("key", "card_radius_override").put("label", "卡片与弹窗圆角覆盖").put("widget", "select")
+                .put("hint", "默认跟随当前主题原生造型（如默认圆角、纸带直边锯齿、Minecraft 直角方块）；也可强制统一圆角。");
+        ArrayNode radiusOptions = radiusField.putArray("options");
+        radiusOptions.addObject().put("label", "跟随主题原生风格（推荐）").put("value", "theme");
+        radiusOptions.addObject().put("label", "直角 (0px)").put("value", "0px");
+        radiusOptions.addObject().put("label", "微圆角 (6px)").put("value", "6px");
+        radiusOptions.addObject().put("label", "标准圆角 (12px)").put("value", "12px");
+        radiusOptions.addObject().put("label", "大圆角 (16px)").put("value", "16px");
+        radiusOptions.addObject().put("label", "超大圆角 (24px)").put("value", "24px");
+
+        ObjectNode headerStyleField = fields.addObject();
+        headerStyleField.put("key", "header_style").put("label", "顶部导航栏布局").put("widget", "select")
+                .put("hint", "自定义顶部导航的排列方式。");
+        ArrayNode headerStyleOptions = headerStyleField.putArray("options");
+        headerStyleOptions.addObject().put("label", "标准左右分布").put("value", "default");
+        headerStyleOptions.addObject().put("label", "居中导航布局").put("value", "centered");
+        headerStyleOptions.addObject().put("label", "紧凑轻量顶栏").put("value", "compact");
+
+        ObjectNode togglePosField = fields.addObject();
+        togglePosField.put("key", "theme_toggle_position").put("label", "明暗切换按钮位置").put("widget", "select")
+                .put("hint", "自定义访客切换日间/夜间模式按钮的显示位置。");
+        ArrayNode togglePosOptions = togglePosField.putArray("options");
+        togglePosOptions.addObject().put("label", "顶部导航栏（默认）").put("value", "header");
+        togglePosOptions.addObject().put("label", "右下角悬浮按钮").put("value", "floating");
+        togglePosOptions.addObject().put("label", "导航栏 + 右下角悬浮").put("value", "both");
+        togglePosOptions.addObject().put("label", "隐藏切换按钮（锁定默认模式）").put("value", "hidden");
+
+        fields.addObject().put("key", "backdrop_blur_enabled").put("label", "启用毛玻璃高斯模糊").put("widget", "switch")
+                .put("hint", "关闭后顶栏与弹窗使用纯色背景，可在低性能设备上提升渲染帧率。");
+
+        fields.addObject().put("key", "page_bg_image").put("label", "全局背景图（日间/通用）").put("widget", "media_picker")
+                .put("hint", "可选，为站点设置全局固定背景图。");
+        fields.addObject().put("key", "dark_page_bg_image").put("label", "夜间模式独立背景图").put("widget", "media_picker")
+                .put("hint", "可选，夜间模式下的独立背景图；留空则沿用全局背景图。");
+
+        fields.addObject().put("key", "login_modal_enabled").put("label", "启用弹出式登录/注册窗口").put("widget", "switch")
+                .put("hint", "开启后点击登录/注册将直接弹出 Zibll 风格多标签认证弹窗；关闭则跳转独立登录页。");
+
+        ObjectNode loginPosField = fields.addObject();
+        loginPosField.put("key", "login_modal_position").put("label", "登录弹窗显示位置").put("widget", "select")
+                .put("hint", "控制登录弹窗在屏幕中的水平对齐位置。");
+        ArrayNode loginPosOptions = loginPosField.putArray("options");
+        loginPosOptions.addObject().put("label", "屏幕居中（默认）").put("value", "center");
+        loginPosOptions.addObject().put("label", "靠左展示").put("value", "left");
+        loginPosOptions.addObject().put("label", "靠右展示").put("value", "right");
+
+        fields.addObject().put("key", "login_modal_cover_image").put("label", "登录弹窗侧边视觉图").put("widget", "media_picker")
+                .put("hint", "可选，桌面端登录弹窗左侧展示的品牌封面图；留空则自动渲染当前主题风格渐变装饰。");
+        fields.addObject().put("key", "login_modal_title").put("label", "登录弹窗欢迎标题").put("widget", "input")
+                .put("hint", "可选，留空时默认显示站点标题。");
+        fields.addObject().put("key", "login_modal_subtitle").put("label", "登录弹窗副标题").put("widget", "input")
+                .put("hint", "可选，留空时默认显示站点副标题。");
+        fields.addObject().put("key", "custom_css").put("label", "全局自定义 CSS").put("widget", "textarea")
+                .put("hint", "高级自定义样式，将在主题样式之后注入页面（无需写 <style> 标签）。");
+
         fields.addObject()
                 .put("key", "themes")
                 .put("label", "主题注册表")
                 .put("widget", "hidden_json")
-                .put("hint", "内置主题（dark/light）由 ThemeRegistry 提供；自定义主题可在此扩展，"
+                .put("hint", "内置主题（default/paper/minecraft）由 ThemeRegistry 提供；自定义主题可在此扩展，"
                         + "每项 {id,label,cssUrl,enabled}，cssUrl 必须同源且指向 /assets/ 或 uploads。");
 
         ObjectNode value = MAPPER.createObjectNode();
@@ -272,10 +372,28 @@ public final class SettingCatalogue {
         value.put("favicon_url", "");
         value.putObject("favicon_url_regions");
         value.put("theme_color", "#1A1A1A");
+        value.put("default_theme_mode", "dark");
+        value.put("accent_preset", "theme");
+        value.put("accent_color", "");
+        value.put("dark_accent_color", "");
+        value.put("sidebar_position", "right");
+        value.put("layout_max_width", 1400);
+        value.put("card_radius_override", "theme");
+        value.put("header_style", "default");
+        value.put("theme_toggle_position", "header");
+        value.put("backdrop_blur_enabled", true);
+        value.put("page_bg_image", "");
+        value.put("dark_page_bg_image", "");
+        value.put("login_modal_enabled", true);
+        value.put("login_modal_position", "center");
+        value.put("login_modal_cover_image", "");
+        value.put("login_modal_title", "");
+        value.put("login_modal_subtitle", "");
+        value.put("custom_css", "");
         ObjectNode themes = value.putObject("themes");
         themes.put("activeTheme", ThemeRegistry.DEFAULT);
         themes.putArray("customThemes");
-        return withRegion(definition(SettingKey.APPEARANCE, value, "外观设置", schema, "外观样式设置"),
+        return withRegion(definition(SettingKey.APPEARANCE, value, "外观设置", schema, "外观样式与主题自由化定制设置"),
                 RegionalKind.FAVICON);
     }
 

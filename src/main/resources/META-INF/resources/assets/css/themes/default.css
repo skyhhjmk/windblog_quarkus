@@ -1,13 +1,27 @@
 /*
- * Default theme — the builtin bundle with built-in dark/light modes.
+ * Default Theme — Modern Rounded Style (默认 · 圆角风格)
  *
- * Both modes live in one sheet: .dark and .light variable blocks plus the
- * light-scoped component rules. theme.css keeps only shared tokens and
- * theme-agnostic component rules. The visitor toggle switches .dark/.light
- * (class toggle, no sheet swap); the admin picks this theme server-side.
+ * Design Language:
+ *  - Soft, generous rounded corners across cards, controls, badges, and modals
+ *  - Individual elevated cards in article feeds with smooth hover lift
+ *  - Frosted glass header & overlay surfaces, inspired by Zibll's clean depth
+ *  - Full dual-mode (.dark / .light) palette that works seamlessly with
+ *    custom admin accent overrides.
  */
-.dark {
 
+html[data-theme="default"],
+:root {
+    --wb-radius-card: 18px;
+    --wb-radius-control: 12px;
+    --wb-radius-pill: 9999px;
+    --wb-radius-modal: 22px;
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 18px;
+    --radius-xl: 24px;
+}
+
+.dark {
     --bg: #090B10;
     --bg-rgb: 9, 11, 16;
     --bg-channels: 9 11 16;
@@ -20,8 +34,8 @@
     --border-channels: 255 255 255;
     --border-alpha: 0.08;
     --border-hover: rgba(255, 255, 255, 0.16);
-    --card-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.4), 0 6px 20px -4px rgba(0, 0, 0, 0.35);
-    --card-hover-shadow: 0 12px 32px -6px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.14);
+    --card-shadow: 0 2px 6px rgba(0, 0, 0, 0.36), 0 10px 28px -8px rgba(0, 0, 0, 0.42);
+    --card-hover-shadow: 0 14px 36px -8px rgba(0, 0, 0, 0.58), 0 0 0 1px rgba(var(--accent-rgb, 14, 165, 233), 0.24);
     --text-main: #f3f4f6;
     --text-main-channels: 243 244 246;
     --fg: var(--text-main);
@@ -36,7 +50,8 @@
     --accent-dim: rgba(14, 165, 233, 0.14);
     --accent-foreground: #040810;
     --accent-line: rgba(14, 165, 233, 0.25);
-    --card-hover: rgba(255, 255, 255, 0.02);
+    --focus-shadow-color: rgba(14, 165, 233, 0.35);
+    --card-hover: rgba(255, 255, 255, 0.025);
     --placeholder: rgba(255, 255, 255, 0.28);
     --glass-bg: rgba(15, 19, 28, 0.78);
     --glass-border: rgba(255, 255, 255, 0.09);
@@ -44,7 +59,7 @@
     --inset-bg: #141924;
     --inset-border: rgba(255, 255, 255, 0.1);
     --tag-bg: rgba(14, 165, 233, 0.08);
-    --tag-bg-hover: rgba(14, 165, 233, 0.16);
+    --tag-bg-hover: rgba(14, 165, 233, 0.18);
     --tag-text: #7dd3fc;
     --tag-border: rgba(56, 189, 248, 0.2);
     --image-placeholder-base: #101622;
@@ -52,15 +67,14 @@
     --image-placeholder-border: rgba(14, 165, 233, 0.8);
     --image-placeholder-stripe: rgba(14, 165, 233, 0.12);
     --hover-surface: rgba(255, 255, 255, 0.06);
-
+    --wb-auth-error-text: #f87171;
+    --wb-auth-success-text: #34d399;
 }
 
-/* Light-scoped component rules (migrated from light.css). */
 .light {
-    /* Light Theme Overrides - Clean Paper Aesthetic */
-    --bg: #f8fafc;
-    --bg-rgb: 248, 250, 252;
-    --bg-channels: 248 250 252;
+    --bg: #f5f7fb;
+    --bg-rgb: 245, 247, 251;
+    --bg-channels: 245 247 251;
     --card-bg: #ffffff;
     --card-bg-channels: 255 255 255;
     --panel-bg: var(--card-bg);
@@ -70,8 +84,8 @@
     --border-channels: 15 23 42;
     --border-alpha: 0.08;
     --border-hover: rgba(15, 23, 42, 0.16);
-    --card-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.04), 0 4px 16px -2px rgba(15, 23, 42, 0.04);
-    --card-hover-shadow: 0 10px 25px -4px rgba(15, 23, 42, 0.08), 0 0 0 1px rgba(15, 23, 42, 0.12);
+    --card-shadow: 0 2px 6px rgba(15, 23, 42, 0.04), 0 8px 24px -6px rgba(15, 23, 42, 0.06);
+    --card-hover-shadow: 0 14px 32px -6px rgba(15, 23, 42, 0.11), 0 0 0 1px rgba(var(--accent-rgb, 2, 132, 199), 0.18);
     --text-main: #0f172a;
     --text-main-channels: 15 23 42;
     --fg: var(--text-main);
@@ -85,13 +99,14 @@
     --accent-channels: 2 132 199;
     --accent-dim: rgba(2, 132, 199, 0.1);
     --accent-foreground: #ffffff;
-    --accent-line: rgba(2, 132, 199, 0.2);
+    --accent-line: rgba(2, 132, 199, 0.22);
+    --focus-shadow-color: rgba(2, 132, 199, 0.3);
     --card-hover: rgba(15, 23, 42, 0.015);
     --hover-surface: rgba(15, 23, 42, 0.06);
     --placeholder: rgba(15, 23, 42, 0.35);
-    --glass-bg: rgba(255, 255, 255, 0.85);
+    --glass-bg: rgba(255, 255, 255, 0.84);
     --glass-border: rgba(15, 23, 42, 0.08);
-    --overlay-bg: rgba(15, 23, 42, 0.4);
+    --overlay-bg: rgba(15, 23, 42, 0.44);
     --inset-bg: #f1f5f9;
     --inset-border: #e2e8f0;
     --tag-bg: #f0f9ff;
@@ -102,7 +117,40 @@
     --image-placeholder-sheen: rgba(2, 132, 199, 0.3);
     --image-placeholder-border: rgba(2, 132, 199, 0.7);
     --image-placeholder-stripe: rgba(2, 132, 199, 0.1);
+    --wb-auth-error-text: #b91c1c;
+    --wb-auth-success-text: #047857;
 }
+
+/* Rounded Signature Styling */
+html[data-theme="default"] .card,
+html[data-theme="default"] .zibll-sidebar-widget,
+html[data-theme="default"] .wb-paper-feed .wb-paper-item,
+html[data-theme="default"] .zibll-paid-card,
+html[data-theme="default"] .zibll-video-container {
+    border-radius: var(--wb-radius-card, 18px);
+}
+
+html[data-theme="default"] .zibll-login-indicator {
+    border-radius: var(--wb-radius-pill, 9999px);
+    padding: 0.35rem 0.85rem;
+}
+
+html[data-theme="default"] .zibll-user-card-btn,
+html[data-theme="default"] .zibll-paid-unlock-btn {
+    border-radius: var(--wb-radius-control, 12px);
+}
+
+html[data-theme="default"] .badge-category,
+html[data-theme="default"] .badge-tag,
+html[data-theme="default"] .badge-ai {
+    border-radius: var(--wb-radius-pill, 9999px);
+}
+
+html[data-theme="default"] .post-list-cover {
+    border-radius: calc(var(--wb-radius-card, 18px) - 4px);
+}
+
+/* Light-mode component refinements */
 .light .code-block-wrapper {
     background: #f8fafc;
     border-color: rgba(15, 23, 42, 0.12);
@@ -131,18 +179,18 @@
     color: #713f12;
 }
 .light .badge-ai {
-    background: rgba(2, 132, 199, 0.08);
-    border-color: rgba(2, 132, 199, 0.2);
-    color: #0284c7;
+    background: var(--accent-dim);
+    border-color: var(--accent-line);
+    color: var(--accent);
 }
 .light .badge-category {
-    background: #f0f9ff;
-    color: #0284c7;
-    border-color: #bae6fd;
+    background: var(--tag-bg);
+    color: var(--accent);
+    border-color: var(--tag-border);
 }
 .light .badge-category:hover {
-    background: #e0f2fe;
-    border-color: #7dd3fc;
+    background: var(--tag-bg-hover);
+    border-color: var(--accent-line);
 }
 .light .badge-tag {
     background: var(--tag-bg);

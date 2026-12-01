@@ -345,6 +345,106 @@ public class ConfigTemplateData {
         return null;
     }
 
+    public static String activeThemeLayoutCssUrl() {
+        String active = activeTheme();
+        try {
+            com.biliwind.blog.service.settings.ThemeRegistry registry =
+                    Arc.container().instance(com.biliwind.blog.service.settings.ThemeRegistry.class).get();
+            if (registry != null) {
+                return registry.layoutCssUrlFor(settings(), active);
+            }
+        } catch (RuntimeException ignored) {
+            // 无容器场景回退 null
+        }
+        return null;
+    }
+
+    private static com.biliwind.blog.service.settings.ThemeCustomizationService.ThemeOptions themeOptions() {
+        try {
+            com.biliwind.blog.service.settings.ThemeCustomizationService service =
+                    Arc.container().instance(com.biliwind.blog.service.settings.ThemeCustomizationService.class).get();
+            if (service != null) {
+                return service.read(settings());
+            }
+        } catch (RuntimeException ignored) {
+            // 无容器场景回退默认配置
+        }
+        return com.biliwind.blog.service.settings.ThemeCustomizationService.defaults();
+    }
+
+    public static String themeCustomizationCss() {
+        try {
+            com.biliwind.blog.service.settings.ThemeCustomizationService service =
+                    Arc.container().instance(com.biliwind.blog.service.settings.ThemeCustomizationService.class).get();
+            if (service != null) {
+                return service.compileOverrideCss(settings());
+            }
+        } catch (RuntimeException ignored) {
+            // 无容器场景返回空
+        }
+        return "";
+    }
+
+    public static String defaultThemeMode() {
+        return themeOptions().defaultThemeMode();
+    }
+
+    public static String initialHtmlThemeClass() {
+        return "light".equals(themeOptions().defaultThemeMode()) ? "light" : "dark";
+    }
+
+    public static String sidebarPosition() {
+        return themeOptions().sidebarPosition();
+    }
+
+    public static String cardRadiusOverrideMode() {
+        return "theme".equals(themeOptions().cardRadiusOverride()) ? "theme" : "custom";
+    }
+
+    public static String headerStyle() {
+        return themeOptions().headerStyle();
+    }
+
+    public static String themeTogglePosition() {
+        return themeOptions().themeTogglePosition();
+    }
+
+    public static boolean showHeaderThemeToggle() {
+        String pos = themeOptions().themeTogglePosition();
+        return "header".equals(pos) || "both".equals(pos);
+    }
+
+    public static boolean showFloatingThemeToggle() {
+        String pos = themeOptions().themeTogglePosition();
+        return "floating".equals(pos) || "both".equals(pos);
+    }
+
+    public static String backdropBlurState() {
+        return themeOptions().backdropBlurEnabled() ? "on" : "off";
+    }
+
+    public static boolean loginModalEnabled() {
+        return themeOptions().loginModalEnabled();
+    }
+
+    public static String loginModalPosition() {
+        return themeOptions().loginModalPosition();
+    }
+
+    public static String loginModalCoverImage() {
+        return themeOptions().loginModalCoverImage();
+    }
+
+    public static String loginModalTitle() {
+        String custom = themeOptions().loginModalTitle();
+        return custom.isEmpty() ? siteTitle() : custom;
+    }
+
+    public static String loginModalSubtitle() {
+        String custom = themeOptions().loginModalSubtitle();
+        return custom.isEmpty() ? siteSubtitle() : custom;
+    }
+
     private static com.fasterxml.jackson.databind.JsonNode appearanceThemes() {
         com.fasterxml.jackson.databind.JsonNode value = settings().object(SettingKey.APPEARANCE);
         return value == null ? com.fasterxml.jackson.databind.node.MissingNode.getInstance() : value.path("themes");

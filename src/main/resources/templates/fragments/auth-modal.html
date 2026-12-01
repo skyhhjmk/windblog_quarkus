@@ -1,0 +1,180 @@
+{#if config:loginModalEnabled}
+<!-- Zibll-Inspired Multi-Tab Authentication Modal (Login / Register / Forgot Password) -->
+<div id="wbAuthModal"
+     class="wb-auth-modal"
+     role="dialog"
+     aria-modal="true"
+     aria-hidden="true"
+     aria-labelledby="wbAuthModalTitle"
+     data-modal-position="{config:loginModalPosition}">
+    <div class="wb-auth-backdrop" data-auth-modal-close></div>
+    <div class="wb-auth-modal-card">
+        <!-- Left Brand / Cover Visual Panel (Desktop) -->
+        <div class="wb-auth-visual {#if config:loginModalCoverImage}has-cover{/if}">
+            {#if config:loginModalCoverImage}
+                <img src="{config:loginModalCoverImage}" alt="" aria-hidden="true"
+                     class="absolute inset-0 w-full h-full object-cover object-center pointer-events-none select-none"/>
+            {/if}
+            <div class="wb-auth-brand-badge">
+                <span class="wb-auth-brand-mark">{config:siteTitleInitial}</span>
+                <span>{config:siteTitle}</span>
+            </div>
+            <div>
+                <h2 id="wbAuthModalTitle" class="wb-auth-visual-title">{config:loginModalTitle}</h2>
+                <p class="wb-auth-visual-subtitle">{config:loginModalSubtitle}</p>
+                <div class="wb-auth-visual-chips">
+                    <span class="wb-auth-visual-chip">{i18n.t('common.login')}</span>
+                    {#if config:toggle('enable_registration')}
+                        <span class="wb-auth-visual-chip">{i18n.t('common.register')}</span>
+                    {/if}
+                    <span class="wb-auth-visual-chip">新世纪验证码</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Interactive Form Panel -->
+        <div class="wb-auth-body custom-scrollbar">
+            <button type="button" class="wb-auth-close" data-auth-modal-close
+                    aria-label="{i18n.t('common.close')}" title="{i18n.t('common.close')}">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+            </button>
+
+            <!-- Tab Bar -->
+            <div class="wb-auth-tabs" role="tablist">
+                <button type="button" role="tab" class="wb-auth-tab is-active"
+                        data-auth-tab="login" aria-selected="true">
+                    {i18n.t('common.login')}
+                </button>
+                {#if config:toggle('enable_registration')}
+                <button type="button" role="tab" class="wb-auth-tab"
+                        data-auth-tab="register" aria-selected="false">
+                    {i18n.t('common.register')}
+                </button>
+                {/if}
+                <button type="button" role="tab" class="wb-auth-tab"
+                        data-auth-tab="forgot" aria-selected="false">
+                    {i18n.t('user.forgot')}
+                </button>
+            </div>
+
+            <!-- Login Tab Panel -->
+            <div class="wb-auth-panel" data-auth-panel="login">
+                <form id="modalLoginForm" data-no-debounce="true" data-seeray-form="login" action="/user/api/login" method="post" class="space-y-4">
+                    <div>
+                        <label for="modalLoginAccount" class="wb-auth-field-label">{i18n.t('user.account')}</label>
+                        <input type="text" id="modalLoginAccount" name="account" required autocomplete="username"
+                               class="wb-auth-input" placeholder="{i18n.t('user.account_placeholder')}"/>
+                    </div>
+                    <div>
+                        <label for="modalLoginPassword" class="wb-auth-field-label">{i18n.t('user.password')}</label>
+                        <input type="password" id="modalLoginPassword" name="password" required minlength="6" autocomplete="current-password"
+                               class="wb-auth-input" placeholder="{i18n.t('user.password_placeholder')}"/>
+                    </div>
+                    <div class="flex items-center justify-between text-xs">
+                        <label class="flex items-center gap-2 text-body cursor-pointer">
+                            <input type="checkbox" name="remember" value="on" class="accent-color-accent"/>
+                            <span>{i18n.t('user.remember')}</span>
+                        </label>
+                        <button type="button" class="text-accent hover:underline font-medium" data-auth-switch="forgot">
+                            {i18n.t('user.forgot')}
+                        </button>
+                    </div>
+                    <div id="modalLoginError" class="wb-auth-error hidden"></div>
+                    <p id="modalLoginPowStatus" class="sr-only" aria-live="polite"></p>
+                    <button type="submit" class="wb-auth-submit" data-pow-action="login">
+                        <span class="btn-text">{i18n.t('user.login_button')}</span>
+                        <span class="spinner hidden"></span>
+                    </button>
+                </form>
+                {#if config:toggle('enable_registration')}
+                <div class="mt-4 text-center text-xs text-meta">
+                    <span>{i18n.t('user.no_account')}</span>
+                    <button type="button" class="text-accent hover:underline font-semibold ml-1" data-auth-switch="register">
+                        {i18n.t('user.register_now')}
+                    </button>
+                </div>
+                {/if}
+            </div>
+
+            <!-- Register Tab Panel -->
+            {#if config:toggle('enable_registration')}
+            <div class="wb-auth-panel hidden" data-auth-panel="register">
+                <form id="modalRegisterForm" data-no-debounce="true" data-seeray-form="register" action="/user/api/register" method="post" class="space-y-3.5">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label for="modalRegUsername" class="wb-auth-field-label">{i18n.t('user.username')}</label>
+                            <input type="text" id="modalRegUsername" name="username" required minlength="3" maxlength="20"
+                                   pattern="[a-zA-Z0-9_]+" autocomplete="username"
+                                   class="wb-auth-input" placeholder="{i18n.t('user.username_placeholder')}"/>
+                        </div>
+                        <div>
+                            <label for="modalRegEmail" class="wb-auth-field-label">{i18n.t('user.email')}</label>
+                            <input type="email" id="modalRegEmail" name="email" required autocomplete="email"
+                                   class="wb-auth-input" placeholder="{i18n.t('user.email_placeholder')}"/>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label for="modalRegPassword" class="wb-auth-field-label">{i18n.t('user.password')}</label>
+                            <input type="password" id="modalRegPassword" name="password" required minlength="6" maxlength="32" autocomplete="new-password"
+                                   class="wb-auth-input" placeholder="{i18n.t('user.password_placeholder_6_32')}"/>
+                        </div>
+                        <div>
+                            <label for="modalRegConfirm" class="wb-auth-field-label">{i18n.t('user.confirm_password')}</label>
+                            <input type="password" id="modalRegConfirm" name="confirmPassword" required minlength="6" autocomplete="new-password"
+                                   class="wb-auth-input" placeholder="{i18n.t('user.confirm_password_placeholder')}"/>
+                        </div>
+                    </div>
+                    <label class="flex items-start gap-2 text-xs text-body cursor-pointer">
+                        <input type="checkbox" id="modalRegAgreement" name="agreement" required class="mt-0.5 accent-color-accent"/>
+                        <span>
+                            {i18n.t('user.terms_prefix')}
+                            <a href="{languagePrefix}/terms" class="text-accent hover:underline">{i18n.t('user.terms')}</a>
+                            {i18n.t('user.and')}
+                            <a href="{languagePrefix}/privacy" class="text-accent hover:underline">{i18n.t('user.privacy')}</a>
+                        </span>
+                    </label>
+                    <div id="modalRegisterError" class="wb-auth-error hidden"></div>
+                    <p id="modalRegisterPowStatus" class="sr-only" aria-live="polite"></p>
+                    <button type="submit" class="wb-auth-submit" data-pow-action="register">
+                        <span class="btn-text">{i18n.t('user.register_button')}</span>
+                        <span class="spinner hidden"></span>
+                    </button>
+                </form>
+                <div class="mt-4 text-center text-xs text-meta">
+                    <span>{i18n.t('user.have_account')}</span>
+                    <button type="button" class="text-accent hover:underline font-semibold ml-1" data-auth-switch="login">
+                        {i18n.t('user.login_now')}
+                    </button>
+                </div>
+            </div>
+            {/if}
+
+            <!-- Forgot Password Tab Panel -->
+            <div class="wb-auth-panel hidden" data-auth-panel="forgot">
+                <p class="text-xs text-meta mb-3 leading-relaxed">{i18n.t('user.forgot_desc')}</p>
+                <form id="modalForgotForm" data-no-debounce="true" action="/user/api/forgot-password" method="post" class="space-y-4">
+                    <div>
+                        <label for="modalForgotEmail" class="wb-auth-field-label">{i18n.t('user.registered_email')}</label>
+                        <input type="email" id="modalForgotEmail" name="email" required autocomplete="email"
+                               class="wb-auth-input" placeholder="{i18n.t('user.registered_email_placeholder')}"/>
+                    </div>
+                    <div id="modalForgotMessage" class="wb-auth-success hidden"></div>
+                    <div id="modalForgotError" class="wb-auth-error hidden"></div>
+                    <button type="submit" class="wb-auth-submit">
+                        <span class="btn-text">{i18n.t('user.send_reset')}</span>
+                        <span class="spinner hidden"></span>
+                    </button>
+                </form>
+                <div class="mt-4 text-center text-xs text-meta">
+                    <button type="button" class="text-accent hover:underline font-semibold" data-auth-switch="login">
+                        {i18n.t('user.back_to_login')}
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{/if}

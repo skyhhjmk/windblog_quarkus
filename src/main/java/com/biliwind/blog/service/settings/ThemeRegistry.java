@@ -11,16 +11,17 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
  * 内置主题注册表。
  *
- * <p>内置主题以 Java 常量声明；自定义主题存 DB（appearance.themes.customThemes），
- * 由服务端合并生成公开 manifest，供前端按需加载 themes/{id}.css。
- * dark 的变量在 theme.css :root（cssUrl 为空表示不产生额外请求），
- * light 迁往 themes/light.css。新增内置主题只需放一个 themes/{id}.css 并在此加一行。</p>
+ * <p>内置主题以 Java 常量声明（默认圆角风格、纸带票据风格、Minecraft 方块风格）；
+ * 自定义主题存 DB（appearance.themes.customThemes）或文件扫描目录，
+ * 由服务端合并生成公开 manifest，供前端按需加载 themes/{id}.css。</p>
  */
 @ApplicationScoped
 public class ThemeRegistry {
@@ -28,22 +29,65 @@ public class ThemeRegistry {
     private static final Logger LOG = Logger.getLogger(ThemeRegistry.class);
 
     public static final String DEFAULT = "default";
+    public static final String PAPER = "paper";
+    public static final String MINECRAFT = "minecraft";
 
-    public static final Map<String, ThemeEntry> BUILTINS = Map.of(
-            DEFAULT, new ThemeEntry(DEFAULT, "Default", true, true,
-                    "/assets/css/themes/default.css"));
+    public static final Map<String, ThemeEntry> BUILTINS = buildBuiltins();
+
+    private static Map<String, ThemeEntry> buildBuiltins() {
+        Map<String, ThemeEntry> map = new LinkedHashMap<>();
+        map.put(DEFAULT, new ThemeEntry(
+                DEFAULT,
+                "默认 · 圆角风格",
+                true,
+                true,
+                "/assets/css/themes/default.css",
+                null,
+                null,
+                0,
+                "rounded",
+                "现代柔和圆角卡片与毛玻璃层次，支持全站自定义高亮配色与布局位置"));
+        map.put(PAPER, new ThemeEntry(
+                PAPER,
+                "纸带 · 票据风格",
+                true,
+                true,
+                "/assets/css/themes/paper.css",
+                null,
+                null,
+                0,
+                "paper",
+                "连续打印纸带、锯齿撕裂边缘与链孔文章列表，复古印刷纸张质感"));
+        map.put(MINECRAFT, new ThemeEntry(
+                MINECRAFT,
+                "Minecraft · 方块风格",
+                true,
+                true,
+                "/assets/css/themes/minecraft.css",
+                null,
+                null,
+                0,
+                "block",
+                "像素直角方块、3D 立体斜角边框与硬朗像素阴影，沙盒体素视觉"));
+        return Collections.unmodifiableMap(map);
+    }
 
     private static final String DEFAULT_ACTIVE = DEFAULT;
 
-    /** 公开字段结构：{id,label,builtin,enabled,cssUrl,layoutCssUrl,previewUrl,version}。 */
+    /** 公开字段结构：{id,label,builtin,enabled,cssUrl,layoutCssUrl,previewUrl,version,style,description}。 */
     public record ThemeEntry(String id, String label, boolean builtin, boolean enabled,
-                             String cssUrl, String layoutCssUrl, String previewUrl, long version) {
+                             String cssUrl, String layoutCssUrl, String previewUrl, long version,
+                             String style, String description) {
         public ThemeEntry(String id, String label, boolean builtin, boolean enabled, String cssUrl) {
-            this(id, label, builtin, enabled, cssUrl, null, null, 0);
+            this(id, label, builtin, enabled, cssUrl, null, null, 0, "custom", null);
         }
         public ThemeEntry(String id, String label, boolean builtin, boolean enabled,
                           String cssUrl, String layoutCssUrl, String previewUrl) {
-            this(id, label, builtin, enabled, cssUrl, layoutCssUrl, previewUrl, 0);
+            this(id, label, builtin, enabled, cssUrl, layoutCssUrl, previewUrl, 0, "custom", null);
+        }
+        public ThemeEntry(String id, String label, boolean builtin, boolean enabled,
+                          String cssUrl, String layoutCssUrl, String previewUrl, long version) {
+            this(id, label, builtin, enabled, cssUrl, layoutCssUrl, previewUrl, version, "custom", null);
         }
     }
 
@@ -64,7 +108,7 @@ public class ThemeRegistry {
     public List<ThemeEntry> list(SettingsReader reader) {
         List<ThemeEntry> merged = new ArrayList<>();
         for (ThemeEntry builtin : BUILTINS.values()) {
-            merged.add(new ThemeEntry(builtin.id(), builtin.label(), true, builtin.enabled(), builtin.cssUrl()));
+            merged.add(builtin);
         }
         JsonNode themes = appearanceThemes(reader);
         JsonNode customs = themes == null ? null : themes.get("customThemes");
@@ -199,6 +243,8 @@ public class ThemeRegistry {
                     .append(",\"layoutCssUrl\":").append(entry.layoutCssUrl() == null ? "null" : '"' + escape(entry.layoutCssUrl()) + '"')
                     .append(",\"previewUrl\":").append(entry.previewUrl() == null ? "null" : '"' + escape(entry.previewUrl()) + '"')
                     .append(",\"version\":").append(entry.version())
+                    .append(",\"style\":\"").append(escape(entry.style() == null ? "custom" : entry.style())).append('"')
+                    .append(",\"description\":").append(entry.description() == null ? "null" : '"' + escape(entry.description()) + '"')
                     .append('}');
         }
         json.append("]}");
@@ -347,6 +393,21 @@ public class ThemeRegistry {
         for (ThemeEntry entry : list(reader)) {
             if (entry.id().equals(themeId)) {
                 return entry.cssUrl();
+            }
+        }
+        return null;
+    }
+
+    /**
+     * 返回指定主题的排版样式表 URL（如上传主题包的 layout.css）。
+     */
+    public String layoutCssUrlFor(SettingsReader reader, String themeId) {
+        if (themeId == null || themeId.isBlank()) {
+            return null;
+        }
+        for (ThemeEntry entry : list(reader)) {
+            if (entry.id().equals(themeId)) {
+                return entry.layoutCssUrl();
             }
         }
         return null;

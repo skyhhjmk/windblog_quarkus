@@ -3,12 +3,9 @@
      <html data-theme> is emitted before any stylesheet applies, and the inline
      variable block paints the critical tokens before the active theme sheet
      even finishes loading. The visitor toggle flips .dark/.light within the
-     active theme (WordPress-style: visitors choose modes, admins choose themes). -->
+     active theme (WordPress/Zibll-style: visitors choose modes, admins choose
+     themes and high-freedom customizations). -->
 <style nonce="{cspNonce}">
-/* First-paint critical variables for the active theme (default theme's
-   dark mode — the builtin baseline). Written as :root so they apply
-   regardless of class state; the theme sheet (.dark / .light) re-declares
-   the same values with higher specificity once loaded. */
 :root {
     --bg: #090B10;
     --bg-channels: 9 11 16;
@@ -43,11 +40,15 @@
 {#if config:activeThemeCssUrl}
 <link rel="stylesheet" href="{config:activeThemeCssUrl}" data-wb-theme="{config:activeTheme}"/>
 {/if}
+{#if config:activeThemeLayoutCssUrl}
+<link rel="stylesheet" href="{config:activeThemeLayoutCssUrl}" data-wb-theme-layout="{config:activeTheme}"/>
+{/if}
+{#if config:themeCustomizationCss}
+<style nonce="{cspNonce}" id="wb-theme-customization">
+{config:themeCustomizationCss.raw}
+</style>
+{/if}
 <script nonce="{cspNonce}">
-/* Inline fallback: when the document was rendered without data-theme (fragment
-   or older cached shell), reconcile the attribute from the server-rendered
-   registry before any theme sheet is applied. Kept deliberately tiny — the
-   server-rendered path above is the primary one. */
 (function () {
     var registry = window.__wbThemeRegistry;
     var themeId = registry && registry.activeTheme ? registry.activeTheme : 'default';

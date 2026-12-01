@@ -1,0 +1,273 @@
+/*
+ * Minecraft Theme — Voxel / Pixel Block Style (Minecraft · 方块风格)
+ *
+ * Design Language:
+ *  - Strictly sharp 0px corners on cards, controls, badges, covers, avatars & modals
+ *  - Authentic 3D Minecraft UI bevels (bright top-left inset + dark bottom-right inset)
+ *  - Crisp 2px block borders + hard stepped pixel drop shadows (no blurry glow)
+ *  - Signature grass/emerald block cap strip across cards, widgets, and modals
+ *  - Subtle 24px pixel-grid background texture and tactile button press-down physics
+ */
+
+html[data-theme="minecraft"] {
+    --wb-radius-card: 0px;
+    --wb-radius-control: 0px;
+    --wb-radius-pill: 0px;
+    --wb-radius-modal: 0px;
+    --radius-sm: 0px;
+    --radius-md: 0px;
+    --radius-lg: 0px;
+    --radius-xl: 0px;
+}
+
+/* Obsidian & Deepslate Dark Mode */
+.dark {
+    --bg: #14171d;
+    --bg-rgb: 20, 23, 29;
+    --bg-channels: 20 23 29;
+    --card-bg: #222630;
+    --card-bg-channels: 34 38 48;
+    --panel-bg: var(--card-bg);
+    --input-bg: #191c24;
+    --input-bg-channels: 25 28 36;
+    --border: #3a404f;
+    --border-channels: 58 64 79;
+    --border-alpha: 1;
+    --border-hover: #55c749;
+    --mc-bevel-light: rgba(255, 255, 255, 0.12);
+    --mc-bevel-dark: rgba(0, 0, 0, 0.55);
+    --mc-outline: #0c0e12;
+    --mc-shadow: rgba(0, 0, 0, 0.65);
+    --card-shadow: inset 3px 3px 0 var(--mc-bevel-light), inset -3px -3px 0 var(--mc-bevel-dark), 4px 4px 0 var(--mc-shadow);
+    --card-hover-shadow: inset 3px 3px 0 rgba(255, 255, 255, 0.18), inset -3px -3px 0 rgba(0, 0, 0, 0.65), 6px 6px 0 var(--mc-shadow);
+    --text-main: #f4f7f0;
+    --text-main-channels: 244 247 240;
+    --fg: var(--text-main);
+    --text-body: #b8c0cc;
+    --text-body-channels: 184 192 204;
+    --text-meta: #838d9e;
+    --text-meta-channels: 131 141 158;
+    --text-muted: #838d9e;
+    --accent: #55c749;
+    --accent-rgb: 85, 199, 73;
+    --accent-channels: 85 199 73;
+    --accent-dim: rgba(85, 199, 73, 0.16);
+    --accent-foreground: #091808;
+    --accent-line: rgba(85, 199, 73, 0.4);
+    --focus-shadow-color: rgba(85, 199, 73, 0.45);
+    --card-hover: rgba(85, 199, 73, 0.06);
+    --placeholder: rgba(244, 247, 240, 0.32);
+    --glass-bg: rgba(34, 38, 48, 0.94);
+    --glass-border: #3a404f;
+    --overlay-bg: rgba(12, 14, 18, 0.8);
+    --inset-bg: #171a22;
+    --inset-border: #353b4a;
+    --tag-bg: rgba(85, 199, 73, 0.14);
+    --tag-bg-hover: rgba(85, 199, 73, 0.24);
+    --tag-text: #86ef7d;
+    --tag-border: #3f8f34;
+    --image-placeholder-base: #1b2029;
+    --image-placeholder-sheen: rgba(85, 199, 73, 0.38);
+    --image-placeholder-border: #55c749;
+    --image-placeholder-stripe: rgba(85, 199, 73, 0.14);
+    --hover-surface: rgba(255, 255, 255, 0.08);
+    --wb-auth-error-text: #f87171;
+    --wb-auth-success-text: #34d399;
+}
+
+/* Overworld Stone & Birch Light Mode */
+.light {
+    --bg: #dfd9cc;
+    --bg-rgb: 223, 217, 204;
+    --bg-channels: 223 217 204;
+    --card-bg: #f3efe6;
+    --card-bg-channels: 243 239 230;
+    --panel-bg: var(--card-bg);
+    --input-bg: #e8e2d5;
+    --input-bg-channels: 232 226 213;
+    --border: #9d9483;
+    --border-channels: 157 148 131;
+    --border-alpha: 1;
+    --border-hover: #3c9e2f;
+    --mc-bevel-light: rgba(255, 255, 255, 0.85);
+    --mc-bevel-dark: rgba(94, 84, 68, 0.34);
+    --mc-outline: #585146;
+    --mc-shadow: rgba(58, 52, 42, 0.28);
+    --card-shadow: inset 3px 3px 0 var(--mc-bevel-light), inset -3px -3px 0 var(--mc-bevel-dark), 4px 4px 0 var(--mc-shadow);
+    --card-hover-shadow: inset 3px 3px 0 rgba(255, 255, 255, 0.95), inset -3px -3px 0 rgba(94, 84, 68, 0.42), 6px 6px 0 var(--mc-shadow);
+    --text-main: #1f1e1a;
+    --text-main-channels: 31 30 26;
+    --fg: var(--text-main);
+    --text-body: #3e3b33;
+    --text-body-channels: 62 59 51;
+    --text-meta: #6e685b;
+    --text-meta-channels: 110 104 91;
+    --text-muted: #6e685b;
+    --accent: #3c9e2f;
+    --accent-rgb: 60, 158, 47;
+    --accent-channels: 60 158 47;
+    --accent-dim: rgba(60, 158, 47, 0.14);
+    --accent-foreground: #ffffff;
+    --accent-line: rgba(60, 158, 47, 0.36);
+    --focus-shadow-color: rgba(60, 158, 47, 0.38);
+    --card-hover: rgba(60, 158, 47, 0.06);
+    --hover-surface: rgba(31, 30, 26, 0.08);
+    --placeholder: rgba(31, 30, 26, 0.42);
+    --glass-bg: rgba(243, 239, 230, 0.95);
+    --glass-border: #9d9483;
+    --overlay-bg: rgba(28, 25, 20, 0.6);
+    --inset-bg: #e5dfd2;
+    --inset-border: #9d9483;
+    --tag-bg: rgba(60, 158, 47, 0.12);
+    --tag-bg-hover: rgba(60, 158, 47, 0.22);
+    --tag-text: #226b1a;
+    --tag-border: #3c9e2f;
+    --image-placeholder-base: #dcd5c6;
+    --image-placeholder-sheen: rgba(60, 158, 47, 0.3);
+    --image-placeholder-border: #3c9e2f;
+    --image-placeholder-stripe: rgba(60, 158, 47, 0.14);
+    --wb-auth-error-text: #b91c1c;
+    --wb-auth-success-text: #047857;
+}
+
+/* Subtle Voxel Grid Backdrop */
+html[data-theme="minecraft"] body {
+    background-image:
+        linear-gradient(to right, color-mix(in srgb, var(--border) 28%, transparent) 1px, transparent 1px),
+        linear-gradient(to bottom, color-mix(in srgb, var(--border) 28%, transparent) 1px, transparent 1px);
+    background-size: 24px 24px;
+}
+
+/* Force crisp blocky 0px corners across the entire interface */
+html[data-theme="minecraft"] .card,
+html[data-theme="minecraft"] .zibll-sidebar-widget,
+html[data-theme="minecraft"] .wb-paper-feed .wb-paper-item,
+html[data-theme="minecraft"] .wb-auth-modal-card,
+html[data-theme="minecraft"] .wb-auth-input,
+html[data-theme="minecraft"] .wb-auth-submit,
+html[data-theme="minecraft"] .wb-auth-tabs,
+html[data-theme="minecraft"] .wb-auth-tab,
+html[data-theme="minecraft"] .wb-auth-close,
+html[data-theme="minecraft"] .wb-auth-brand-mark,
+html[data-theme="minecraft"] .wb-auth-visual-chip,
+html[data-theme="minecraft"] .wb-floating-theme-toggle,
+html[data-theme="minecraft"] .zibll-login-indicator,
+html[data-theme="minecraft"] .zibll-user-card-avatar,
+html[data-theme="minecraft"] .zibll-user-card-btn,
+html[data-theme="minecraft"] .zibll-paid-card,
+html[data-theme="minecraft"] .zibll-paid-unlock-btn,
+html[data-theme="minecraft"] .post-list-cover,
+html[data-theme="minecraft"] .badge-category,
+html[data-theme="minecraft"] .badge-tag,
+html[data-theme="minecraft"] .badge-ai,
+html[data-theme="minecraft"] .post-mode-filter-btn,
+html[data-theme="minecraft"] header a,
+html[data-theme="minecraft"] header button,
+html[data-theme="minecraft"] header input,
+html[data-theme="minecraft"] #userDropdown,
+html[data-theme="minecraft"] #languageMenu,
+html[data-theme="minecraft"] #githubSearchPalette {
+    border-radius: 0 !important;
+}
+
+/* 3D Block Bevels & Pixel Grass/Accent Top Cap */
+html[data-theme="minecraft"] .card,
+html[data-theme="minecraft"] .zibll-sidebar-widget,
+html[data-theme="minecraft"] .wb-paper-feed .wb-paper-item,
+html[data-theme="minecraft"] .wb-auth-modal-card {
+    border: 2px solid var(--mc-outline);
+    box-shadow: var(--card-shadow);
+    border-top: 5px solid var(--accent);
+}
+
+html[data-theme="minecraft"] .card:hover:not(.card-static),
+html[data-theme="minecraft"] .wb-paper-feed .wb-paper-item:hover,
+html[data-theme="minecraft"] .zibll-sidebar-widget:hover {
+    border-color: var(--mc-outline);
+    border-top-color: var(--accent);
+    box-shadow: var(--card-hover-shadow);
+    transform: translate(-2px, -2px);
+}
+
+/* Blocky Header & Footer */
+html[data-theme="minecraft"] header {
+    border-bottom: 3px solid var(--mc-outline);
+    box-shadow: 0 4px 0 var(--mc-shadow);
+}
+
+html[data-theme="minecraft"] footer {
+    border-top: 3px solid var(--mc-outline);
+}
+
+/* Tactile Minecraft Buttons */
+html[data-theme="minecraft"] .wb-auth-submit,
+html[data-theme="minecraft"] .zibll-user-card-btn,
+html[data-theme="minecraft"] .zibll-paid-unlock-btn,
+html[data-theme="minecraft"] .wb-floating-theme-toggle,
+html[data-theme="minecraft"] .zibll-login-indicator,
+html[data-theme="minecraft"] .post-mode-filter-btn {
+    border: 2px solid var(--mc-outline);
+    box-shadow: inset 2px 2px 0 rgba(255, 255, 255, 0.28), inset -2px -2px 0 rgba(0, 0, 0, 0.32), 2px 2px 0 var(--mc-shadow);
+    transition: transform 0.1s steps(2), box-shadow 0.1s steps(2), background-color 0.12s ease;
+}
+
+html[data-theme="minecraft"] .wb-auth-submit:active,
+html[data-theme="minecraft"] .zibll-user-card-btn:active,
+html[data-theme="minecraft"] .zibll-paid-unlock-btn:active,
+html[data-theme="minecraft"] .wb-floating-theme-toggle:active {
+    transform: translate(2px, 2px);
+    box-shadow: inset 2px 2px 0 rgba(0, 0, 0, 0.35), inset -2px -2px 0 rgba(255, 255, 255, 0.15);
+}
+
+/* Blocky Inputs */
+html[data-theme="minecraft"] .wb-auth-input,
+html[data-theme="minecraft"] header input[type="text"] {
+    border: 2px solid var(--mc-outline);
+    box-shadow: inset 2px 2px 0 var(--mc-bevel-dark), inset -2px -2px 0 var(--mc-bevel-light);
+}
+
+html[data-theme="minecraft"] .wb-auth-input:focus {
+    border-color: var(--accent);
+    box-shadow: inset 2px 2px 0 var(--mc-bevel-dark), 0 0 0 2px var(--accent-dim);
+}
+
+/* Pixel-feel Typography Accents */
+html[data-theme="minecraft"] h1,
+html[data-theme="minecraft"] h2,
+html[data-theme="minecraft"] .brand-title,
+html[data-theme="minecraft"] .zibll-widget-header-title {
+    font-family: var(--font-mono);
+    letter-spacing: 0.01em;
+}
+
+html[data-theme="minecraft"] .zibll-user-card-avatar img,
+html[data-theme="minecraft"] .zibll-login-indicator .indicator-avatar,
+html[data-theme="minecraft"] .zibll-login-indicator .indicator-avatar img {
+    border-radius: 0 !important;
+    image-rendering: pixelated;
+}
+
+html[data-theme="minecraft"] .wb-auth-visual {
+    background:
+        repeating-linear-gradient(
+            90deg,
+            rgba(0, 0, 0, 0.08) 0 16px,
+            transparent 16px 32px
+        ),
+        repeating-linear-gradient(
+            0deg,
+            rgba(255, 255, 255, 0.05) 0 16px,
+            transparent 16px 32px
+        ),
+        linear-gradient(180deg, color-mix(in srgb, var(--accent) 78%, #1f3d1a) 0 44px, #3b2a1e 44px 100%);
+    border-right: 2px solid var(--mc-outline);
+}
+
+.light .code-block-wrapper {
+    background: #ebe5d8;
+    border: 2px solid var(--mc-outline);
+    border-radius: 0;
+}
+.light .prose pre {
+    color: #1f1e1a;
+}

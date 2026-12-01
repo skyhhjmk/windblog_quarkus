@@ -56,7 +56,7 @@
         const goalAttr = opts.seerayGoal ? ` data-seeray-goal="${escapeHtml(opts.seerayGoal)}"` : '';
         const extraAttrs = opts.extraAttrs ? ` ${opts.extraAttrs}` : '';
         const label = escapeHtml(opts.label || '提交');
-        const verifyingLabel = escapeHtml(t('js.pow_verifying', 'PoW 验证中'));
+        const verifyingLabel = escapeHtml(t('js.pow_verifying', '人机验证中'));
         return `<button type="${typeAttr}"${idAttr}${goalAttr}${extraAttrs} class="${escapeHtml(cssClass)}" data-pow-visual-button="true" data-pow-state="idle" disabled>`
             + `<span class="pow-btn-progress" aria-hidden="true"></span>`
             + `<span class="pow-btn-visual" aria-live="polite">`
@@ -106,7 +106,7 @@
             visualEl.setAttribute('aria-live', 'polite');
             const badge = document.createElement('span');
             badge.className = 'pow-btn-badge';
-            badge.textContent = t('js.pow_verifying', 'PoW 验证中');
+            badge.textContent = t('js.pow_verifying', '人机验证中');
             const diffSpan = document.createElement('span');
             diffSpan.className = 'pow-btn-difficulty hidden';
             const hashSpan = document.createElement('span');
@@ -157,7 +157,7 @@
 
         let state = button.dataset.powState || 'idle';
         if (els.badgeEl && state === 'idle') {
-            els.badgeEl.textContent = t('js.pow_verifying', 'PoW 验证中');
+            els.badgeEl.textContent = t('js.pow_verifying', '人机验证中');
         }
         let latestHash = '';
         let hasRenderedFirstHash = false;
@@ -223,7 +223,7 @@
             button.disabled = true;
             button.setAttribute('aria-busy', 'true');
             if (els.badgeEl) {
-                els.badgeEl.textContent = t('js.pow_verifying', 'PoW 验证中');
+                els.badgeEl.textContent = t('js.pow_verifying', '人机验证中');
             }
             setDifficulty(difficulty);
             renderHash('');
@@ -265,7 +265,7 @@
             button.setAttribute('aria-busy', 'false');
             setProgress(100);
             if (els.badgeEl) {
-                els.badgeEl.textContent = '✓ ' + t('js.pow_verified', 'PoW 验证通过');
+                els.badgeEl.textContent = '✓ ' + t('js.pow_verified', '人机验证通过');
             }
             if (latestHash) {
                 renderHash(latestHash);
@@ -305,7 +305,7 @@
             setProgress(0);
             setDifficulty(null);
             if (els.badgeEl) {
-                els.badgeEl.textContent = t('js.pow_verifying', 'PoW 验证中');
+                els.badgeEl.textContent = t('js.pow_verifying', '人机验证中');
             }
             renderHash('');
             button.disabled = true;
