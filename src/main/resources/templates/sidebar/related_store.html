@@ -1,10 +1,10 @@
 {#if relatedStoreItems.or(null) && ! relatedStoreItems.isEmpty}
     <section
-            class="sidebar-widget bg-card border border-border rounded-xl p-6 transition-all duration-300"
+            class="sidebar-widget bg-card border border-border rounded-xl p-6 transition-all duration-300 zibll-sidebar-widget"
             data-sidebar-widget="related_store">
-        <div class="flex items-center gap-3 mb-6">
-            <div class="w-1.5 h-6 bg-accent rounded-full"></div>
-            <h3 class="text-sm font-bold tracking-wider text-main uppercase">
+        <div class="flex items-center gap-3 mb-6 zibll-widget-header">
+            <svg class="zibll-widget-header-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+            <h3 class="text-sm font-bold tracking-wider text-main uppercase zibll-widget-header-title">
                 {#if widget.or(null) && widget.title && !widget.title.isEmpty}{widget.title}{#else}{i18n.t('post.related_store')}{/if}
             </h3>
         </div>

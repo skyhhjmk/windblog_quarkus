@@ -96,6 +96,12 @@ public class SystemConfigService {
     @jakarta.inject.Inject
     StaticHtmlCacheService staticHtmlCacheService;
 
+    public void invalidateStaticHtmlCache() {
+        if (staticHtmlCacheService != null) {
+            staticHtmlCacheService.invalidateAll();
+        }
+    }
+
     public void evictCache(String key) {
         try {
             valueCommands.getdel(CACHE_PREFIX + key);
@@ -103,8 +109,6 @@ public class SystemConfigService {
         } catch (Exception e) {
             log.warnf("清除 Redis 配置缓存失败: %s, 错误: %s", key, e.getMessage());
         }
-        if (staticHtmlCacheService != null) {
-            staticHtmlCacheService.invalidateAll();
-        }
+        invalidateStaticHtmlCache();
     }
 }

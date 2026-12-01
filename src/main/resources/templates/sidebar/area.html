@@ -1,6 +1,11 @@
 <div class="space-y-8" data-sidebar-area="{area ?: 'default'}">
+    {#if sidebar:autoUserCard(area ?: 'default')}
+        {#include sidebar/user_card.html /}
+    {/if}
     {#for widget in sidebar:widgets(area ?: 'default')}
-        {#if widget.type == 'stats'}
+        {#if widget.type == 'user_card'}
+            {#include sidebar/user_card.html widget=widget /}
+        {#else if widget.type == 'stats'}
             {#include sidebar/stats.html widget=widget /}
         {#else if widget.type == 'recent_posts'}
             {#include sidebar/recent_posts.html widget=widget /}

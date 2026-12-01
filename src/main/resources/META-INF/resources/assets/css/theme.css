@@ -227,12 +227,91 @@ h1, h2, h3, h4, h5, h6 {
 .card {
     background: var(--card-bg);
     border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
+    border-radius: 0;
     box-shadow: var(--card-shadow);
+    position: relative;
     transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1),
                 border-color 0.25s ease,
                 box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1),
                 background-color 0.25s ease;
+}
+
+/* Zibll receipt-style ticket edges: the card's top & bottom borders are cut
+   into a sawtooth (triangular teeth) while the left/right edges stay flat.
+   A pair of repeating triangle gradients is subtracted from a full-coverage
+   layer via mask-composite, so the card background + border are torn along
+   the perforation. Corner radius is removed to keep the ticket silhouette. */
+.card,
+.zibll-sidebar-widget,
+.md-region-premium-card,
+.zibll-paid-card,
+.zibll-video-container,
+.wb-paper-feed {
+    /* Bold, clearly visible perforation teeth. */
+    --wb-teeth-size: 24px;
+    --wb-teeth-height: 12px;
+    /* Seamless SVG polyline tears (NOT conic-gradient wedges, which read as a
+       row of detached triangle "characters"). Each tile's slanted sides meet
+       the next tile base-to-base, so the torn edge is ONE continuous /\/\ line
+       at any scale. --wb-tooth-* are the subtract (tear) layers; --wb-zig-ribbon
+       is the continuous coloured zigzag band used for the accent stubs. */
+    --wb-tooth-top: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='12' viewBox='0 0 24 12'%3E%3Cpath d='M0 0 H24 L12 12 Z' fill='%23000'/%3E%3C/svg%3E");
+    --wb-tooth-bottom: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='12' viewBox='0 0 24 12'%3E%3Cpath d='M0 12 H24 L12 0 Z' fill='%23000'/%3E%3C/svg%3E");
+    --wb-zig-ribbon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='12' viewBox='0 0 24 12'%3E%3Cpath d='M0 10 L6 2 L12 10 L18 2 L24 10' fill='none' stroke='%23000' stroke-width='3.5'/%3E%3C/svg%3E");
+    border-radius: 0;
+    -webkit-mask:
+        var(--wb-tooth-top)
+            top / var(--wb-teeth-size) var(--wb-teeth-height) repeat-x,
+        var(--wb-tooth-bottom)
+            bottom / var(--wb-teeth-size) var(--wb-teeth-height) repeat-x,
+        linear-gradient(#000 0 0) padding-box;
+    -webkit-mask-composite: destination-out;
+    mask:
+        var(--wb-tooth-top)
+            top / var(--wb-teeth-size) var(--wb-teeth-height) repeat-x,
+        var(--wb-tooth-bottom)
+            bottom / var(--wb-teeth-size) var(--wb-teeth-height) repeat-x,
+        linear-gradient(#000 0 0) padding-box;
+    mask-composite: exclude;
+}
+
+/* Accent perforation strip riding the top sawtooth edge — a thin coloured
+   ticket stub that follows the teeth. Decorative only. */
+.card::before,
+.zibll-sidebar-widget::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: var(--wb-teeth-height, 12px);
+    background: var(--accent);
+    opacity: 0.85;
+    -webkit-mask: var(--wb-zig-ribbon)
+        top / var(--wb-teeth-size, 24px) var(--wb-teeth-height, 12px) repeat-x;
+    mask: var(--wb-zig-ribbon)
+        top / var(--wb-teeth-size, 24px) var(--wb-teeth-height, 12px) repeat-x;
+    pointer-events: none;
+    z-index: 1;
+}
+
+/* Matching accent strip on the bottom sawtooth edge. */
+.card::after,
+.zibll-sidebar-widget::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: var(--wb-teeth-height, 12px);
+    background: var(--accent);
+    opacity: 0.85;
+    -webkit-mask: var(--wb-zig-ribbon)
+        bottom / var(--wb-teeth-size, 24px) var(--wb-teeth-height, 12px) repeat-x;
+    mask: var(--wb-zig-ribbon)
+        bottom / var(--wb-teeth-size, 24px) var(--wb-teeth-height, 12px) repeat-x;
+    pointer-events: none;
+    z-index: 1;
 }
 
 .card:hover:not(.card-static) {
@@ -246,6 +325,95 @@ h1, h2, h3, h4, h5, h6 {
                 background-color 0.2s ease,
                 box-shadow 0.2s ease;
     box-shadow: var(--card-shadow);
+}
+
+/* ==========================================================================
+   Continuous-form paper feed — the article list printed on ONE long sheet.
+   Tractor-feed sprocket holes run down both sides; items are separated by
+   zigzag cut marks instead of being individual cards. The sheet itself gets
+   the big sawtooth top/bottom edges from the shared ticket rule above.
+   ========================================================================== */
+.wb-paper-feed {
+    --wb-feed-strip: 34px;   /* width of each sprocket-hole side strip */
+    --wb-feed-hole: 5px;     /* hole radius */
+    --wb-feed-pitch: 28px;   /* vertical distance between holes */
+    position: relative;
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    box-shadow: var(--card-shadow);
+    padding: 0.75rem 0;
+}
+
+/* Sprocket-hole strips: punched circles painted with the page background so
+   they read as real holes, with a faint pressed ring around each hole.
+   A dashed vertical perforation separates the strip from the print area. */
+.wb-paper-feed::before,
+.wb-paper-feed::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: var(--wb-feed-strip);
+    pointer-events: none;
+    z-index: 2;
+    background: radial-gradient(circle at 50% 50%,
+            var(--bg) var(--wb-feed-hole),
+            color-mix(in srgb, var(--text-meta) 35%, transparent) calc(var(--wb-feed-hole) + 1px),
+            transparent calc(var(--wb-feed-hole) + 2px))
+        center / var(--wb-feed-strip) var(--wb-feed-pitch) repeat-y;
+}
+
+.wb-paper-feed::before {
+    left: 0;
+    border-right: 1px dashed var(--border-hover);
+}
+
+.wb-paper-feed::after {
+    right: 0;
+    border-left: 1px dashed var(--border-hover);
+}
+
+/* One printed item on the sheet — no card chrome of its own. Horizontal
+   padding clears the sprocket strips. */
+.wb-paper-feed .wb-paper-item {
+    position: relative;
+    padding: 1.75rem calc(var(--wb-feed-strip) + 1.5rem);
+    transition: background-color 0.2s ease;
+}
+
+.wb-paper-feed .wb-paper-item:hover {
+    background: var(--card-hover);
+}
+
+/* Zigzag cut mark between items: ONE continuous pinking-shear line, drawn as
+   a seamless SVG polyline mask (both ends meet at the same y, so tiles join
+   into an unbroken /\/\ stroke instead of detached dashes). */
+.wb-paper-feed .wb-paper-item + .wb-paper-item::before {
+    content: '';
+    position: absolute;
+    top: -5px;
+    left: var(--wb-feed-strip);
+    right: var(--wb-feed-strip);
+    height: 10px;
+    background: var(--text-meta);
+    opacity: 0.5;
+    pointer-events: none;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='10' viewBox='0 0 24 10'%3E%3Cpath d='M0 8 L6 2 L12 8 L18 2 L24 8' fill='none' stroke='%23000' stroke-width='2.5'/%3E%3C/svg%3E")
+        0 50% / 24px 10px repeat-x;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='10' viewBox='0 0 24 10'%3E%3Cpath d='M0 8 L6 2 L12 8 L18 2 L24 8' fill='none' stroke='%23000' stroke-width='2.5'/%3E%3C/svg%3E")
+        0 50% / 24px 10px repeat-x;
+}
+
+@media (max-width: 640px) {
+    .wb-paper-feed {
+        --wb-feed-strip: 24px;
+        --wb-feed-hole: 4px;
+        --wb-feed-pitch: 24px;
+    }
+
+    .wb-paper-feed .wb-paper-item {
+        padding: 1.25rem calc(var(--wb-feed-strip) + 0.875rem);
+    }
 }
 
 /* Article List Cover Thumbnail: Bounded Height & Smart Cropping */
@@ -1517,7 +1685,7 @@ h3 { font-size: 1.5rem; }
 .sidebar-price-tag {
     background: var(--input-bg);
     border: 1px solid var(--border);
-    border-radius: 1.25rem;
+    border-radius: 0;
     padding: 2rem 1.5rem;
     text-align: center;
     display: flex;
@@ -1541,20 +1709,51 @@ h3 { font-size: 1.5rem; }
     text-transform: uppercase;
 }
 
-/* Premium Paid Content Card - Minimalist Glassmorphism */
+/* Premium Paid Content Card — Zibll receipt ticket (sawtooth top/bottom,
+   flat sides). The shared ticket mask above tears the edges; the accent
+   perforation stubs mark it as a paid unlock ticket. */
 .md-region-premium-card {
     margin: 4rem 0;
     padding: 3rem;
     background: var(--card-bg);
     border: 1px solid var(--accent);
-    border-radius: 1.5rem;
+    border-radius: 0;
     box-shadow: 0 40px 80px -20px rgba(0, 0, 0, 0.4);
     position: relative;
-    overflow: hidden;
 }
 
 .md-region-premium-card::before {
-    display: none; /* 移除浮夸的炫技光圈 */
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: var(--wb-teeth-height, 12px);
+    background: var(--accent);
+    opacity: 0.85;
+    -webkit-mask: var(--wb-zig-ribbon)
+        top / var(--wb-teeth-size, 24px) var(--wb-teeth-height, 12px) repeat-x;
+    mask: var(--wb-zig-ribbon)
+        top / var(--wb-teeth-size, 24px) var(--wb-teeth-height, 12px) repeat-x;
+    pointer-events: none;
+    z-index: 1;
+}
+
+.md-region-premium-card::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: var(--wb-teeth-height, 12px);
+    background: var(--accent);
+    opacity: 0.85;
+    -webkit-mask: var(--wb-zig-ribbon)
+        bottom / var(--wb-teeth-size, 24px) var(--wb-teeth-height, 12px) repeat-x;
+    mask: var(--wb-zig-ribbon)
+        bottom / var(--wb-teeth-size, 24px) var(--wb-teeth-height, 12px) repeat-x;
+    pointer-events: none;
+    z-index: 1;
 }
 
 .premium-card-body {
@@ -1576,7 +1775,7 @@ h3 { font-size: 1.5rem; }
     background: rgba(var(--accent-rgb), 0.1);
     color: var(--accent);
     border: 1px solid var(--accent);
-    border-radius: 1.25rem;
+    border-radius: 0;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -2140,4 +2339,594 @@ html[data-perf-tier="minimal"] *::after {
 .prose blockquote {
     padding: var(--layout-quote-padding, 0.75rem 1rem);
     border-radius: calc(var(--radius-md, 10px) * var(--layout-radius-scale, 1));
+}
+
+/* ==========================================================================
+   Zibll-Inspired Design Components
+   Receipt-style serrated top edge, top banner, sidebar widgets,
+   login indicator, video player, paid content display.
+   ========================================================================== */
+
+/* --- Top Banner (site-wide announcement bar) --- */
+.site-top-banner {
+    background: var(--accent);
+    color: var(--accent-foreground);
+    text-align: center;
+    padding: 0.5rem 1rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    position: relative;
+}
+
+.site-top-banner .banner-close {
+    position: absolute;
+    right: 0.75rem;
+    top: 50%;
+    transform: translateY(-50%);
+    background: rgba(255, 255, 255, 0.15);
+    border: none;
+    color: inherit;
+    cursor: pointer;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 14px;
+    line-height: 1;
+    opacity: 0.7;
+    transition: opacity 0.2s;
+}
+
+.site-top-banner .banner-close:hover {
+    opacity: 1;
+    background: rgba(255, 255, 255, 0.25);
+}
+
+/* --- Sidebar Widget Redesign (Zibll-style) --- */
+.zibll-sidebar-widget {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    padding: 1.25rem 1.25rem 1.5rem;
+    margin-bottom: 1rem;
+    position: relative;
+    transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.zibll-sidebar-widget:hover {
+    border-color: var(--border-hover);
+    box-shadow: var(--card-hover-shadow);
+}
+
+.zibll-widget-header {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.zibll-widget-header-icon {
+    width: 20px;
+    height: 20px;
+    color: var(--accent);
+    flex-shrink: 0;
+}
+
+.zibll-widget-header-title {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: var(--text-main);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-family: var(--font-mono);
+}
+
+.zibll-widget-body {
+    font-size: 0.875rem;
+    color: var(--text-body);
+    line-height: 1.6;
+}
+
+/* --- Login Indicator (compact user status bar) --- */
+.zibll-login-indicator {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.375rem 0.75rem;
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    transition: border-color 0.2s ease, background-color 0.2s ease;
+    cursor: pointer;
+}
+
+.zibll-login-indicator:hover {
+    border-color: var(--border-hover);
+    background: var(--card-hover);
+}
+
+.zibll-login-indicator .indicator-avatar {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 1px solid var(--border);
+    flex-shrink: 0;
+}
+
+.zibll-login-indicator .indicator-name {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 120px;
+}
+
+.zibll-login-indicator .indicator-login-btn {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--accent);
+    white-space: nowrap;
+    padding: 0.25rem 0.5rem;
+}
+
+/* --- Sidebar User Card (Zibll login widget) --- */
+.zibll-user-card {
+    overflow: hidden;
+    padding: 0 0 1.25rem;
+    text-align: center;
+}
+
+.zibll-user-card-cover {
+    height: 88px;
+    background:
+        radial-gradient(120% 120% at 20% 0%, color-mix(in srgb, var(--accent) 55%, transparent), transparent 60%),
+        linear-gradient(135deg, color-mix(in srgb, var(--accent) 70%, #000 10%), color-mix(in srgb, var(--accent) 35%, var(--card-bg)));
+    border-bottom: 1px solid var(--border);
+}
+
+.zibll-user-card-identity {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: -34px;
+    padding: 0 1.25rem;
+}
+
+.zibll-user-card-avatar {
+    width: 68px;
+    height: 68px;
+    border-radius: 50%;
+    border: 3px solid var(--card-bg);
+    box-shadow: 0 4px 14px -2px rgba(0, 0, 0, 0.3);
+    overflow: hidden;
+    background: var(--input-bg);
+    flex-shrink: 0;
+}
+
+.zibll-user-card-greeting {
+    font-size: 0.9375rem;
+    font-weight: 700;
+    color: var(--text-main);
+    margin: 0;
+}
+
+.zibll-user-card-actions {
+    display: flex;
+    gap: 0.625rem;
+    justify-content: center;
+    padding: 0.875rem 1.25rem 0;
+}
+
+.zibll-user-card-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    flex: 1;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    border-radius: 0;
+    border: 1px solid transparent;
+    transition: filter 0.2s ease, transform 0.2s ease, background-color 0.2s ease;
+    cursor: pointer;
+}
+
+.zibll-user-card-btn:hover {
+    filter: brightness(1.08);
+    transform: translateY(-1px);
+}
+
+.zibll-user-card-btn-login {
+    background: #38bdf8;
+    color: #04263a;
+}
+
+.zibll-user-card-btn-register {
+    background: #fb923c;
+    color: #3a1a04;
+}
+
+.zibll-user-card-social-hint {
+    margin: 1rem 0 0;
+    padding-top: 0.875rem;
+    border-top: 1px solid var(--border);
+    font-size: 0.75rem;
+    color: var(--text-meta);
+    letter-spacing: 0.02em;
+}
+
+/* --- Video Player Container --- */
+.zibll-video-container {
+    position: relative;
+    background: #000;
+    border: 1px solid var(--border);
+    overflow: hidden;
+    margin: 1.5rem 0;
+}
+
+.zibll-video-container .zibll-video-title-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.5rem 0.75rem;
+    background: var(--card-bg);
+    border-bottom: 1px solid var(--border);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--text-main);
+}
+
+.zibll-video-container .zibll-video-title-bar .video-title {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.zibll-video-container .zibll-video-title-bar .video-source {
+    font-size: 0.6875rem;
+    color: var(--text-meta);
+    margin-left: 0.75rem;
+    white-space: nowrap;
+}
+
+.zibll-video-container iframe,
+.zibll-video-container video,
+.zibll-video-container embed {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    border: none;
+}
+
+.zibll-video-stage {
+    position: relative;
+    background: #000;
+    line-height: 0;
+}
+
+.zibll-video-el {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: contain;
+    background: #000;
+    cursor: pointer;
+}
+
+.zibll-video-bigplay {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: 64px;
+    height: 64px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    border: none;
+    background: rgba(var(--accent-rgb), 0.9);
+    color: var(--accent-foreground);
+    font-size: 22px;
+    cursor: pointer;
+    transition: transform 0.2s ease, opacity 0.25s ease;
+    box-shadow: 0 8px 28px -6px rgba(0, 0, 0, 0.5);
+}
+
+.zibll-video-bigplay:hover {
+    transform: scale(1.08);
+}
+
+.zibll-video-bigplay.is-hidden {
+    opacity: 0;
+    pointer-events: none;
+}
+
+.zibll-video-controls {
+    background: var(--card-bg);
+    border-top: 1px solid var(--border);
+    padding: 0.5rem 0.75rem 0.625rem;
+    line-height: 1.4;
+}
+
+.zibll-video-progress-row {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+}
+
+.zibll-video-time {
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    color: var(--text-meta);
+    min-width: 38px;
+    text-align: center;
+    flex-shrink: 0;
+}
+
+.zibll-video-scrubber {
+    flex: 1;
+    -webkit-appearance: none;
+    appearance: none;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--border);
+    outline: none;
+    cursor: pointer;
+}
+
+.zibll-video-scrubber::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+    border: none;
+}
+
+.zibll-video-scrubber::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+    border: none;
+}
+
+.zibll-video-actions-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+}
+
+.zibll-video-left,
+.zibll-video-right {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+}
+
+.zibll-video-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border: 1px solid var(--border);
+    border-radius: 0;
+    background: transparent;
+    color: var(--text-body);
+    font-size: 13px;
+    cursor: pointer;
+    transition: color 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.zibll-video-btn:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+    background: var(--accent-dim);
+}
+
+.zibll-video-btn.is-active {
+    color: var(--accent);
+    border-color: var(--accent);
+    background: var(--accent-dim);
+}
+
+.zibll-video-speed-group {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.zibll-video-speed-btn {
+    padding: 0.25rem 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: 0;
+    background: transparent;
+    color: var(--text-meta);
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: color 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.zibll-video-speed-btn:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+}
+
+.zibll-video-speed-btn.is-active {
+    color: var(--accent-foreground);
+    background: var(--accent);
+    border-color: var(--accent);
+}
+
+.zibll-video-fallback-link,
+.zibll-video-fallback-empty {
+    display: block;
+    padding: 2rem 1rem;
+    text-align: center;
+    color: var(--accent);
+    font-size: 0.875rem;
+}
+
+.zibll-video-stage:fullscreen {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #000;
+}
+
+.zibll-video-stage:fullscreen .zibll-video-el {
+    width: 100%;
+    height: 100%;
+    aspect-ratio: auto;
+}
+
+/* --- Paid Content Display ---
+   The paid-card ticket treatment is applied ONLY to paid posts (the template
+   adds .zibll-paid-card conditionally on postPrice > 0). Free articles keep
+   the plain prose layout. The sawtooth mask comes from the shared ticket rule
+   above; here we add the accent border + perforation stubs. */
+.zibll-paid-card {
+    position: relative;
+    margin: 2rem 0;
+    padding: 2rem;
+    background: var(--card-bg);
+    border: 1px solid var(--accent);
+}
+
+.zibll-paid-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: var(--wb-teeth-height, 12px);
+    background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 55%, transparent));
+    -webkit-mask: var(--wb-zig-ribbon)
+        top / var(--wb-teeth-size, 24px) var(--wb-teeth-height, 12px) repeat-x;
+    mask: var(--wb-zig-ribbon)
+        top / var(--wb-teeth-size, 24px) var(--wb-teeth-height, 12px) repeat-x;
+    pointer-events: none;
+    z-index: 1;
+}
+
+.zibll-paid-card::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: var(--wb-teeth-height, 12px);
+    background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 55%, transparent), var(--accent));
+    -webkit-mask: var(--wb-zig-ribbon)
+        bottom / var(--wb-teeth-size, 24px) var(--wb-teeth-height, 12px) repeat-x;
+    mask: var(--wb-zig-ribbon)
+        bottom / var(--wb-teeth-size, 24px) var(--wb-teeth-height, 12px) repeat-x;
+    pointer-events: none;
+    z-index: 1;
+}
+
+.zibll-paid-lock {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    padding: 2rem 1rem;
+}
+
+.zibll-paid-lock .lock-icon {
+    width: 48px;
+    height: 48px;
+    color: var(--accent);
+    opacity: 0.8;
+}
+
+.zibll-paid-lock .lock-title {
+    font-size: 1.125rem;
+    font-weight: 700;
+    color: var(--text-main);
+}
+
+.zibll-paid-lock .lock-desc {
+    font-size: 0.875rem;
+    color: var(--text-body);
+    text-align: center;
+    max-width: 320px;
+    line-height: 1.5;
+}
+
+.zibll-paid-lock .lock-price {
+    font-size: 1.5rem;
+    font-weight: 800;
+    color: var(--accent);
+    font-family: var(--font-mono);
+}
+
+.zibll-paid-blur {
+    filter: blur(6px);
+    pointer-events: none;
+    user-select: none;
+    position: relative;
+}
+
+.zibll-paid-blur::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: color-mix(in srgb, var(--card-bg) 60%, transparent);
+    pointer-events: none;
+}
+
+.zibll-paid-unlock-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.625rem 1.5rem;
+    background: var(--accent);
+    color: var(--accent-foreground);
+    border: none;
+    border-radius: 0;
+    font-size: 0.875rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: filter 0.2s ease, transform 0.2s ease;
+}
+
+.zibll-paid-unlock-btn:hover {
+    filter: brightness(1.08);
+    transform: translateY(-1px);
+}
+
+/* --- Responsive adjustments --- */
+@media (max-width: 640px) {
+    .site-top-banner {
+        font-size: 0.75rem;
+        padding: 0.375rem 0.75rem;
+    }
+
+    .zibll-sidebar-widget {
+        padding: 1rem 1rem 1.25rem;
+    }
+
+    .zibll-paid-card {
+        padding: 1.5rem;
+    }
 }

@@ -35,9 +35,9 @@
         </div>
 
         {#if posts && !posts.isEmpty}
-            <div class="grid grid-cols-1 gap-6 md:gap-8">
+            <div class="wb-paper-feed">
                 {#for post in posts}
-                    <article class="group card p-5 sm:p-6 md:p-7 relative rounded-2xl border border-border bg-card"
+                    <article class="group wb-paper-item relative"
                              data-article-transition-slug="{post.slug}"
                              data-article-transition-card="{post.slug}"
                              data-article-mode="{post.articleMode ?: 'standard'}">

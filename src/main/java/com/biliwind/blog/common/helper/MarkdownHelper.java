@@ -43,7 +43,8 @@ public final class MarkdownHelper {
             .addAttributes("div", "class", "data-name", "data-group", "data-title", "data-block-id", "data-translation-status",
                     "data-asciinema-player", "data-src", "data-idle-time-limit", "data-speed",
                     "data-pause-on-markers", "data-controls", "data-auto-play", "data-loop",
-                    "data-cols", "data-rows", "data-markers", "data-theme")
+                    "data-cols", "data-rows", "data-markers", "data-theme",
+                    "data-video-player", "data-poster", "data-autoplay", "data-muted")
             .addAttributes("canvas", "class", "data-thumbhash")
             .addAttributes("img", "width", "height", "loading", "decoding", "class")
             .addAttributes("picture", "class")

@@ -32,6 +32,12 @@
                 const loggedInNodes = document.querySelectorAll('#userLoggedIn, [data-mobile-user-logged-in]');
                 const userNickname = document.getElementById('userNickname');
                 const mobileNicknames = document.querySelectorAll('[data-mobile-user-nickname]');
+                const zibllAvatar = document.getElementById('zibll-login-avatar');
+                const zibllName = document.getElementById('zibll-login-name');
+                const cardAvatar = document.getElementById('zibll-card-avatar');
+                const cardGreeting = document.getElementById('zibll-card-greeting');
+                const cardLoggedOut = document.getElementById('zibll-card-logged-out');
+                const cardLoggedIn = document.getElementById('zibll-card-logged-in');
 
                 const ok = data && data.success && data.data;
                 syncAnalyticsIdentity(data);
@@ -46,6 +52,19 @@
                     });
                     if (userNickname) userNickname.textContent = data.data.username || 'User';
                     mobileNicknames.forEach(node => node.textContent = data.data.username || 'User');
+                    if (zibllAvatar) zibllAvatar.classList.remove('hidden');
+                    if (zibllName) {
+                        const avatar = data.data.avatarUrl;
+                        if (avatar && zibllAvatar) {
+                            const img = zibllAvatar.querySelector('img');
+                            if (img) img.src = avatar;
+                        }
+                        zibllName.textContent = data.data.username || 'User';
+                    }
+                    if (cardAvatar && data.data.avatarUrl) cardAvatar.src = data.data.avatarUrl;
+                    if (cardGreeting) cardGreeting.textContent = data.data.username || 'User';
+                    if (cardLoggedOut) cardLoggedOut.classList.add('hidden');
+                    if (cardLoggedIn) cardLoggedIn.classList.remove('hidden');
                 } else {
                     loggedOutNodes.forEach(node => {
                         node.classList.remove('hidden');
@@ -55,6 +74,12 @@
                         node.classList.add('hidden');
                         node.style.display = 'none';
                     });
+                    if (zibllAvatar) zibllAvatar.classList.add('hidden');
+                    if (zibllName) zibllName.textContent = window.wbT('common.login', '登录');
+                    if (cardAvatar) cardAvatar.src = '/assets/img/avatar-default.svg';
+                    if (cardGreeting) cardGreeting.textContent = window.wbT('sidebar.user_card_greeting', 'HI！请登录');
+                    if (cardLoggedOut) cardLoggedOut.classList.remove('hidden');
+                    if (cardLoggedIn) cardLoggedIn.classList.add('hidden');
                 }
             })
             .catch(() => {

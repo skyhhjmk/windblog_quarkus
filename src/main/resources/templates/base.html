@@ -637,6 +637,14 @@
     })();
 </script>
 
+<!-- Top Banner (Zibll-style announcement bar) -->
+{#if config:siteBannerText}
+<div class="site-top-banner" id="site-top-banner" data-banner-dismiss-key="wb_banner_dismissed">
+    <span class="banner-text">{config:siteBannerText}</span>
+    <button type="button" class="banner-close" aria-label="Dismiss" data-banner-close>&times;</button>
+</div>
+{/if}
+
 <!-- Header -->
 <header class="sticky top-0 z-50 bg-bg/85 backdrop-blur-md border-b border-border transition-colors">
     <div class="max-w-1400 mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
@@ -708,8 +716,11 @@
             <!-- User -->
             <div class="relative shrink-0" id="userMenuContainer">
                 <button type="button" id="userMenuBtn" aria-expanded="false" aria-haspopup="menu"
-                        class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium hover:bg-hover-surface transition-colors border border-border/60 hover:border-border text-body hover:text-main whitespace-nowrap shrink-0">
-                    <span class="whitespace-nowrap">{i18n.t('common.account')}</span>
+                        class="zibll-login-indicator">
+                    <span id="zibll-login-avatar" class="indicator-avatar hidden">
+                        <img src="/assets/img/avatar-default.svg" alt="" class="w-full h-full rounded-full"/>
+                    </span>
+                    <span id="zibll-login-name" class="indicator-name">{i18n.t('common.account')}</span>
                     <svg class="w-3.5 h-3.5 opacity-60 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M19 9l-7 7-7-7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 </button>
                 <div id="userDropdown" class="absolute right-0 top-full mt-2 w-48 bg-card border border-border rounded-xl shadow-2xl hidden p-1.5 z-50 overflow-hidden">
@@ -966,6 +977,7 @@
 <script src="/assets/js/article-images{assetMinSuffix}.js?v={assetVersion}" defer></script>
 <script src="/assets/js/article-lightbox{assetMinSuffix}.js?v={assetVersion}" defer></script>
 <script src="/assets/js/user{assetMinSuffix}.js?v={assetVersion}" defer></script>
+<script src="/assets/js/site-banner{assetMinSuffix}.js?v={assetVersion}" defer></script>
 <script src="/assets/js/comment{assetMinSuffix}.js?v={assetVersion}" defer></script>
 <script src="/assets/js/ads{assetMinSuffix}.js?v={assetVersion}" defer></script>
 <script src="/assets/js/link{assetMinSuffix}.js?v={assetVersion}" defer></script>
@@ -975,6 +987,7 @@
 <script src="/assets/js/article-modes{assetMinSuffix}.js?v={assetVersion}" defer></script>
 <script src="/assets/vendor/asciinema-player/asciinema-player.min.js" defer></script>
 <script src="/assets/js/asciinema-block{assetMinSuffix}.js?v={assetVersion}" defer></script>
+<script src="/assets/js/video-block{assetMinSuffix}.js?v={assetVersion}" defer></script>
 <script src="/assets/js/relax-games{assetMinSuffix}.js?v={assetVersion}" defer></script>
 <script src="/assets/js/mofh-hosting{assetMinSuffix}.js?v={assetVersion}" defer></script>
 </body>

@@ -322,4 +322,33 @@ class MarkdownHelperTest {
         assertTrue(unsafeCard != null);
         assertEquals("", unsafeCard.attr("data-src"));
     }
+
+    @Test
+    void shouldRenderVideoPlayerBlockWithAttributes() {
+        String markdown = """
+                ::: video {src="/uploads/demo.mp4", title="产品演示", poster="/uploads/cover.jpg", loop=true, muted=true}
+                [产品演示](/uploads/demo.mp4)
+                ::: /video
+                """;
+        String html = MarkdownHelper.toHtml(markdown);
+        var doc = org.jsoup.Jsoup.parseBodyFragment(html);
+        var card = doc.selectFirst(".zibll-video-container");
+        assertTrue(card != null);
+        assertEquals("true", card.attr("data-video-player"));
+        assertEquals("/uploads/demo.mp4", card.attr("data-src"));
+        assertEquals("产品演示", card.attr("data-title"));
+        assertEquals("/uploads/cover.jpg", card.attr("data-poster"));
+        assertEquals("true", card.attr("data-loop"));
+        assertEquals("true", card.attr("data-muted"));
+        assertEquals("true", card.attr("data-controls"));
+        org.junit.jupiter.api.Assertions.assertFalse(card.hasClass("custom-block"));
+    }
+
+    @Test
+    void shouldSanitizeUnsafeVideoUrls() {
+        String unsafe = "::: video {src=\"javascript:alert(1)\"}\n[bad](javascript:alert(1))\n::: /video";
+        var card = org.jsoup.Jsoup.parseBodyFragment(MarkdownHelper.toHtml(unsafe)).selectFirst(".zibll-video-container");
+        assertTrue(card != null);
+        assertEquals("", card.attr("data-src"));
+    }
 }

@@ -52,4 +52,32 @@ class ThemeRegistryTest {
         assertTrue(manifest.contains("\"builtin\":true"), "manifest builtin flag");
         assertFalse(manifest.contains("secret"), "no leaked field names");
     }
+
+    @Test
+    void manifestAndListReadNestedAppearanceThemesObject() throws Exception {
+        com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        com.fasterxml.jackson.databind.node.ObjectNode appearance = mapper.createObjectNode();
+        com.fasterxml.jackson.databind.node.ObjectNode themes = appearance.putObject("themes");
+        themes.put("activeTheme", "custom-dark");
+        com.fasterxml.jackson.databind.node.ArrayNode customs = themes.putArray("customThemes");
+        com.fasterxml.jackson.databind.node.ObjectNode custom = customs.addObject();
+        custom.put("id", "custom-dark");
+        custom.put("label", "Custom Dark");
+        custom.put("cssUrl", "/assets/css/themes/default.css");
+        custom.put("enabled", true);
+
+        SettingsReader stubReader = new SettingsReader(null, null) {
+            @Override
+            public com.fasterxml.jackson.databind.JsonNode object(SettingKey key) {
+                return key == SettingKey.APPEARANCE ? appearance : null;
+            }
+        };
+
+        List<ThemeRegistry.ThemeEntry> entries = registry.list(stubReader);
+        assertTrue(entries.stream().anyMatch(e -> "custom-dark".equals(e.id()) && e.enabled()),
+                "customThemes from appearance.themes should be included");
+        String manifest = registry.manifestJson(stubReader);
+        assertTrue(manifest.contains("\"activeTheme\":\"custom-dark\""),
+                "manifest activeTheme should read appearance.themes.activeTheme");
+    }
 }

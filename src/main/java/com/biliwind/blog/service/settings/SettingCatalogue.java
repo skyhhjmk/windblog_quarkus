@@ -136,6 +136,8 @@ public final class SettingCatalogue {
         fields.addObject().put("key", "subtitle").put("label", "站点副标题").put("widget", "input");
         fields.addObject().put("key", "keywords").put("label", "SEO关键词").put("widget", "tag_input");
         fields.addObject().put("key", "description").put("label", "SEO描述").put("widget", "textarea");
+        fields.addObject().put("key", "banner_text").put("label", "顶部横幅公告").put("widget", "input")
+                .put("hint", "显示在站点顶部的横幅公告文字；留空则不显示横幅。访客可关闭，关闭状态保存在浏览器本地。");
         fields.addObject().put("key", "author").put("label", "站点作者").put("widget", "input");
         fields.addObject().put("key", "author_url").put("label", "作者公开介绍页").put("widget", "input")
                 .put("hint", "填写真实可公开访问的作者主页；仅用于作者姓名与站点作者一致的文章。");
@@ -163,6 +165,7 @@ public final class SettingCatalogue {
         value.put("subtitle", "极简主义者的技术博客");
         value.putArray("keywords").add("blog").add("tech").add("quarkus");
         value.put("description", "基于 Quarkus 和 Flutter 构建的极简博客系统，支持 AI 摘要与多端同步。");
+        value.put("banner_text", "");
         value.put("author", "BiliWind");
         value.put("author_url", "");
         value.putArray("author_same_as");

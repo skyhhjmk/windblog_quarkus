@@ -212,7 +212,12 @@ public class ThemeRegistry {
 
     private static JsonNode appearanceThemes(SettingsReader reader) {
         try {
-            return reader.object(SettingKey.APPEARANCE);
+            JsonNode appearance = reader.object(SettingKey.APPEARANCE);
+            if (appearance == null || !appearance.isObject()) {
+                return null;
+            }
+            JsonNode themes = appearance.get("themes");
+            return themes != null && themes.isObject() ? themes : null;
         } catch (RuntimeException ignored) {
             return null;
         }

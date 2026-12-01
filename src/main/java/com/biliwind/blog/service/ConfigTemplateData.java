@@ -81,6 +81,10 @@ public class ConfigTemplateData {
         return regionalString(SettingKey.SITE_INFO, "description");
     }
 
+    public static String siteBannerText() {
+        return regionalString(SettingKey.SITE_INFO, "banner_text");
+    }
+
     public static String siteKeywords() {
         JsonNode siteInfoNode = settings().regionalObject(SettingKey.SITE_INFO, currentRegion());
         return siteInfoNode == null ? "" : keywordsText(siteInfoNode.get("keywords"));
@@ -343,7 +347,7 @@ public class ConfigTemplateData {
 
     private static com.fasterxml.jackson.databind.JsonNode appearanceThemes() {
         com.fasterxml.jackson.databind.JsonNode value = settings().object(SettingKey.APPEARANCE);
-        return value == null ? com.fasterxml.jackson.databind.node.MissingNode.getInstance() : value.get("themes");
+        return value == null ? com.fasterxml.jackson.databind.node.MissingNode.getInstance() : value.path("themes");
     }
 
     public static String social(String platform) {

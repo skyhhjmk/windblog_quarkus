@@ -1,10 +1,10 @@
 <div id="toc-widget"
-     class="sidebar-widget bg-card border border-border/70 rounded-2xl p-5 md:p-6 transition-all duration-300 hover:border-border hover:shadow-lg hidden"
+     class="sidebar-widget bg-card border border-border/70 rounded-2xl p-5 md:p-6 transition-all duration-300 hover:border-border hover:shadow-lg hidden zibll-sidebar-widget"
      data-sidebar-widget="toc"
      {#if widget.or(null)}data-widget-id="{widget.id}"{/if}>
-    <div class="flex items-center gap-2.5 mb-5 pb-3 border-b border-border/50">
-        <div class="w-2 h-2 rounded-full bg-accent shadow-[0_0_8px_rgba(var(--accent-rgb),0.5)]"></div>
-        <h3 class="text-xs font-bold tracking-wider text-main uppercase font-mono">
+    <div class="flex items-center gap-2.5 mb-5 pb-3 border-b border-border/50 zibll-widget-header">
+        <svg class="zibll-widget-header-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        <h3 class="text-xs font-bold tracking-wider text-main uppercase font-mono zibll-widget-header-title">
             {#if widget.or(null) && widget.title && !widget.title.isEmpty}{widget.title}{#else}{i18n.t('sidebar.toc')}{/if}
         </h3>
     </div>

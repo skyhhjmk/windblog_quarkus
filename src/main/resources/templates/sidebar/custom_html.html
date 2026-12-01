@@ -1,12 +1,12 @@
 {#if widget.or(null) && widget.content && !widget.content.isEmpty}
     {#if widget.showCardWrapper}
-        <div class="sidebar-widget bg-card border border-border/70 rounded-2xl p-5 md:p-6 transition-all duration-300 hover:border-border hover:shadow-lg group"
+        <div class="sidebar-widget bg-card border border-border/70 rounded-2xl p-5 md:p-6 transition-all duration-300 hover:border-border hover:shadow-lg group zibll-sidebar-widget"
              data-sidebar-widget="custom_html"
              data-widget-id="{widget.id}">
             {#if widget.title && !widget.title.isEmpty}
-                <div class="flex items-center gap-2.5 mb-5 pb-3 border-b border-border/50">
-                    <div class="w-2 h-2 rounded-full bg-accent shadow-[0_0_8px_rgba(var(--accent-rgb),0.5)]"></div>
-                    <h3 class="text-xs font-bold tracking-wider text-main uppercase font-mono">{widget.title}</h3>
+                <div class="flex items-center gap-2.5 mb-5 pb-3 border-b border-border/50 zibll-widget-header">
+                    <svg class="zibll-widget-header-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                    <h3 class="text-xs font-bold tracking-wider text-main uppercase font-mono zibll-widget-header-title">{widget.title}</h3>
                 </div>
             {/if}
             <div class="text-xs text-body leading-relaxed space-y-2 break-words">

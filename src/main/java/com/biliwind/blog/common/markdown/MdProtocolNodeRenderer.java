@@ -52,6 +52,10 @@ public class MdProtocolNodeRenderer implements NodeRenderer {
             renderAsciinemaContainer(node, html, blockId);
             return;
         }
+        if ("video".equals(normalizedName) || "video-player".equals(normalizedName)) {
+            renderVideoContainer(node, html, blockId);
+            return;
+        }
 
         html.attr("class", "article".equals(name)
                 ? "article-reference-card" : "custom-block block-" + name)
@@ -184,6 +188,106 @@ public class MdProtocolNodeRenderer implements NodeRenderer {
         } else {
             html.attr("class", "asciinema-fallback-empty").withAttr().tag("span");
             html.text("未配置有效的 .cast 录屏地址");
+            html.tag("/span");
+        }
+        html.tag("/div");
+    }
+
+    /**
+     * :::video container — Zibll-style video player. Emits a placeholder card
+     * (data-video-player) that video-block.js upgrades into a real <video>
+     * element with a custom control bar. The video URL is sanitised to
+     * http(s)/relative paths; author content never injects raw media tags.
+     */
+    private void renderVideoContainer(MdNodes.CustomContainerBlock node, HtmlWriter html, String blockId) {
+        java.util.Map<String, String> merged = new java.util.LinkedHashMap<>();
+        if (node.getAttributes() != null) {
+            for (var entry : node.getAttributes().entrySet()) {
+                if (entry.getKey() != null && entry.getValue() != null) {
+                    merged.put(entry.getKey().toLowerCase(java.util.Locale.ROOT), entry.getValue().trim());
+                }
+            }
+        }
+
+        String linkUrl = null;
+        String linkText = null;
+        com.vladsch.flexmark.ast.Link firstLink = findFirstLink(node);
+        if (firstLink != null) {
+            linkUrl = firstLink.getUrl().toString().trim();
+            linkText = firstLink.getText().toString().trim();
+        }
+
+        String rawChildText = node.getChildChars() == null ? "" : node.getChildChars().toString();
+        for (String rawLine : rawChildText.split("\\r?\\n")) {
+            String line = rawLine.trim();
+            if (line.isEmpty() || line.startsWith("[")) {
+                continue;
+            }
+            if ((line.startsWith("/") && !line.startsWith("//"))
+                    || line.startsWith("http://")
+                    || line.startsWith("https://")) {
+                if (linkUrl == null || linkUrl.isBlank()) {
+                    linkUrl = line;
+                }
+                continue;
+            }
+            int sep = line.indexOf('=');
+            int colon = line.indexOf(':');
+            if (sep < 0 || (colon > 0 && colon < sep)) {
+                sep = colon;
+            }
+            if (sep > 0) {
+                String k = line.substring(0, sep).trim().toLowerCase(java.util.Locale.ROOT);
+                String v = line.substring(sep + 1).trim();
+                if ((v.startsWith("\"") && v.endsWith("\"")) || (v.startsWith("'") && v.endsWith("'"))) {
+                    v = v.substring(1, v.length() - 1).trim();
+                }
+                if (!k.isEmpty() && !v.isEmpty()) {
+                    merged.putIfAbsent(k, v);
+                }
+            }
+        }
+
+        String rawSrc = firstNonBlank(merged.get("src"), merged.get("url"), linkUrl);
+        String safeSrc = sanitizeCastUrl(rawSrc);
+        String title = firstNonBlank(node.getTitle(), merged.get("title"), linkText, "Video");
+        String poster = sanitizeCastUrl(firstNonBlank(merged.get("poster"), merged.get("cover")));
+        String autoPlay = firstNonBlank(merged.get("autoplay"), merged.get("auto-play"), "false");
+        String loop = firstNonBlank(merged.get("loop"), "false");
+        String muted = firstNonBlank(merged.get("muted"), "false");
+        String controls = firstNonBlank(merged.get("controls"), "true");
+
+        html.attr("class", "zibll-video-container not-prose")
+                .attr("data-name", "video")
+                .attr("data-block-id", blockId)
+                .attr("data-video-player", "true")
+                .attr("data-title", title)
+                .attr("data-autoplay", autoPlay)
+                .attr("data-loop", loop)
+                .attr("data-muted", muted)
+                .attr("data-controls", controls);
+        if (safeSrc != null) {
+            html.attr("data-src", safeSrc);
+        }
+        if (poster != null) {
+            html.attr("data-poster", poster);
+        }
+
+        html.withAttr().tag("div");
+        // Fallback link shown until video-block.js mounts the player (and for
+        // visitors with JS disabled).
+        if (safeSrc != null) {
+            html.attr("href", safeSrc)
+                    .attr("class", "zibll-video-fallback-link")
+                    .attr("target", "_blank")
+                    .attr("rel", "noopener noreferrer")
+                    .withAttr()
+                    .tag("a");
+            html.text(title);
+            html.tag("/a");
+        } else {
+            html.attr("class", "zibll-video-fallback-empty").withAttr().tag("span");
+            html.text("未配置有效的视频地址");
             html.tag("/span");
         }
         html.tag("/div");

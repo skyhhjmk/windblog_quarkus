@@ -38,7 +38,8 @@ public class SidebarTemplateData {
             "recent_posts",
             "categories",
             "tags",
-            "custom_html"
+            "custom_html",
+            "user_card"
     );
 
     private static final Set<String> POST_ONLY_WIDGET_TYPES = Set.of(
@@ -77,6 +78,23 @@ public class SidebarTemplateData {
         JsonNode layoutConfig = settings != null
                 ? settings.raw(com.biliwind.blog.service.settings.SettingKey.SIDEBAR_LAYOUT) : null;
         return resolveWidgets(layoutConfig, area);
+    }
+
+    /**
+     * Zibll login card auto-render guard. The user_card is a built-in component
+     * shown at the top of general (non-post) sidebar areas regardless of the
+     * admin's stored layout, so the login indicator design reaches every theme.
+     * Returns false when the resolved widgets already contain an explicit
+     * user_card (admin placed it manually) to avoid rendering it twice, and
+     * false for the post area (which has its own access widget).
+     */
+    @TemplateExtension(namespace = "sidebar")
+    public static boolean autoUserCard(String area) {
+        String normalized = normalizeArea(area);
+        if ("post".equals(normalized)) {
+            return false;
+        }
+        return widgets(area).stream().noneMatch(w -> "user_card".equals(w.type()));
     }
 
     public static List<SidebarWidgetView> resolveWidgets(JsonNode layoutConfig, String area) {
@@ -200,6 +218,7 @@ public class SidebarTemplateData {
         String normalized = normalizeArea(area);
         return switch (normalized) {
             case "home" -> List.of(
+                    builtinWidget("home-user-card", "user_card", 5),
                     builtinWidget("home-stats", "stats", 5),
                     builtinWidget("home-recent-posts", "recent_posts", 5),
                     builtinWidget("home-categories", "categories", 20),
@@ -227,6 +246,7 @@ public class SidebarTemplateData {
                     builtinWidget("post-tags", "tags", 50)
             );
             default -> List.of(
+                    builtinWidget("default-user-card", "user_card", 5),
                     builtinWidget("default-stats", "stats", 5),
                     builtinWidget("default-recent-posts", "recent_posts", 5),
                     builtinWidget("default-tags", "tags", 50)

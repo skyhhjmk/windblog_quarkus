@@ -18,7 +18,7 @@ class SidebarTemplateDataTest {
     @Test
     void defaultWidgetsAreReturnedWhenConfigIsNull() {
         List<SidebarTemplateData.SidebarWidgetView> homeWidgets = SidebarTemplateData.resolveWidgets(null, "home");
-        assertEquals(List.of("stats", "recent_posts", "categories", "tags"),
+        assertEquals(List.of("user_card", "stats", "recent_posts", "categories", "tags"),
                 homeWidgets.stream().map(SidebarTemplateData.SidebarWidgetView::type).toList());
 
         List<SidebarTemplateData.SidebarWidgetView> postWidgets = SidebarTemplateData.resolveWidgets(null, "post");

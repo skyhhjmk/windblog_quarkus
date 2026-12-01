@@ -75,6 +75,9 @@ public class AdminSystemSettingsController {
     com.biliwind.blog.service.settings.ThemePackService themePackService;
 
     @Inject
+    com.biliwind.blog.service.StaticHtmlCacheService staticHtmlCacheService;
+
+    @Inject
     RoutingContext routingContext;
 
     @GET
@@ -340,10 +343,13 @@ public class AdminSystemSettingsController {
      * customThemes 的 id 限 ^[a-z0-9-]{1,32}$，cssUrl 必须同源 http(s) 且路径在 /assets/ 或
      * uploads 白名单内，enabled 必须布尔。返回 null 表示通过，否则为错误消息。
      */
-    private String validateThemes(JsonNode value) {
+    String validateThemes(JsonNode value) {
         JsonNode themes = value == null ? null : value.get("themes");
         if (themes == null || themes.isNull()) {
             return null; // mergeMissingObjectFields 会在读取侧补默认
+        }
+        if (!themes.isObject()) {
+            return "themes 必须是 JSON 对象";
         }
         JsonNode active = themes.get("activeTheme");
         if (active != null && !active.isNull()) {
@@ -351,7 +357,7 @@ public class AdminSystemSettingsController {
                 return "themes.activeTheme 必须是非空字符串";
             }
             com.biliwind.blog.service.settings.ThemeRegistry registry =
-                    com.biliwind.blog.service.settings.ThemeRegistry.injected();
+                    themeRegistry != null ? themeRegistry : com.biliwind.blog.service.settings.ThemeRegistry.injected();
             if (registry != null && registry.list(settings).stream()
                     .noneMatch(entry -> entry.id().equals(active.asText().trim()) && entry.enabled())) {
                 return "themes.activeTheme 不是已知或已启用的主题：" + active.asText();
@@ -480,6 +486,9 @@ public class AdminSystemSettingsController {
             }
             auditService.log("system_setting", "appearance", "theme_upload", null,
                     Map.of("themeId", result.themeId(), "pack", name));
+            if (staticHtmlCacheService != null) {
+                staticHtmlCacheService.invalidateAll();
+            }
             return Response.ok(Map.of("success", true, "message", "主题包已解压并生效",
                     "data", Map.of("themeId", result.themeId(),
                             "styleCssUrl", result.styleCssUrl(),
@@ -495,6 +504,9 @@ public class AdminSystemSettingsController {
         }
         auditService.log("system_setting", "appearance", "theme_upload", null,
                 Map.of("themeId", id.trim()));
+        if (staticHtmlCacheService != null) {
+            staticHtmlCacheService.invalidateAll();
+        }
         return Response.ok(Map.of("success", true, "message", "主题已上传并生效")).build();
     }
 
@@ -515,6 +527,9 @@ public class AdminSystemSettingsController {
                     .entity(Map.of("success", false, "message", invalid)).build();
         }
         themeRegistry.invalidateScan();
+        if (staticHtmlCacheService != null) {
+            staticHtmlCacheService.invalidateAll();
+        }
         auditService.log("system_setting", "appearance", "theme_delete", null,
                 Map.of("themeId", id));
         return Response.ok(Map.of("success", true, "message", "主题已删除")).build();
@@ -537,14 +552,23 @@ public class AdminSystemSettingsController {
         if (setting == null) {
             return Response.status(Response.Status.NOT_FOUND).build();
         }
-        JsonNode themes = setting.configValue.get("themes");
-        if (themes == null || !themes.isObject()) {
-            return Response.status(Response.Status.CONFLICT)
-                    .entity(Map.of("success", false, "message", "appearance.themes 配置缺失")).build();
+        ObjectNode updatedConfig = setting.configValue != null && setting.configValue.isObject()
+                ? ((ObjectNode) setting.configValue).deepCopy()
+                : mapper.createObjectNode();
+        JsonNode existingThemes = updatedConfig.get("themes");
+        ObjectNode themesNode;
+        if (existingThemes != null && existingThemes.isObject()) {
+            themesNode = (ObjectNode) existingThemes;
+        } else {
+            themesNode = updatedConfig.putObject("themes");
+            themesNode.putArray("customThemes");
         }
-        ((ObjectNode) themes).put("activeTheme", resolved);
+        themesNode.put("activeTheme", resolved);
+        setting.configValue = updatedConfig;
+        setting.version += 1;
         setting.persist();
-        configChangedEvent.fire(new ConfigChangedEvent(SettingKey.APPEARANCE.key(), setting.configValue));
+        dataSyncEvent.fire(new com.biliwind.blog.service.edge.DataSyncEvent("SYSTEM_SETTING", setting.id, "UPSERT"));
+        configChangedEvent.fire(new ConfigChangedEvent(SettingKey.APPEARANCE.key(), updatedConfig));
         auditService.log("system_setting", String.valueOf(setting.id), "theme_activate", null,
                 Map.of("activeTheme", resolved));
         return Response.ok(Map.of("success", true, "message", "主题已激活",

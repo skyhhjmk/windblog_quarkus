@@ -88,6 +88,52 @@ class AdminSystemSettingsControllerTest {
         assertTrue(view.isFrozen());
     }
 
+    @Test
+    void shouldRejectStringifiedThemesPayload() throws Exception {
+        AdminSystemSettingsController controller = new AdminSystemSettingsController();
+        controller.mapper = new ObjectMapper();
+        controller.settings = reader();
+        controller.themeRegistry = new com.biliwind.blog.service.settings.ThemeRegistry();
+
+        JsonNode corrupted = controller.mapper.readTree(
+                "{\"logo_url\":\"\",\"themes\":\"{activeTheme: ocean, customThemes: []}\"}");
+
+        String error = controller.validateThemes(corrupted);
+        assertEquals("themes 必须是 JSON 对象", error);
+    }
+
+    @Test
+    void shouldReadNestedAppearanceThemesInThemeRegistry() throws Exception {
+        ObjectMapper mapper = new ObjectMapper();
+        JsonNode appearance = mapper.readTree("""
+                {
+                  "logo_url": "",
+                  "themes": {
+                    "activeTheme": "custom-dark",
+                    "customThemes": [
+                      {
+                        "id": "custom-dark",
+                        "label": "Custom Dark",
+                        "cssUrl": null,
+                        "enabled": true
+                      }
+                    ]
+                  }
+                }
+                """);
+        ConfigManager config = new ConfigManager() {
+            @Override
+            public JsonNode get(String key) {
+                return SettingKey.APPEARANCE.key().equals(key) ? appearance : null;
+            }
+        };
+        SettingsReader settingsReader = new SettingsReader(config, new RegionalSettings(config));
+        com.biliwind.blog.service.settings.ThemeRegistry registry = new com.biliwind.blog.service.settings.ThemeRegistry();
+
+        assertTrue(registry.list(settingsReader).stream().anyMatch(e -> "custom-dark".equals(e.id()) && e.enabled()));
+        assertTrue(registry.manifestJson(settingsReader).contains("\"activeTheme\":\"custom-dark\""));
+    }
+
     private static SettingsReader reader() {
         ConfigManager config = new ConfigManager() {
             @Override

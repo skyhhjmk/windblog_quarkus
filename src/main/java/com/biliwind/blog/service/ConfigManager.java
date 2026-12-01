@@ -76,6 +76,7 @@ public class ConfigManager {
         if (event.newValue != null) {
             localCache.put(event.key, event.newValue);
             systemConfigService.updateCache(event.key, event.newValue);
+            systemConfigService.invalidateStaticHtmlCache();
         } else {
             localCache.remove(event.key);
             systemConfigService.evictCache(event.key);
@@ -93,6 +94,7 @@ public class ConfigManager {
         } else {
             localCache.remove(key);
         }
+        systemConfigService.invalidateStaticHtmlCache();
         LOG.infof("已应用来自其他节点的配置变更: %s", key);
     }
 }
