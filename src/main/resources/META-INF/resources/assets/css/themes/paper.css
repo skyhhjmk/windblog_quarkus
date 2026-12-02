@@ -19,6 +19,7 @@ html[data-theme="paper"] {
     --radius-md: 2px;
     --radius-lg: 0px;
     --radius-xl: 0px;
+    --wb-cut-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='10' viewBox='0 0 24 10'%3E%3Cpath d='M0 8 L6 2 L12 8 L18 2 L24 8' fill='none' stroke='%23000' stroke-width='2.5'/%3E%3C/svg%3E");
 }
 
 .dark {
@@ -231,12 +232,12 @@ html[data-theme="paper"] .wb-paper-feed::after {
 
 html[data-theme="paper"] .wb-paper-feed::before {
     left: 0;
-    border-right: 1px dashed var(--border-hover);
+    border-right: 1px solid var(--border);
 }
 
 html[data-theme="paper"] .wb-paper-feed::after {
     right: 0;
-    border-left: 1px dashed var(--border-hover);
+    border-left: 1px solid var(--border);
 }
 
 html[data-theme="paper"] .wb-paper-feed .wb-paper-item {
@@ -266,28 +267,81 @@ html[data-theme="paper"] .wb-paper-feed .wb-paper-item + .wb-paper-item::before 
     background: var(--text-meta);
     opacity: 0.5;
     pointer-events: none;
-    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='10' viewBox='0 0 24 10'%3E%3Cpath d='M0 8 L6 2 L12 8 L18 2 L24 8' fill='none' stroke='%23000' stroke-width='2.5'/%3E%3C/svg%3E")
-        0 50% / 24px 10px repeat-x;
-    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='10' viewBox='0 0 24 10'%3E%3Cpath d='M0 8 L6 2 L12 8 L18 2 L24 8' fill='none' stroke='%23000' stroke-width='2.5'/%3E%3C/svg%3E")
-        0 50% / 24px 10px repeat-x;
+    -webkit-mask: var(--wb-cut-mark) 0 50% / 24px 10px repeat-x;
+    mask: var(--wb-cut-mark) 0 50% / 24px 10px repeat-x;
 }
 
-/* Dashed receipt dividers & stamp controls */
+/* Unified SVG zigzag cut-mark dividers across header, footer, sidebar widgets, and rules */
 html[data-theme="paper"] header {
-    border-bottom-style: dashed;
+    border-bottom-color: transparent;
+}
+
+html[data-theme="paper"] header::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -5px;
+    height: 10px;
+    background: var(--text-meta);
+    opacity: 0.45;
+    pointer-events: none;
+    -webkit-mask: var(--wb-cut-mark) 0 50% / 24px 10px repeat-x;
+    mask: var(--wb-cut-mark) 0 50% / 24px 10px repeat-x;
 }
 
 html[data-theme="paper"] footer {
-    border-top-style: dashed;
+    position: relative;
+    border-top-color: transparent;
+}
+
+html[data-theme="paper"] footer::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -5px;
+    height: 10px;
+    background: var(--text-meta);
+    opacity: 0.45;
+    pointer-events: none;
+    -webkit-mask: var(--wb-cut-mark) 0 50% / 24px 10px repeat-x;
+    mask: var(--wb-cut-mark) 0 50% / 24px 10px repeat-x;
 }
 
 html[data-theme="paper"] .zibll-widget-header {
-    border-bottom-style: dashed;
+    position: relative;
+    border-bottom: none;
+    padding-bottom: 1rem;
+}
+
+html[data-theme="paper"] .zibll-widget-header::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 10px;
+    background: var(--text-meta);
+    opacity: 0.5;
+    pointer-events: none;
+    -webkit-mask: var(--wb-cut-mark) 0 50% / 24px 10px repeat-x;
+    mask: var(--wb-cut-mark) 0 50% / 24px 10px repeat-x;
+}
+
+html[data-theme="paper"] hr,
+html[data-theme="paper"] .prose hr {
+    border: none;
+    height: 10px;
+    background: var(--text-meta);
+    opacity: 0.5;
+    -webkit-mask: var(--wb-cut-mark) 0 50% / 24px 10px repeat-x;
+    mask: var(--wb-cut-mark) 0 50% / 24px 10px repeat-x;
 }
 
 html[data-theme="paper"] .post-list-cover {
     border-radius: 2px;
-    border-style: dashed;
+    border-style: solid;
 }
 
 html[data-theme="paper"] .wb-auth-body {
