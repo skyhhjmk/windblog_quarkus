@@ -68,6 +68,15 @@ class StaticResourceBundleServiceTest {
         assertFalse(StaticResourceBundleService.hasStaticResource("/assets/../../etc/passwd"));
         assertTrue(StaticResourceBundleService.resolveStaticDirectories("/assets/css/themes")
                 .stream().anyMatch(dir -> dir.equals(extractedDir.resolve("assets/css/themes"))));
+
+        com.biliwind.blog.service.settings.ThemeRegistry registry = new com.biliwind.blog.service.settings.ThemeRegistry();
+        String expectedVersion = com.biliwind.blog.common.helper.QuteGlobalProvider.assetVersion();
+        assertEquals("/assets/css/themes/paper.css?v=" + expectedVersion,
+                registry.cssUrlFor(null, "paper"),
+                "Builtin paper theme cssUrl should include global assetVersion query");
+        assertEquals("/assets/css/themes/minecraft.css?v=" + expectedVersion,
+                registry.cssUrlFor(null, "minecraft"),
+                "Builtin minecraft theme cssUrl should include global assetVersion query");
     }
 
     @Test

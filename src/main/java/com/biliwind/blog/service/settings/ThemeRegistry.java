@@ -1,5 +1,6 @@
 package com.biliwind.blog.service.settings;
 
+import com.biliwind.blog.common.helper.QuteGlobalProvider;
 import com.biliwind.blog.service.StaticResourceBundleService;
 import com.fasterxml.jackson.databind.JsonNode;
 import io.quarkus.arc.Arc;
@@ -109,7 +110,12 @@ public class ThemeRegistry {
     public List<ThemeEntry> list(SettingsReader reader) {
         List<ThemeEntry> merged = new ArrayList<>();
         for (ThemeEntry builtin : BUILTINS.values()) {
-            merged.add(builtin);
+            merged.add(new ThemeEntry(
+                    builtin.id(), builtin.label(), builtin.builtin(), builtin.enabled(),
+                    versionToUrl(builtin.cssUrl()),
+                    versionToUrl(builtin.layoutCssUrl()),
+                    versionToUrl(builtin.previewUrl()),
+                    builtin.version(), builtin.style(), builtin.description()));
         }
         JsonNode themes = appearanceThemes(reader);
         JsonNode customs = themes == null ? null : themes.get("customThemes");
@@ -124,7 +130,7 @@ public class ThemeRegistry {
                 }
                 merged.add(new ThemeEntry(id, text(node, "label"), false,
                         node.path("enabled").asBoolean(true),
-                        text(node, "cssUrl")));
+                        versionToUrl(text(node, "cssUrl"))));
             }
         }
         // 文件系统扫描（内置 themes/ 目录 + 上传目录）：发现即登记为 enabled。
@@ -164,12 +170,25 @@ public class ThemeRegistry {
     }
 
     /**
-     * 给上传主题 URL 追加 mtime 版本号（?v=…）：主题文件修改后版本号变化，
-     * 浏览器对 ?v= 不同的 URL 重新请求，绕过 immutable 缓存。
-     * /assets/ 内置资源不追加（版本已由 ?v={assetVersion} 全局控制）。
+     * 给主题资源 URL 追加版本号（?v=…）以绕过浏览器与 CDN 缓存：
+     * - /assets/ 内置资源追加全局构建版本号（QuteGlobalProvider.assetVersion()）；
+     * - /uploads/ 上传主题追加文件 mtime 毫秒时间戳。
      */
     private String versionToUrl(String url) {
-        if (url.startsWith("/assets/") || !url.startsWith("/uploads/")) {
+        if (url == null || url.isBlank()) {
+            return url;
+        }
+        if (url.startsWith("/assets/")) {
+            if (url.contains("?v=") || url.contains("&v=")) {
+                return url;
+            }
+            String version = QuteGlobalProvider.assetVersion();
+            if (version == null || version.isBlank()) {
+                return url;
+            }
+            return url + (url.contains("?") ? "&" : "?") + "v=" + version;
+        }
+        if (!url.startsWith("/uploads/")) {
             return url;
         }
         try {
