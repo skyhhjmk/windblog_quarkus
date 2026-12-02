@@ -1,6 +1,7 @@
 package com.biliwind.blog.service;
 
 import io.quarkus.runtime.LaunchMode;
+import io.vertx.core.http.HttpMethod;
 import io.vertx.ext.web.Router;
 import io.vertx.ext.web.handler.FileSystemAccess;
 import io.vertx.ext.web.handler.StaticHandler;
@@ -36,15 +37,8 @@ public class StaticResourceBundleService {
     private static final String HASH_MARKER_FILE = ".bundle-hash";
     private static final Path DEV_SOURCE_RESOURCES_DIR = Path.of("src/main/resources/META-INF/resources");
 
-    private static final List<String> STATIC_ROUTE_PATTERNS = List.of(
-            "/assets/*",
-            "/admin/*",
-            "/admin",
-            "/sw.js",
-            "/favicon.png",
-            "/favicon.svg",
-            "/baidu_verify_codeva-J7gXfQgEla.html"
-    );
+    private static final String ROOT_STATIC_FILES_REGEX =
+            "^/(sw\\.js|favicon\\.png|favicon\\.svg|baidu_verify_codeva-J7gXfQgEla\\.html)$";
 
     @ConfigProperty(name = "windblog.static-resources.dir", defaultValue = "data/runtime-resources")
     String configuredDir;
@@ -54,11 +48,9 @@ public class StaticResourceBundleService {
         boolean devMode = LaunchMode.current() == LaunchMode.DEVELOPMENT;
 
         if (devMode && Files.isDirectory(DEV_SOURCE_RESOURCES_DIR)) {
-            StaticHandler devHandler = createStaticHandler(DEV_SOURCE_RESOURCES_DIR, false);
-            mountRoutes(router, devHandler, STATIC_ROUTE_PATTERNS);
+            mountDirectoryTree(router, DEV_SOURCE_RESOURCES_DIR, false);
             if (extractedDir != null) {
-                StaticHandler extractedFallback = createStaticHandler(extractedDir, false);
-                mountRoutes(router, extractedFallback, List.of("/assets/*"));
+                mountSubdirectory(router, "/assets/*", extractedDir.resolve("assets"), false);
             }
             LOG.infof("Static resources mounted in dev mode from %s (sendFile enabled)", DEV_SOURCE_RESOURCES_DIR);
             return;
@@ -69,8 +61,7 @@ public class StaticResourceBundleService {
             return;
         }
 
-        StaticHandler sendFileHandler = createStaticHandler(extractedDir, true);
-        mountRoutes(router, sendFileHandler, STATIC_ROUTE_PATTERNS);
+        mountDirectoryTree(router, extractedDir, true);
         LOG.infof("Static resources mounted from %s (sendFile enabled)", extractedDir);
     }
 
@@ -220,10 +211,26 @@ public class StaticResourceBundleService {
                 .setDefaultContentEncoding("UTF-8");
     }
 
-    private static void mountRoutes(Router router, StaticHandler handler, List<String> patterns) {
-        for (String pattern : patterns) {
-            router.get(pattern).handler(handler);
-            router.head(pattern).handler(handler);
+    private static void mountDirectoryTree(Router router, Path rootDir, boolean production) {
+        mountSubdirectory(router, "/assets/*", rootDir.resolve("assets"), production);
+        mountSubdirectory(router, "/admin/*", rootDir.resolve("admin"), production);
+
+        // Regex routes keep the full request path intact in Vert.x StaticHandler (no prefix stripping).
+        StaticHandler rootFileHandler = createStaticHandler(rootDir, production);
+        router.routeWithRegex(ROOT_STATIC_FILES_REGEX)
+                .method(HttpMethod.GET)
+                .method(HttpMethod.HEAD)
+                .handler(rootFileHandler);
+    }
+
+    private static void mountSubdirectory(Router router, String pattern, Path subDir, boolean production) {
+        if (!Files.isDirectory(subDir)) {
+            return;
         }
+        StaticHandler handler = createStaticHandler(subDir, production);
+        router.route(pattern)
+                .method(HttpMethod.GET)
+                .method(HttpMethod.HEAD)
+                .handler(handler);
     }
 }
