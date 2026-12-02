@@ -60,6 +60,14 @@ class StaticResourceBundleServiceTest {
         Path secondCall = service.ensureExtracted();
         assertEquals(extractedDir, secondCall);
         assertTrue(Files.isRegularFile(markerFile), "Matching bundle hash should skip re-extraction");
+
+        assertTrue(StaticResourceBundleService.hasStaticResource("/assets/css/themes/default.css"));
+        assertTrue(StaticResourceBundleService.hasStaticResource("/assets/css/themes/minecraft.css"));
+        assertTrue(StaticResourceBundleService.hasStaticResource("/assets/css/themes/paper.css"));
+        assertFalse(StaticResourceBundleService.hasStaticResource("/assets/css/themes/does-not-exist.css"));
+        assertFalse(StaticResourceBundleService.hasStaticResource("/assets/../../etc/passwd"));
+        assertTrue(StaticResourceBundleService.resolveStaticDirectories("/assets/css/themes")
+                .stream().anyMatch(dir -> dir.equals(extractedDir.resolve("assets/css/themes"))));
     }
 
     @Test

@@ -7,6 +7,7 @@ import io.vertx.ext.web.handler.FileSystemAccess;
 import io.vertx.ext.web.handler.StaticHandler;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
+import org.eclipse.microprofile.config.ConfigProvider;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
@@ -16,9 +17,12 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Properties;
+import java.util.Set;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -39,6 +43,8 @@ public class StaticResourceBundleService {
 
     private static final String ROOT_STATIC_FILES_REGEX =
             "^/(sw\\.js|favicon\\.png|favicon\\.svg|baidu_verify_codeva-J7gXfQgEla\\.html)$";
+
+    private static volatile Path activeResourcesDir;
 
     @ConfigProperty(name = "windblog.static-resources.dir", defaultValue = "data/runtime-resources")
     String configuredDir;
@@ -83,16 +89,100 @@ public class StaticResourceBundleService {
 
         if (isAlreadyExtracted(targetDir, bundleHash)) {
             LOG.debugf("Static resources already up to date in %s (hash=%s)", targetDir, bundleHash);
+            activeResourcesDir = targetDir;
             return targetDir;
         }
 
         try {
             extractBundle(cl, targetDir, bundleHash);
+            activeResourcesDir = targetDir;
             return targetDir;
         } catch (IOException e) {
             LOG.errorf(e, "Failed to extract %s to %s", BUNDLE_RESOURCE, targetDir);
             return null;
         }
+    }
+
+    /**
+     * Checks whether a static web resource (e.g. {@code /assets/css/themes/minecraft.css})
+     * exists in the extracted runtime resources directory, dev source directory, or classpath.
+     */
+    public static boolean hasStaticResource(String webPath) {
+        String relative = normalizeRelativeWebPath(webPath);
+        if (relative == null) {
+            return false;
+        }
+        for (Path baseDir : candidateResourceDirs()) {
+            Path resolved = baseDir.resolve(relative).normalize();
+            if (resolved.startsWith(baseDir) && Files.isRegularFile(resolved)) {
+                return true;
+            }
+        }
+        ClassLoader cl = Thread.currentThread().getContextClassLoader();
+        if (cl == null) {
+            cl = StaticResourceBundleService.class.getClassLoader();
+        }
+        return cl != null && cl.getResource("META-INF/resources/" + relative) != null;
+    }
+
+    /**
+     * Returns existing filesystem directories matching a static web directory path
+     * (e.g. {@code /assets/css/themes}) across active runtime/dev resource roots.
+     */
+    public static List<Path> resolveStaticDirectories(String webDirPath) {
+        String relative = normalizeRelativeWebPath(webDirPath);
+        if (relative == null) {
+            return List.of();
+        }
+        List<Path> dirs = new ArrayList<>();
+        for (Path baseDir : candidateResourceDirs()) {
+            Path resolved = baseDir.resolve(relative).normalize();
+            if (resolved.startsWith(baseDir) && Files.isDirectory(resolved)) {
+                dirs.add(resolved);
+            }
+        }
+        return dirs;
+    }
+
+    private static String normalizeRelativeWebPath(String webPath) {
+        if (webPath == null || webPath.isBlank()) {
+            return null;
+        }
+        String trimmed = webPath.trim();
+        while (trimmed.startsWith("/")) {
+            trimmed = trimmed.substring(1);
+        }
+        if (trimmed.isEmpty() || trimmed.contains("..") || trimmed.contains("\\")) {
+            return null;
+        }
+        return trimmed;
+    }
+
+    private static List<Path> candidateResourceDirs() {
+        Set<Path> dirs = new LinkedHashSet<>();
+        Path active = activeResourcesDir;
+        if (active != null && Files.isDirectory(active)) {
+            dirs.add(active.toAbsolutePath().normalize());
+        }
+        String configured = "data/runtime-resources";
+        try {
+            configured = ConfigProvider.getConfig()
+                    .getOptionalValue("windblog.static-resources.dir", String.class)
+                    .orElse("data/runtime-resources");
+        } catch (Exception ignored) {
+            // Standalone unit tests without MicroProfile Config
+        }
+        if (configured != null && !configured.isBlank()) {
+            Path configuredPath = Path.of(configured).toAbsolutePath().normalize();
+            if (Files.isDirectory(configuredPath)) {
+                dirs.add(configuredPath);
+            }
+        }
+        Path devDir = DEV_SOURCE_RESOURCES_DIR.toAbsolutePath().normalize();
+        if (Files.isDirectory(devDir)) {
+            dirs.add(devDir);
+        }
+        return List.copyOf(dirs);
     }
 
     private Path resolveWritableTargetDir() {

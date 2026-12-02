@@ -1,6 +1,7 @@
 package com.biliwind.blog.service.settings;
 
 import com.biliwind.blog.service.ConfigManager;
+import com.biliwind.blog.service.StaticResourceBundleService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -62,6 +63,9 @@ public class ThemeFileService {
 
     private void scanBuiltinThemes(Map<String, String> found) {
         try {
+            for (Path dir : StaticResourceBundleService.resolveStaticDirectories("/assets/css/themes")) {
+                scanBuiltinThemeDir(dir, found);
+            }
             var classLoader = Thread.currentThread().getContextClassLoader();
             if (classLoader == null) {
                 return;
@@ -71,26 +75,27 @@ public class ThemeFileService {
                 return;
             }
             if (!"file".equalsIgnoreCase(resourceUrl.getProtocol())) {
-                // jar 内置主题：只登记已知的 dark/light（ThemeRegistry.BUILTINS 已覆盖），
-                // 无需扫描；如需更多内置主题应走构建期资产。
                 return;
             }
-            Path dir = Paths.get(resourceUrl.toURI());
-            if (!Files.isDirectory(dir)) {
-                return;
-            }
-            try (var stream = Files.list(dir)) {
-                stream.filter(Files::isRegularFile)
-                        .filter(p -> CSS_SUFFIX.matcher(p.getFileName().toString()).matches())
-                        .forEach(p -> {
-                            String id = p.getFileName().toString().replaceFirst("\\.css$", "");
-                            if (THEME_ID.matcher(id).matches() && !found.containsKey(id)) {
-                                found.put(id, "/assets/css/themes/" + id + ".css");
-                    }
-                });
-            }
+            scanBuiltinThemeDir(Paths.get(resourceUrl.toURI()), found);
         } catch (Exception e) {
             LOG.warnf(e, "扫描内置主题目录失败");
+        }
+    }
+
+    private void scanBuiltinThemeDir(Path dir, Map<String, String> found) throws IOException {
+        if (!Files.isDirectory(dir)) {
+            return;
+        }
+        try (var stream = Files.list(dir)) {
+            stream.filter(Files::isRegularFile)
+                    .filter(p -> CSS_SUFFIX.matcher(p.getFileName().toString()).matches())
+                    .forEach(p -> {
+                        String id = p.getFileName().toString().replaceFirst("\\.css$", "");
+                        if (THEME_ID.matcher(id).matches() && !found.containsKey(id)) {
+                            found.put(id, "/assets/css/themes/" + id + ".css");
+                        }
+                    });
         }
     }
 

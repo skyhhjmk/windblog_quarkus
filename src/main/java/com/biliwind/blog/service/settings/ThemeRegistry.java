@@ -1,5 +1,6 @@
 package com.biliwind.blog.service.settings;
 
+import com.biliwind.blog.service.StaticResourceBundleService;
 import com.fasterxml.jackson.databind.JsonNode;
 import io.quarkus.arc.Arc;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -347,7 +348,7 @@ public class ThemeRegistry {
     }
 
     /**
-     * cssUrl 是否指向真实存在的文件：/assets/ 走 classpath 资源，
+     * cssUrl 是否指向真实存在的文件：/assets/ 走已解压的运行时资源目录与 classpath 资源，
      * /uploads/ 走 media.upload.dir。cssUrl 为 null（dark :root 常驻）视为存在。
      */
     private static boolean fileExists(String cssUrl) {
@@ -357,9 +358,7 @@ public class ThemeRegistry {
         try {
             String pathOnly = cssUrl.split("[?#]", 2)[0]; // 剥离 ?v= 版本号
             if (pathOnly.startsWith("/assets/")) {
-                String resource = "META-INF/resources" + pathOnly;
-                return Thread.currentThread().getContextClassLoader()
-                        .getResource(resource) != null;
+                return StaticResourceBundleService.hasStaticResource(pathOnly);
             }
             if (pathOnly.startsWith("/uploads/")) {
                 String dir = ConfigProvider.getConfig()
