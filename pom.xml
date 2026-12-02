@@ -210,6 +210,12 @@
             <version>1.27.1</version>
         </dependency>
         <dependency>
+            <!-- commons-compress 的可选 XZ 依赖，Native 构建和 .tar.xz 解压必需 -->
+            <groupId>org.tukaani</groupId>
+            <artifactId>xz</artifactId>
+            <version>1.10</version>
+        </dependency>
+        <dependency>
             <!-- 主题包解压：tar.zst（主推压缩格式） -->
             <groupId>com.github.luben</groupId>
             <artifactId>zstd-jni</artifactId>
