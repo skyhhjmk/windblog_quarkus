@@ -17,6 +17,66 @@
     }
 
 
+    let lastUserStatusData = null;
+
+    function applyUserStatus(data) {
+        const loggedOutNodes = document.querySelectorAll('#userNotLoggedIn, [data-mobile-user-logged-out]');
+        const loggedInNodes = document.querySelectorAll('#userLoggedIn, [data-mobile-user-logged-in]');
+        const userNickname = document.getElementById('userNickname');
+        const mobileNicknames = document.querySelectorAll('[data-mobile-user-nickname]');
+        const zibllAvatar = document.getElementById('zibll-login-avatar');
+        const zibllName = document.getElementById('zibll-login-name');
+        const sidebarScope = document.getElementById('sidebar-container') || document;
+        const cardAvatars = sidebarScope.querySelectorAll('#zibll-card-avatar');
+        const cardGreetings = sidebarScope.querySelectorAll('#zibll-card-greeting');
+        const cardLoggedOuts = sidebarScope.querySelectorAll('#zibll-card-logged-out');
+        const cardLoggedIns = sidebarScope.querySelectorAll('#zibll-card-logged-in');
+
+        const ok = Boolean(data && data.success && data.data);
+        if (ok) {
+            loggedOutNodes.forEach(node => {
+                node.classList.add('hidden');
+                node.style.display = 'none';
+            });
+            loggedInNodes.forEach(node => {
+                node.classList.remove('hidden');
+                node.style.display = '';
+            });
+            if (userNickname) userNickname.textContent = data.data.username || 'User';
+            mobileNicknames.forEach(node => node.textContent = data.data.username || 'User');
+            if (zibllAvatar) zibllAvatar.classList.remove('hidden');
+            if (zibllName) {
+                const avatar = data.data.avatarUrl;
+                if (avatar && zibllAvatar) {
+                    const img = zibllAvatar.querySelector('img');
+                    if (img) img.src = avatar;
+                }
+                zibllName.textContent = data.data.username || 'User';
+            }
+            const avatarSrc = data.data.avatarUrl || '/assets/img/avatar-default.svg';
+            const displayName = data.data.username || 'User';
+            cardAvatars.forEach(node => { node.src = avatarSrc; });
+            cardGreetings.forEach(node => { node.textContent = displayName; });
+            cardLoggedOuts.forEach(node => node.classList.add('hidden'));
+            cardLoggedIns.forEach(node => node.classList.remove('hidden'));
+        } else {
+            loggedOutNodes.forEach(node => {
+                node.classList.remove('hidden');
+                node.style.display = '';
+            });
+            loggedInNodes.forEach(node => {
+                node.classList.add('hidden');
+                node.style.display = 'none';
+            });
+            if (zibllAvatar) zibllAvatar.classList.add('hidden');
+            if (zibllName) zibllName.textContent = window.wbT('common.login', '登录');
+            cardAvatars.forEach(node => { node.src = '/assets/img/avatar-default.svg'; });
+            cardGreetings.forEach(node => { node.textContent = window.wbT('sidebar.user_card_greeting', 'HI！请登录'); });
+            cardLoggedOuts.forEach(node => node.classList.remove('hidden'));
+            cardLoggedIns.forEach(node => node.classList.add('hidden'));
+        }
+    }
+
     function checkUserStatus() {
         fetch('/user/api/profile', {cache: 'no-store', credentials: 'same-origin'})
             .then(r => r.json())
@@ -28,59 +88,9 @@
                     return;
                 }
 
-                const loggedOutNodes = document.querySelectorAll('#userNotLoggedIn, [data-mobile-user-logged-out]');
-                const loggedInNodes = document.querySelectorAll('#userLoggedIn, [data-mobile-user-logged-in]');
-                const userNickname = document.getElementById('userNickname');
-                const mobileNicknames = document.querySelectorAll('[data-mobile-user-nickname]');
-                const zibllAvatar = document.getElementById('zibll-login-avatar');
-                const zibllName = document.getElementById('zibll-login-name');
-                const cardAvatar = document.getElementById('zibll-card-avatar');
-                const cardGreeting = document.getElementById('zibll-card-greeting');
-                const cardLoggedOut = document.getElementById('zibll-card-logged-out');
-                const cardLoggedIn = document.getElementById('zibll-card-logged-in');
-
-                const ok = data && data.success && data.data;
+                lastUserStatusData = data;
                 syncAnalyticsIdentity(data);
-                if (ok) {
-                    loggedOutNodes.forEach(node => {
-                        node.classList.add('hidden');
-                        node.style.display = 'none';
-                    });
-                    loggedInNodes.forEach(node => {
-                        node.classList.remove('hidden');
-                        node.style.display = '';
-                    });
-                    if (userNickname) userNickname.textContent = data.data.username || 'User';
-                    mobileNicknames.forEach(node => node.textContent = data.data.username || 'User');
-                    if (zibllAvatar) zibllAvatar.classList.remove('hidden');
-                    if (zibllName) {
-                        const avatar = data.data.avatarUrl;
-                        if (avatar && zibllAvatar) {
-                            const img = zibllAvatar.querySelector('img');
-                            if (img) img.src = avatar;
-                        }
-                        zibllName.textContent = data.data.username || 'User';
-                    }
-                    if (cardAvatar && data.data.avatarUrl) cardAvatar.src = data.data.avatarUrl;
-                    if (cardGreeting) cardGreeting.textContent = data.data.username || 'User';
-                    if (cardLoggedOut) cardLoggedOut.classList.add('hidden');
-                    if (cardLoggedIn) cardLoggedIn.classList.remove('hidden');
-                } else {
-                    loggedOutNodes.forEach(node => {
-                        node.classList.remove('hidden');
-                        node.style.display = '';
-                    });
-                    loggedInNodes.forEach(node => {
-                        node.classList.add('hidden');
-                        node.style.display = 'none';
-                    });
-                    if (zibllAvatar) zibllAvatar.classList.add('hidden');
-                    if (zibllName) zibllName.textContent = window.wbT('common.login', '登录');
-                    if (cardAvatar) cardAvatar.src = '/assets/img/avatar-default.svg';
-                    if (cardGreeting) cardGreeting.textContent = window.wbT('sidebar.user_card_greeting', 'HI！请登录');
-                    if (cardLoggedOut) cardLoggedOut.classList.remove('hidden');
-                    if (cardLoggedIn) cardLoggedIn.classList.add('hidden');
-                }
+                applyUserStatus(data);
             })
             .catch(() => {
                 console.warn('User Status API failed');
@@ -105,6 +115,7 @@
 
         const doLogout = (e) => {
             if (e) e.preventDefault();
+            lastUserStatusData = null;
             syncAnalyticsIdentity({success: false});
             const targetBtn = e.currentTarget;
             showConfirm(window.i18n.logout_title || 'Logout', window.i18n.logout_confirm || 'Are you sure you want to logout?', () => {
@@ -1982,6 +1993,9 @@
     }
 
     function init() {
+        if (lastUserStatusData) {
+            applyUserStatus(lastUserStatusData);
+        }
         checkUserStatus();
         bindLogout();
         bindAuthModal();
@@ -2302,7 +2316,12 @@
     }
 
     WindBlogLifecycle.register('user-account', {
-        mount: init
+        mount: init,
+        refresh: () => {
+            if (lastUserStatusData) {
+                applyUserStatus(lastUserStatusData);
+            }
+        }
     });
 
     window.addEventListener('pageshow', (event) => {

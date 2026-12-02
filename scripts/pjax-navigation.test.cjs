@@ -167,3 +167,105 @@ test('same-address clicks are intercepted, while modifier clicks keep native beh
     handler({ ...event, ctrlKey: true });
     assert.equal(prevented, 1);
 });
+
+test('injectSidebar removes hidden #pjax-sidebar-html template to avoid duplicate sidebar IDs', () => {
+    const start = source.indexOf('        function injectSidebar() {');
+    const end = source.indexOf('        function finalizePjaxLoad(', start);
+    let removed = 0;
+    let refreshed = 0;
+    const template = {
+        innerHTML: '<div id="zibll-card-logged-out"></div>',
+        remove() { removed += 1; }
+    };
+    const container = { innerHTML: '<div>old sidebar</div>' };
+    const context = {
+        document: {
+            querySelector: selector => selector === '#pjax-sidebar-html' ? template : null,
+            getElementById: id => id === 'sidebar-container' ? container : null
+        },
+        WindBlogLifecycle: {
+            refresh() { refreshed += 1; }
+        }
+    };
+    vm.runInNewContext(source.slice(start, end), context);
+    context.injectSidebar();
+    assert.equal(removed, 1);
+    assert.equal(container.innerHTML, '<div id="zibll-card-logged-out"></div>');
+    assert.equal(refreshed, 1);
+
+    // Even when sidebar HTML matches existing content, the hidden template is still removed.
+    context.injectSidebar();
+    assert.equal(removed, 2);
+    assert.equal(refreshed, 1);
+});
+
+test('user status updates visible #sidebar-container user card and re-applies after PJAX sidebar refresh', async () => {
+    const userSource = fs.readFileSync('src/main/resources/META-INF/resources/assets/js/user.js', 'utf8');
+    const start = userSource.indexOf('    let lastUserStatusData = null;');
+    const end = userSource.indexOf('    async function showConfirm(', start);
+    const makeClassList = (initial = []) => {
+        const set = new Set(initial);
+        return {
+            add: cls => set.add(cls),
+            remove: cls => set.delete(cls),
+            contains: cls => set.has(cls)
+        };
+    };
+    const sidebarCard = {
+        avatar: { src: '/assets/img/avatar-default.svg' },
+        greeting: { textContent: 'HI！请登录' },
+        loggedOut: { classList: makeClassList() },
+        loggedIn: { classList: makeClassList(['hidden']) }
+    };
+    const hiddenDuplicateCard = {
+        avatar: { src: '/assets/img/avatar-default.svg' },
+        greeting: { textContent: 'HI！请登录' },
+        loggedOut: { classList: makeClassList() },
+        loggedIn: { classList: makeClassList(['hidden']) }
+    };
+    const sidebarContainer = {
+        querySelectorAll(selector) {
+            if (selector === '#zibll-card-avatar') return [sidebarCard.avatar];
+            if (selector === '#zibll-card-greeting') return [sidebarCard.greeting];
+            if (selector === '#zibll-card-logged-out') return [sidebarCard.loggedOut];
+            if (selector === '#zibll-card-logged-in') return [sidebarCard.loggedIn];
+            return [];
+        }
+    };
+    const context = {
+        console: { warn() {} },
+        window: {
+            location: { pathname: '/', replace() {} },
+            wbT: (_, fallback) => fallback
+        },
+        document: {
+            querySelectorAll: () => [],
+            getElementById(id) {
+                if (id === 'sidebar-container') return sidebarContainer;
+                // Simulate a hidden duplicate appearing earlier in DOM order
+                if (id === 'zibll-card-avatar') return hiddenDuplicateCard.avatar;
+                if (id === 'zibll-card-greeting') return hiddenDuplicateCard.greeting;
+                if (id === 'zibll-card-logged-out') return hiddenDuplicateCard.loggedOut;
+                if (id === 'zibll-card-logged-in') return hiddenDuplicateCard.loggedIn;
+                return null;
+            }
+        },
+        syncAnalyticsIdentity() {},
+        fetch: async () => ({
+            json: async () => ({
+                success: true,
+                data: { id: 1, username: 'alice', avatarUrl: '/uploads/alice.png' }
+            })
+        })
+    };
+    vm.createContext(context);
+    vm.runInContext(userSource.slice(start, end), context);
+    context.checkUserStatus();
+    await new Promise(resolve => setImmediate(resolve));
+
+    assert.equal(sidebarCard.avatar.src, '/uploads/alice.png');
+    assert.equal(sidebarCard.greeting.textContent, 'alice');
+    assert.equal(sidebarCard.loggedOut.classList.contains('hidden'), true);
+    assert.equal(sidebarCard.loggedIn.classList.contains('hidden'), false);
+    assert.equal(hiddenDuplicateCard.loggedOut.classList.contains('hidden'), false);
+});

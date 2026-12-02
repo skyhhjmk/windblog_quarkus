@@ -898,6 +898,8 @@
             if (!template) return;
 
             const nextHtml = template.innerHTML || '';
+            // 移除隐藏的侧边栏模板节点，避免与 #sidebar-container 产生重复 ID（如 #zibll-card-*）
+            template.remove();
             // 只有当内容确实改变时才更新，避免闪烁
             if (container.innerHTML.trim() !== nextHtml.trim()) {
                 container.innerHTML = nextHtml;
