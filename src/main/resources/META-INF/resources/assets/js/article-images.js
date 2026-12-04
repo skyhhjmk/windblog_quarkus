@@ -291,6 +291,9 @@
     WindBlogLifecycle.register('article-images', {
         mount() {
             prepareImages(document.getElementById('pjax-container') || document);
+        },
+        refresh() {
+            prepareImages(document.getElementById('pjax-container') || document);
         }
     });
 })();

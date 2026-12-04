@@ -274,9 +274,29 @@ public class UploadFileController {
     }
 
     private String probeMimeType(java.nio.file.Path path) {
-        if (path != null && path.getFileName() != null
-                && path.getFileName().toString().toLowerCase(java.util.Locale.ROOT).endsWith(".cast")) {
-            return "application/x-asciicast; charset=utf-8";
+        if (path != null && path.getFileName() != null) {
+            String lowerName = path.getFileName().toString().toLowerCase(java.util.Locale.ROOT);
+            if (lowerName.endsWith(".cast")) {
+                return "application/x-asciicast; charset=utf-8";
+            }
+            if (lowerName.endsWith(".glb")) {
+                return "model/gltf-binary";
+            }
+            if (lowerName.endsWith(".gltf")) {
+                return "model/gltf+json";
+            }
+            if (lowerName.endsWith(".obj")) {
+                return "model/obj";
+            }
+            if (lowerName.endsWith(".stl")) {
+                return "model/stl";
+            }
+            if (lowerName.endsWith(".3mf")) {
+                return "model/3mf";
+            }
+            if (lowerName.endsWith(".usdz")) {
+                return "model/vnd.usdz+zip";
+            }
         }
         String detected = null;
         try {

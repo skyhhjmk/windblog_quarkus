@@ -24,6 +24,245 @@
     let pageContext = Object.freeze({url: window.location.href, initial: true, generation: 0});
     let initialMounted = false;
 
+    const loadedStyles = new Set();
+    const loadedScripts = new Set();
+    const pendingScripts = new Map();
+    let dynamicContentObserver = null;
+    let observedPostSection = null;
+
+    function readAssetConfig() {
+        const current = document.currentScript
+            || document.querySelector('script[data-asset-min][data-asset-version]');
+        return {
+            minSuffix: current ? (current.getAttribute('data-asset-min') || '') : '',
+            version: current ? (current.getAttribute('data-asset-version') || '') : ''
+        };
+    }
+
+    const assetConfig = readAssetConfig();
+
+    function resolveAssetUrl(entry) {
+        if (entry.raw) {
+            return entry.raw;
+        }
+        const suffix = assetConfig.minSuffix || '';
+        const version = assetConfig.version ? ('?v=' + encodeURIComponent(assetConfig.version)) : '';
+        return entry.base + suffix + entry.ext + version;
+    }
+
+    const FEATURE_ASSETS = [
+        {
+            name: 'model-3d',
+            match: (root) => Boolean(root.querySelector('[data-model-3d="true"]')),
+            styles: [{base: '/assets/css/model-3d-block', ext: '.css'}],
+            scripts: [{base: '/assets/js/model-3d-block', ext: '.js'}]
+        },
+        {
+            name: 'video-block',
+            match: (root) => Boolean(root.querySelector('[data-video-player="true"]')),
+            styles: [],
+            scripts: [{base: '/assets/js/video-block', ext: '.js'}]
+        },
+        {
+            name: 'asciinema-block',
+            match: (root) => Boolean(root.querySelector('[data-asciinema-player="true"]')),
+            styles: [{base: '/assets/css/asciinema-block', ext: '.css'}],
+            scripts: [
+                {raw: '/assets/vendor/asciinema-player/asciinema-player.min.js'},
+                {base: '/assets/js/asciinema-block', ext: '.js'}
+            ]
+        },
+        {
+            name: 'internal-link-graph',
+            match: (root) => Boolean(root.querySelector('[data-internal-link-graph]')),
+            styles: [],
+            scripts: [{base: '/assets/js/internal-link-graph', ext: '.js'}]
+        },
+        {
+            name: 'article-images',
+            match: (root) => Boolean(root.querySelector(
+                'canvas[data-thumbhash], .prose img[src], .post-list-cover-img[src], .post-header-cover-img[src]'
+            )),
+            styles: [],
+            scripts: [{base: '/assets/js/article-images', ext: '.js'}]
+        },
+        {
+            name: 'article-lightbox',
+            match: (root) => Boolean(root.querySelector(
+                '#post-content-section img, #post-content-section [data-block-id]'
+            )),
+            styles: [],
+            scripts: [{base: '/assets/js/article-lightbox', ext: '.js'}]
+        },
+        {
+            name: 'comment',
+            match: (root) => Boolean(root.querySelector('#comment-section')),
+            styles: [],
+            scripts: [{base: '/assets/js/comment', ext: '.js'}]
+        },
+        {
+            name: 'post-quote',
+            match: (root) => Boolean(root.querySelector('#post-body-content')),
+            styles: [{base: '/assets/css/post-quote', ext: '.css'}],
+            scripts: [{base: '/assets/js/post-quote', ext: '.js'}]
+        },
+        {
+            name: 'post-premium',
+            match: (root) => Boolean(root.querySelector(
+                '#post-content-section, form[data-password-unlock-form="true"]'
+            )),
+            styles: [],
+            scripts: [{base: '/assets/js/post-premium', ext: '.js'}]
+        },
+        {
+            name: 'article-modes',
+            match: (root) => Boolean(root.querySelector(
+                '#tutorial-tracker-widget, .btn-copy-checksum, .btn-copy-code, .btn-unlock-resource'
+            )),
+            styles: [],
+            scripts: [{base: '/assets/js/article-modes', ext: '.js'}]
+        },
+        {
+            name: 'link',
+            match: (root) => Boolean(root.querySelector(
+                '#linkGrepSelect, #linkApplicationForm, .link-card'
+            )),
+            styles: [],
+            scripts: [{base: '/assets/js/link', ext: '.js'}]
+        },
+        {
+            name: 'tools',
+            match: (root, url) => {
+                try {
+                    const pathname = new URL(url || window.location.href, window.location.origin).pathname;
+                    if (pathname === '/tools' || pathname.startsWith('/tools/')) {
+                        return true;
+                    }
+                } catch (_) {
+                    // Fallback to DOM check
+                }
+                return Boolean(root.querySelector(
+                    '#subnetCalculatorApp, #regexTesterApp, #hashCalculatorApp, #jsonDiffApp, '
+                    + '#webSerialApp, #fileTransferApp, #imageGeneratorApp, #imageConverterApp, '
+                    + '[data-tool-app], [data-tool-suite]'
+                ));
+            },
+            styles: [],
+            scripts: [{base: '/assets/js/tools', ext: '.js'}]
+        },
+        {
+            name: 'mofh-hosting',
+            match: (root) => Boolean(root.querySelector('#mofhHostingApp')),
+            styles: [],
+            scripts: [{base: '/assets/js/mofh-hosting', ext: '.js'}]
+        }
+    ];
+
+    function ensureStyle(href) {
+        if (loadedStyles.has(href)) return;
+        const existing = document.querySelector('link[rel="stylesheet"][href="' + href + '"]');
+        if (existing) {
+            loadedStyles.add(href);
+            return;
+        }
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = href;
+        loadedStyles.add(href);
+        if (document.head) {
+            document.head.appendChild(link);
+        }
+    }
+
+    function ensureScript(src) {
+        if (loadedScripts.has(src)) {
+            return Promise.resolve();
+        }
+        if (pendingScripts.has(src)) {
+            return pendingScripts.get(src);
+        }
+        const existing = document.querySelector('script[src="' + src + '"]');
+        if (existing) {
+            loadedScripts.add(src);
+            return Promise.resolve();
+        }
+        const promise = new Promise((resolve) => {
+            const script = document.createElement('script');
+            script.src = src;
+            script.async = false;
+            script.onload = () => {
+                loadedScripts.add(src);
+                pendingScripts.delete(src);
+                resolve();
+            };
+            script.onerror = (err) => {
+                pendingScripts.delete(src);
+                if (script.parentNode) {
+                    script.parentNode.removeChild(script);
+                }
+                console.error('[WindBlogLifecycle] Failed to load on-demand script:', src, err);
+                resolve();
+            };
+            (document.body || document.head || document.documentElement).appendChild(script);
+        });
+        pendingScripts.set(src, promise);
+        return promise;
+    }
+
+    function loadScriptSequence(entries) {
+        return entries.reduce(
+            (chain, entry) => chain.then(() => ensureScript(resolveAssetUrl(entry))),
+            Promise.resolve()
+        );
+    }
+
+    function ensurePageAssets(root, url) {
+        const scope = root && typeof root.querySelector === 'function' ? root : document;
+        const pageUrl = url || (pageContext && pageContext.url) || window.location.href;
+        const tasks = [];
+        FEATURE_ASSETS.forEach((asset) => {
+            try {
+                if (!asset.match(scope, pageUrl)) return;
+                asset.styles.forEach((entry) => ensureStyle(resolveAssetUrl(entry)));
+                if (asset.scripts.length > 0) {
+                    tasks.push(loadScriptSequence(asset.scripts));
+                }
+            } catch (error) {
+                console.error('[WindBlogLifecycle] Asset check failed for "' + asset.name + '"', error);
+            }
+        });
+        return Promise.all(tasks);
+    }
+
+    function watchDynamicPostContent() {
+        const postSection = document.getElementById('post-content-section');
+        if (postSection === observedPostSection) return;
+        if (dynamicContentObserver) {
+            dynamicContentObserver.disconnect();
+            dynamicContentObserver = null;
+        }
+        observedPostSection = postSection;
+        if (!postSection || typeof MutationObserver !== 'function') return;
+        let scheduled = false;
+        dynamicContentObserver = new MutationObserver(() => {
+            if (scheduled || phase !== 'mounted') return;
+            scheduled = true;
+            Promise.resolve().then(() => {
+                scheduled = false;
+                if (phase !== 'mounted' || observedPostSection !== postSection) return;
+                ensurePageAssets(postSection, pageContext.url).then(() => {
+                    if (phase !== 'mounted' || observedPostSection !== postSection) return;
+                    features.forEach(feature => {
+                        if (feature.mounted && typeof feature.refresh === 'function') {
+                            invoke(feature, 'refresh', pageContext);
+                        }
+                    });
+                });
+            });
+        });
+        dynamicContentObserver.observe(postSection, {childList: true, subtree: true});
+    }
+
     function makeContext(url, initial) {
         return Object.freeze({
             url: url || window.location.href,
@@ -87,6 +326,11 @@
         if (phase === 'navigating') return;
         phase = 'navigating';
         generation += 1;
+        if (dynamicContentObserver) {
+            dynamicContentObserver.disconnect();
+            dynamicContentObserver = null;
+            observedPostSection = null;
+        }
         pageContext = makeContext(context && context.url, false);
         Array.from(features.values()).reverse().forEach(feature => {
             if (!feature.mounted) return;
@@ -101,10 +345,13 @@
         pageContext = makeContext(options.url, options.initial);
         phase = 'mounted';
         mountRegisteredFeatures();
+        ensurePageAssets(document, pageContext.url);
+        watchDynamicPostContent();
     }
 
     function refresh() {
         if (phase !== 'mounted') return;
+        ensurePageAssets(document, pageContext.url);
         features.forEach(feature => {
             if (feature.mounted && typeof feature.refresh === 'function') {
                 invoke(feature, 'refresh', pageContext);
@@ -141,6 +388,7 @@
         beginNavigation: beginNavigation,
         mountPage: mountPage,
         refresh: refresh,
+        ensurePageAssets: ensurePageAssets,
         setNavigator: setNavigator,
         navigate: navigate
     });

@@ -351,4 +351,50 @@ class MarkdownHelperTest {
         assertTrue(card != null);
         assertEquals("", card.attr("data-src"));
     }
+
+    @Test
+    void shouldRenderModel3dBlockWithDefaultsAndCustomAttributes() {
+        String markdown = """
+                ::: model-3d {src="/uploads/robot.glb", title="机械臂模型", poster="/uploads/robot.webp", height=520, autoRotate=true, cameraControls=true, wireframe=true, background="#111827"}
+                [机械臂模型](/uploads/robot.glb)
+                ::: /model-3d
+                """;
+        String html = MarkdownHelper.toHtml(markdown);
+        var doc = org.jsoup.Jsoup.parseBodyFragment(html);
+        var card = doc.selectFirst(".model-3d-card");
+        assertTrue(card != null);
+        assertEquals("true", card.attr("data-model-3d"));
+        assertEquals("/uploads/robot.glb", card.attr("data-src"));
+        assertEquals("机械臂模型", card.attr("data-title"));
+        assertEquals("/uploads/robot.webp", card.attr("data-poster"));
+        assertEquals("520", card.attr("data-height"));
+        assertEquals("true", card.attr("data-auto-rotate"));
+        assertEquals("true", card.attr("data-camera-controls"));
+        assertEquals("true", card.attr("data-wireframe"));
+        assertEquals("#111827", card.attr("data-background"));
+        org.junit.jupiter.api.Assertions.assertFalse(card.hasClass("custom-block"));
+        var link = card.selectFirst("a.model-3d-fallback-link");
+        assertTrue(link != null);
+        assertEquals("/uploads/robot.glb", link.attr("href"));
+    }
+
+    @Test
+    void shouldRenderModel3dAliasesAndSanitizeUnsafeAttributes() {
+        String alias = "::: 3d-model {height=9999, background=\"url(javascript:alert(1))\"}\n[model.stl](/uploads/model.stl)\n::: /3d-model";
+        var doc = org.jsoup.Jsoup.parseBodyFragment(MarkdownHelper.toHtml(alias));
+        var card = doc.selectFirst(".model-3d-card");
+        assertTrue(card != null);
+        assertEquals("/uploads/model.stl", card.attr("data-src"));
+        assertEquals("900", card.attr("data-height"));
+        assertEquals("auto", card.attr("data-background"));
+        assertEquals("true", card.attr("data-auto-rotate"));
+        assertEquals("true", card.attr("data-camera-controls"));
+        assertEquals("false", card.attr("data-wireframe"));
+
+        String unsafe = "::: model-3d {src=\"javascript:alert(1)\", poster=\"javascript:alert(2)\"}\n[bad](javascript:alert(1))\n::: /model-3d";
+        var unsafeCard = org.jsoup.Jsoup.parseBodyFragment(MarkdownHelper.toHtml(unsafe)).selectFirst(".model-3d-card");
+        assertTrue(unsafeCard != null);
+        assertEquals("", unsafeCard.attr("data-src"));
+        assertEquals("", unsafeCard.attr("data-poster"));
+    }
 }

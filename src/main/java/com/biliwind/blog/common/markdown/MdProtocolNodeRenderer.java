@@ -56,6 +56,13 @@ public class MdProtocolNodeRenderer implements NodeRenderer {
             renderVideoContainer(node, html, blockId);
             return;
         }
+        if ("model-3d".equals(normalizedName)
+                || "3d-model".equals(normalizedName)
+                || "model3d".equals(normalizedName)
+                || "3d".equals(normalizedName)) {
+            renderModel3dContainer(node, html, blockId);
+            return;
+        }
 
         html.attr("class", "article".equals(name)
                 ? "article-reference-card" : "custom-block block-" + name)
@@ -291,6 +298,155 @@ public class MdProtocolNodeRenderer implements NodeRenderer {
             html.tag("/span");
         }
         html.tag("/div");
+    }
+
+    /**
+     * :::model-3d container — Interactive 3D model viewer (GLB/GLTF/OBJ/STL).
+     * Emits a placeholder card (data-model-3d="true") upgraded by model-3d-block.js
+     * using a self-hosted Three.js bundle. URLs and color/height parameters are
+     * validated server-side.
+     */
+    private void renderModel3dContainer(MdNodes.CustomContainerBlock node, HtmlWriter html, String blockId) {
+        java.util.Map<String, String> merged = new java.util.LinkedHashMap<>();
+        if (node.getAttributes() != null) {
+            for (var entry : node.getAttributes().entrySet()) {
+                if (entry.getKey() != null && entry.getValue() != null) {
+                    merged.put(entry.getKey().toLowerCase(java.util.Locale.ROOT), entry.getValue().trim());
+                }
+            }
+        }
+
+        String linkUrl = null;
+        String linkText = null;
+        com.vladsch.flexmark.ast.Link firstLink = findFirstLink(node);
+        if (firstLink != null) {
+            linkUrl = firstLink.getUrl().toString().trim();
+            linkText = firstLink.getText().toString().trim();
+        }
+
+        String rawChildText = node.getChildChars() == null ? "" : node.getChildChars().toString();
+        for (String rawLine : rawChildText.split("\\r?\\n")) {
+            String line = rawLine.trim();
+            if (line.isEmpty() || line.startsWith("[")) {
+                continue;
+            }
+            if ((line.startsWith("/") && !line.startsWith("//"))
+                    || line.startsWith("http://")
+                    || line.startsWith("https://")) {
+                if (linkUrl == null || linkUrl.isBlank()) {
+                    linkUrl = line;
+                }
+                continue;
+            }
+            int sep = line.indexOf('=');
+            int colon = line.indexOf(':');
+            if (sep < 0 || (colon > 0 && colon < sep)) {
+                sep = colon;
+            }
+            if (sep > 0) {
+                String k = line.substring(0, sep).trim().toLowerCase(java.util.Locale.ROOT);
+                String v = line.substring(sep + 1).trim();
+                if ((v.startsWith("\"") && v.endsWith("\"")) || (v.startsWith("'") && v.endsWith("'"))) {
+                    v = v.substring(1, v.length() - 1).trim();
+                }
+                if (!k.isEmpty() && !v.isEmpty()) {
+                    merged.putIfAbsent(k, v);
+                }
+            }
+        }
+
+        String rawSrc = firstNonBlank(merged.get("src"), merged.get("url"), linkUrl);
+        String safeSrc = sanitizeCastUrl(rawSrc);
+        String title = firstNonBlank(node.getTitle(), merged.get("title"), linkText, extractCastFileName(safeSrc), "3D Model");
+        String poster = sanitizeCastUrl(firstNonBlank(merged.get("poster"), merged.get("cover")));
+        String height = sanitizeModel3dHeight(firstNonBlank(merged.get("height"), "440"));
+        String autoRotate = normalizeBooleanFlag(
+                firstNonBlank(merged.get("autorotate"), merged.get("auto-rotate"), merged.get("auto_rotate")),
+                true);
+        String cameraControls = normalizeBooleanFlag(
+                firstNonBlank(merged.get("cameracontrols"), merged.get("camera-controls"), merged.get("camera_controls")),
+                true);
+        String wireframe = normalizeBooleanFlag(merged.get("wireframe"), false);
+        String background = sanitizeModel3dBackground(firstNonBlank(merged.get("background"), merged.get("bg"), "auto"));
+
+        html.attr("class", "model-3d-card not-prose")
+                .attr("data-name", "model-3d")
+                .attr("data-block-id", blockId)
+                .attr("data-model-3d", "true")
+                .attr("data-title", title)
+                .attr("data-height", height)
+                .attr("data-auto-rotate", autoRotate)
+                .attr("data-camera-controls", cameraControls)
+                .attr("data-wireframe", wireframe)
+                .attr("data-background", background);
+        if (safeSrc != null) {
+            html.attr("data-src", safeSrc);
+        }
+        if (poster != null) {
+            html.attr("data-poster", poster);
+        }
+
+        html.withAttr().tag("div");
+        if (safeSrc != null) {
+            html.attr("href", safeSrc)
+                    .attr("class", "model-3d-fallback-link")
+                    .attr("target", "_blank")
+                    .attr("rel", "noopener noreferrer")
+                    .withAttr()
+                    .tag("a");
+            html.text(title);
+            html.tag("/a");
+        } else {
+            html.attr("class", "model-3d-fallback-empty").withAttr().tag("span");
+            html.text("未配置有效的 3D 模型地址");
+            html.tag("/span");
+        }
+        html.tag("/div");
+    }
+
+    private static String normalizeBooleanFlag(String raw, boolean defaultValue) {
+        if (raw == null || raw.isBlank()) {
+            return defaultValue ? "true" : "false";
+        }
+        String lower = raw.trim().toLowerCase(java.util.Locale.ROOT);
+        if ("true".equals(lower) || "1".equals(lower) || "yes".equals(lower) || "on".equals(lower)) {
+            return "true";
+        }
+        if ("false".equals(lower) || "0".equals(lower) || "no".equals(lower) || "off".equals(lower)) {
+            return "false";
+        }
+        return defaultValue ? "true" : "false";
+    }
+
+    private static String sanitizeModel3dHeight(String rawHeight) {
+        if (rawHeight == null || rawHeight.isBlank()) {
+            return "440";
+        }
+        String cleaned = rawHeight.trim().toLowerCase(java.util.Locale.ROOT);
+        if (cleaned.endsWith("px")) {
+            cleaned = cleaned.substring(0, cleaned.length() - 2).trim();
+        }
+        try {
+            int parsed = Integer.parseInt(cleaned);
+            int clamped = Math.max(220, Math.min(900, parsed));
+            return String.valueOf(clamped);
+        } catch (NumberFormatException ignored) {
+            return "440";
+        }
+    }
+
+    private static String sanitizeModel3dBackground(String rawBackground) {
+        if (rawBackground == null || rawBackground.isBlank()) {
+            return "auto";
+        }
+        String trimmed = rawBackground.trim().toLowerCase(java.util.Locale.ROOT);
+        if ("auto".equals(trimmed) || "transparent".equals(trimmed)) {
+            return trimmed;
+        }
+        if (trimmed.matches("^#([0-9a-f]{3}|[0-9a-f]{6})$")) {
+            return trimmed;
+        }
+        return "auto";
     }
 
     private com.vladsch.flexmark.ast.Link findFirstLink(com.vladsch.flexmark.util.ast.Node root) {

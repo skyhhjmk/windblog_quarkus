@@ -1,0 +1,319 @@
+/* WindBlog Interactive 3D Model Block & Theme Adaptation */
+
+.model-3d-card {
+    margin: 1.75rem 0;
+    border-radius: var(--radius-lg, 14px);
+    border: 1px solid var(--border);
+    background: var(--card-bg);
+    box-shadow: var(--card-shadow);
+    overflow: hidden;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.model-3d-card:hover {
+    border-color: var(--border-hover);
+}
+
+.model-3d-card:fullscreen,
+.model-3d-card.is-fullscreen {
+    margin: 0;
+    border-radius: 0;
+    border: none;
+    display: flex;
+    flex-direction: column;
+    width: 100vw;
+    height: 100vh;
+    background: var(--bg);
+}
+
+.model-3d-card:fullscreen .wb-model3d-stage,
+.model-3d-card.is-fullscreen .wb-model3d-stage {
+    flex: 1 1 auto;
+    height: auto !important;
+    min-height: 0;
+}
+
+/* Header Bar */
+.wb-model3d-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.65rem 1rem;
+    border-bottom: 1px solid var(--border);
+    background: color-mix(in srgb, var(--inset-bg) 75%, var(--card-bg));
+    flex-wrap: wrap;
+}
+
+.wb-model3d-title-group {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.wb-model3d-badge {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: var(--tag-bg);
+    color: var(--tag-text);
+    border: 1px solid var(--tag-border);
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.wb-model3d-title {
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.wb-model3d-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+}
+
+.wb-model3d-anim-select {
+    font-size: 0.75rem;
+    height: 28px;
+    max-width: 150px;
+    padding: 0 0.45rem;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--card-bg);
+    color: var(--text-main);
+    cursor: pointer;
+}
+
+.wb-model3d-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    height: 28px;
+    min-width: 28px;
+    padding: 0 0.55rem;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--card-bg);
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    font-weight: 500;
+    cursor: pointer;
+    text-decoration: none;
+    transition: color 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.wb-model3d-btn:hover {
+    color: var(--text-main);
+    border-color: var(--border-hover);
+    background: var(--inset-bg);
+}
+
+.wb-model3d-btn.is-active {
+    color: var(--accent);
+    border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+    background: color-mix(in srgb, var(--accent) 12%, var(--card-bg));
+}
+
+/* 3D Stage */
+.wb-model3d-stage {
+    position: relative;
+    width: 100%;
+    min-height: 220px;
+    overflow: hidden;
+    user-select: none;
+    background: radial-gradient(
+        circle at 50% 35%,
+        color-mix(in srgb, var(--accent) 10%, var(--inset-bg)) 0%,
+        var(--bg) 100%
+    );
+}
+
+.wb-model3d-canvas-host {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+.wb-model3d-canvas-host canvas {
+    display: block;
+    width: 100% !important;
+    height: 100% !important;
+    outline: none;
+    touch-action: none;
+    cursor: grab;
+}
+
+.wb-model3d-canvas-host canvas:active {
+    cursor: grabbing;
+}
+
+/* Poster Overlay */
+.wb-model3d-poster {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    background-size: cover;
+    background-position: center;
+    background-color: var(--inset-bg);
+    cursor: pointer;
+}
+
+.wb-model3d-poster::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: rgba(9, 11, 16, 0.42);
+    backdrop-filter: blur(2px);
+}
+
+.wb-model3d-poster-cta {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.65rem 1.25rem;
+    border-radius: 9999px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    background: color-mix(in srgb, var(--accent) 85%, #0f172a);
+    color: #ffffff;
+    font-size: 0.875rem;
+    font-weight: 600;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.28);
+    cursor: pointer;
+    transition: transform 0.16s ease, filter 0.16s ease;
+}
+
+.wb-model3d-poster:hover .wb-model3d-poster-cta {
+    transform: translateY(-1px) scale(1.02);
+    filter: brightness(1.06);
+}
+
+/* Loading & Error Overlays */
+.wb-model3d-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.65rem;
+    padding: 1.25rem;
+    text-align: center;
+    background: color-mix(in srgb, var(--bg) 78%, transparent);
+    backdrop-filter: blur(4px);
+    color: var(--text-main);
+}
+
+.wb-model3d-overlay.is-hidden {
+    display: none;
+}
+
+.wb-model3d-spinner {
+    width: 34px;
+    height: 34px;
+    border-radius: 9999px;
+    border: 3px solid color-mix(in srgb, var(--accent) 22%, transparent);
+    border-top-color: var(--accent);
+    animation: wbModel3dSpin 0.8s linear infinite;
+}
+
+@keyframes wbModel3dSpin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.wb-model3d-status-text {
+    font-size: 0.82rem;
+    color: var(--text-muted);
+    max-width: 340px;
+}
+
+.wb-model3d-progress-track {
+    width: 180px;
+    height: 4px;
+    border-radius: 9999px;
+    background: color-mix(in srgb, var(--border) 80%, transparent);
+    overflow: hidden;
+}
+
+.wb-model3d-progress-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 9999px;
+    background: var(--accent);
+    transition: width 0.12s ease;
+}
+
+/* Bottom Interaction Hint */
+.wb-model3d-hint {
+    position: absolute;
+    left: 0.75rem;
+    bottom: 0.65rem;
+    z-index: 2;
+    pointer-events: none;
+    padding: 3px 9px;
+    border-radius: 9999px;
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    background: color-mix(in srgb, var(--card-bg) 82%, transparent);
+    border: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+    backdrop-filter: blur(6px);
+    opacity: 0.88;
+    transition: opacity 0.25s ease;
+}
+
+.model-3d-card.is-interacting .wb-model3d-hint {
+    opacity: 0;
+}
+
+/* Fallback states */
+.model-3d-fallback-link,
+.model-3d-fallback-empty {
+    display: inline-block;
+    padding: 1rem 1.25rem;
+    font-size: 0.875rem;
+    color: var(--text-muted);
+}
+
+@media (max-width: 640px) {
+    .wb-model3d-header {
+        padding: 0.55rem 0.75rem;
+    }
+
+    .wb-model3d-btn-label {
+        display: none;
+    }
+
+    .wb-model3d-hint {
+        font-size: 0.65rem;
+    }
+}

@@ -44,7 +44,9 @@ public final class MarkdownHelper {
                     "data-asciinema-player", "data-src", "data-idle-time-limit", "data-speed",
                     "data-pause-on-markers", "data-controls", "data-auto-play", "data-loop",
                     "data-cols", "data-rows", "data-markers", "data-theme",
-                    "data-video-player", "data-poster", "data-autoplay", "data-muted")
+                    "data-video-player", "data-poster", "data-autoplay", "data-muted",
+                    "data-model-3d", "data-height", "data-auto-rotate", "data-camera-controls",
+                    "data-wireframe", "data-background")
             .addAttributes("canvas", "class", "data-thumbhash")
             .addAttributes("img", "width", "height", "loading", "decoding", "class")
             .addAttributes("picture", "class")
