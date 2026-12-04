@@ -815,20 +815,31 @@ public class EdgeSyncDataApplyService {
         if (fallback != null) {
             return fallback;
         }
+        return createPlaceholderPostAuthor(userId, authorName);
+    }
+
+    User createPlaceholderPostAuthor(Long userId, String authorName) {
+        // User.id uses GenerationType.IDENTITY; assigning a primary-node ID before persist()
+        // causes Hibernate to reject the transient entity as detached.
         User placeholder = new User();
-        if (userId != null && userId > 0) {
-            placeholder.id = userId;
-        }
         String safeAuthor = (authorName != null && !authorName.isBlank())
                 ? authorName.trim()
                 : (userId != null ? String.valueOf(userId) : "replica");
-        placeholder.username = "author_" + (userId != null ? userId : java.util.UUID.randomUUID().toString().substring(0, 8));
+        if (safeAuthor.length() > 100) {
+            safeAuthor = safeAuthor.substring(0, 100);
+        }
+        String suffix = (userId != null && userId > 0)
+                ? userId + "_" + java.util.UUID.randomUUID().toString().substring(0, 8)
+                : java.util.UUID.randomUUID().toString().substring(0, 8);
+        placeholder.username = "author_" + suffix;
         placeholder.email = placeholder.username + "@edge.internal";
         placeholder.password = "LOCKED_REPLICA_" + java.util.UUID.randomUUID();
         placeholder.status = 0;
-        placeholder.roleName = "REPLICA_AUTHOR";
+        // users.role_name has foreign key fk_users_role_name -> upload_roles(name);
+        // keep null for disabled replica placeholder authors.
+        placeholder.roleName = null;
         placeholder.nickname = safeAuthor;
-        placeholder.persist();
+        placeholder.persistAndFlush();
         return placeholder;
     }
 

@@ -398,6 +398,21 @@ class EdgeSyncDataApplyServiceTest {
         assertEquals(RepostPolicyCatalog.CC_BY_NC_SA_4_0, updatedPost.repostPolicyCode);
     }
 
+    @Test
+    @TestTransaction
+    void shouldPersistPlaceholderPostAuthorWithoutDetachedEntityError() {
+        User placeholder = syncDataApplyService.createPlaceholderPostAuthor(1L, "Primary Author");
+        assertNotNull(placeholder);
+        assertNotNull(placeholder.id);
+        assertEquals("Primary Author", placeholder.nickname);
+        assertNull(placeholder.roleName);
+        assertEquals((short) 0, placeholder.status);
+
+        User reloaded = User.findById(placeholder.id);
+        assertNotNull(reloaded);
+        assertEquals(placeholder.username, reloaded.username);
+    }
+
     private void assertNoSensitiveField(JsonNode node, String fieldName) {
         if (node.isObject()) {
             org.junit.jupiter.api.Assertions.assertFalse(node.has(fieldName),
