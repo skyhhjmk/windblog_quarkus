@@ -1,6 +1,7 @@
 package com.biliwind.blog.common.markdown;
 
 import com.vladsch.flexmark.util.ast.Block;
+import com.vladsch.flexmark.util.ast.DelimitedNode;
 import com.vladsch.flexmark.util.ast.Node;
 import com.vladsch.flexmark.util.sequence.BasedSequence;
 import org.jetbrains.annotations.NotNull;
@@ -98,8 +99,40 @@ public class MdNodes {
         public @NotNull BasedSequence[] getSegments() { return new BasedSequence[] { content }; }
     }
 
-    public static class HighlightNode extends Node {
+    /**
+     * A {@code ==highlight==} run.
+     *
+     * <p>It carries the {@link DelimitedNode} contract itself, because the
+     * delimiter processor has to move the text between the markers into the node
+     * it creates. It must be exactly this class: flexmark resolves node renderers
+     * by exact class, so a subclass registered nothing and the whole run — text
+     * included — rendered as nothing.</p>
+     */
+    public static class HighlightNode extends Node implements DelimitedNode {
+        private BasedSequence openingMarker = BasedSequence.NULL;
+        private BasedSequence closingMarker = BasedSequence.NULL;
+        private BasedSequence text = BasedSequence.NULL;
+
         public HighlightNode(BasedSequence chars) { super(chars); }
+
+        @Override
+        public BasedSequence getOpeningMarker() { return openingMarker; }
+
+        @Override
+        public void setOpeningMarker(BasedSequence openingMarker) { this.openingMarker = openingMarker; }
+
+        @Override
+        public BasedSequence getClosingMarker() { return closingMarker; }
+
+        @Override
+        public void setClosingMarker(BasedSequence closingMarker) { this.closingMarker = closingMarker; }
+
+        @Override
+        public BasedSequence getText() { return text; }
+
+        @Override
+        public void setText(BasedSequence text) { this.text = text; }
+
         @Override
         public @NotNull BasedSequence[] getSegments() { return BasedSequence.EMPTY_SEGMENTS; }
     }

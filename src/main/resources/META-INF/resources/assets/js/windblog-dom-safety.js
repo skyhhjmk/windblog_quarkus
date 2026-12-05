@@ -36,7 +36,17 @@
         'polyline', 'polygon', 'pre', 'rect', 'section', 'select', 'small', 'span', 'strong',
         'sub', 'sup', 'svg', 'table', 'circle',
         'tbody', 'td', 'textarea', 'tfoot', 'th', 'thead', 'tr', 'u', 'ul', 'video',
-        'template', 'time', 'aside', 'details', 'summary', 'picture', 'source'
+        'template', 'time', 'aside', 'details', 'summary', 'picture', 'source',
+        // Canvas/progress are drawing and text-level elements with no script surface,
+        // and CJK/UGC prose uses them ([% n %] bars, thumbhash placeholders).
+        'canvas', 'progress',
+        // SVG grouping and referencing elements. SolidJS-based widgets (the asciinema
+        // player) build their UI from a <template> whose innerHTML goes through this
+        // policy; dropping the group/reference nodes left the runtime reading
+        // nextSibling off a missing node and the player threw before it could mount.
+        // None of these execute script; <use> is pinned to local #refs below.
+        'g', 'defs', 'use', 'text', 'tspan', 'ellipse', 'mask', 'pattern',
+        'clippath', 'lineargradient', 'radialgradient', 'stop'
     ]);
     var allowedAttributes = new Set([
         'alt', 'aria-controls', 'aria-current', 'aria-describedby', 'aria-hidden', 'aria-label',
@@ -47,7 +57,12 @@
         'size', 'spellcheck', 'step', 'stroke', 'stroke-linecap', 'stroke-linejoin', 'stroke-width',
         'target', 'title', 'type', 'value', 'viewbox', 'width', 'x', 'x1', 'x2', 'y', 'y1', 'y2',
         'src', 'datetime', 'open', 'controls', 'preload', 'autocomplete', 'inputmode', 'pattern', 'aria-live',
-        'poster', 'playsinline', 'loop', 'muted'
+        'poster', 'playsinline', 'loop', 'muted',
+        // SVG geometry/paint: `d` was missing, so every <path> survived innerHTML as an
+        // empty element — it only ever looked right when the server rendered it.
+        'd', 'cx', 'cy', 'r', 'rx', 'ry', 'transform', 'fill-opacity', 'stroke-opacity',
+        'gradientunits', 'gradienttransform', 'spreadmethod', 'offset', 'stop-color', 'stop-opacity',
+        'preserveaspectratio', 'marker-start', 'marker-mid', 'marker-end'
     ]);
 
     function isSafeUrl(value) {
@@ -110,6 +125,14 @@
                     var attributeValue = attribute.value;
                     if (name.indexOf('on') === 0 || name === 'style' || name === 'srcdoc'
                         || (!allowedAttributes.has(name) && name.indexOf('data-') !== 0 && name.indexOf('aria-') !== 0)) {
+                        element.removeAttribute(attribute.name);
+                        return;
+                    }
+                    // <use> may only point at a fragment inside this same document
+                    // (#icon). A remote href would pull an attacker-controlled SVG
+                    // into the page.
+                    if (tagName === 'use' && name === 'href'
+                        && String(attributeValue).trim().charAt(0) !== '#') {
                         element.removeAttribute(attribute.name);
                         return;
                     }

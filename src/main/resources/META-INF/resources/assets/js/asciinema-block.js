@@ -336,16 +336,19 @@
         // Fetch cast file text once so we can inspect markers/duration and re-create player instantaneously on speed/theme changes
         try {
             const response = await fetch(src, { credentials: 'same-origin' });
-            if (response.ok) {
-                state.castText = await response.text();
-                const parsedMeta = parseCastTextMetadata(state.castText, idleTimeLimit);
-                state.markers = mergeMarkers(attrMarkers, parsedMeta.markers);
-                if (parsedMeta.duration > 0) {
-                    state.duration = parsedMeta.duration;
-                }
+            if (!response.ok) {
+                showCastUnavailable(state, response.status);
+                return;
+            }
+            state.castText = await response.text();
+            const parsedMeta = parseCastTextMetadata(state.castText, idleTimeLimit);
+            state.markers = mergeMarkers(attrMarkers, parsedMeta.markers);
+            if (parsedMeta.duration > 0) {
+                state.duration = parsedMeta.duration;
             }
         } catch (_) {
-            // If fetch fails, AsciinemaPlayer.create will still try loading src directly
+            showCastUnavailable(state, 0);
+            return;
         }
 
         if (state.disposed) return;
@@ -354,6 +357,30 @@
         renderMarkersBar(state);
         bindCardEvents(state);
         createOrRecreatePlayer(state, { startAt: 0, autoPlay: config.autoPlay });
+    }
+
+    /**
+     * A cast file that cannot be fetched used to fall through to
+     * AsciinemaPlayer.create(), which then threw inside the vendored bundle
+     * ("Cannot read properties of null (reading 'nextSibling')") and left an
+     * empty player plus dead controls behind. Say what is wrong instead, and
+     * drop the instance so nothing tries to drive the removed controls.
+     */
+    function showCastUnavailable(state, status) {
+        state.disposed = true;
+        // Stay in activeInstances on purpose: mountAsciinemaCard() skips cards it
+        // already holds, so the message below survives. Dropping the entry made
+        // the MutationObserver (triggered by clearing the card) re-mount it and
+        // wipe the message, leaving an empty stage again.
+
+        const message = status === 404
+            ? '录制文件不存在：' + state.config.src + '（请先上传 .cast 文件）'
+            : '录制文件加载失败' + (status ? '（HTTP ' + status + '）' : '');
+        state.cardEl.innerHTML = '';
+        const box = document.createElement('div');
+        box.className = 'wb-asciinema-unavailable';
+        box.textContent = message;
+        state.cardEl.appendChild(box);
     }
 
     function renderSpeedButtons(state) {
@@ -481,6 +508,10 @@
     }
 
     function createOrRecreatePlayer(state, options) {
+        // A card whose cast file could not be fetched has had its contents
+        // replaced by a message; never build a player into that cleared card
+        // (theme/perf refreshes iterate every instance).
+        if (state.disposed) return;
         const opts = options || {};
         if (state.player && typeof state.player.dispose === 'function') {
             try {

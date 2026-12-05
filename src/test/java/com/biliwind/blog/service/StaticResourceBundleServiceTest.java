@@ -64,6 +64,7 @@ class StaticResourceBundleServiceTest {
         assertTrue(StaticResourceBundleService.hasStaticResource("/assets/css/themes/default.css"));
         assertTrue(StaticResourceBundleService.hasStaticResource("/assets/css/themes/minecraft.css"));
         assertTrue(StaticResourceBundleService.hasStaticResource("/assets/css/themes/paper.css"));
+        assertTrue(StaticResourceBundleService.hasStaticResource("/assets/css/themes/terminal.css"));
         assertFalse(StaticResourceBundleService.hasStaticResource("/assets/css/themes/does-not-exist.css"));
         assertFalse(StaticResourceBundleService.hasStaticResource("/assets/../../etc/passwd"));
         assertTrue(StaticResourceBundleService.resolveStaticDirectories("/assets/css/themes")

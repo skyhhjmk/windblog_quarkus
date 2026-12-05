@@ -49,6 +49,11 @@
         jumpDur: 0.36,
         snapDelay: 400,
         snapDur: 0.42,
+        // Flip Auto-Snap: when the scroll rests with a section mid-flip, glide it
+        // into place a moment later. Turned off on request — the ruler keeps
+        // working, it just no longer moves the page on its own. (snapDelay and
+        // snapDur stay so this is a one-line re-enable.)
+        autoSnap: false,
         introDur: 0.75,
         introStagger: 0.007,
         velRadius: 180,
@@ -1546,7 +1551,10 @@
         // 4. Flip Auto-Snap: if scroll rests with a section mid-flip (0.05 < flipP < 0.95), gently resolve it
         const midFlipIdx = secStates.findIndex(s => s.flipP > 0.05 && s.flipP < 0.95);
         if (state.dragging) state.armed = true;
-        if (state.snapping) {
+        if (!MOTION.autoSnap) {
+            state.snapping = false;
+            state.snapSince = null;
+        } else if (state.snapping) {
             if (midFlipIdx < 0) state.snapping = false;
         } else if (
             midFlipIdx > 0 &&

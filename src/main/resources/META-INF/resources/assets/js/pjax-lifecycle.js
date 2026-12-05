@@ -95,6 +95,19 @@
             scripts: [{base: '/assets/js/article-lightbox', ext: '.js'}]
         },
         {
+            // [[key]] key caps, [!! status | text] badges and [% n %] bars carry
+            // their own canonical look (assets/css/md-inline.css) instead of theme
+            // tokens, so a theme switch never repaints them; the script adds the
+            // key-cap click/press/copy behaviour.
+            name: 'md-inline',
+            match: (root) => Boolean(root.querySelector(
+                '#post-content-section kbd, #post-content-section span.badge,'
+                + ' #post-content-section progress'
+            )),
+            styles: [{base: '/assets/css/md-inline', ext: '.css'}],
+            scripts: [{base: '/assets/js/md-inline', ext: '.js'}]
+        },
+        {
             name: 'comment',
             match: (root) => Boolean(root.querySelector('#comment-section')),
             styles: [],
@@ -105,6 +118,23 @@
             match: (root) => Boolean(root.querySelector('#post-body-content')),
             styles: [{base: '/assets/css/post-quote', ext: '.css'}],
             scripts: [{base: '/assets/js/post-quote', ext: '.js'}]
+        },
+        {
+            // The fragment ships only an empty #vditor-preview with its markdown
+            // in a data attribute; vendor CSS/JS, the dark-mode palette and the
+            // bootstrap arrive here because PJAX rebuilds #pjax-container with
+            // innerHTML, and the Trusted Types default policy drops inline
+            // <style>/<link>/<script> on that path.
+            name: 'vditor-content',
+            match: (root) => Boolean(root.querySelector('.vditor-reset[data-vditor-markdown]')),
+            styles: [
+                {raw: '/webjars/vditor/dist/index.css'},
+                {base: '/assets/css/vditor-content', ext: '.css'}
+            ],
+            scripts: [
+                {raw: '/webjars/vditor/dist/index.min.js'},
+                {base: '/assets/js/vditor-content', ext: '.js'}
+            ]
         },
         {
             name: 'post-premium',
@@ -147,7 +177,7 @@
                     + '[data-tool-app], [data-tool-suite]'
                 ));
             },
-            styles: [],
+            styles: [{base: '/assets/css/tools', ext: '.css'}],
             scripts: [{base: '/assets/js/tools', ext: '.js'}]
         },
         {

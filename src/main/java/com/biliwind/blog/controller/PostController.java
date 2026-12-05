@@ -454,7 +454,6 @@ public class PostController {
                 .put("authorName", authorName)
                 .put("authorAvatar", authorAvatar)
                 .put("postRenderType", renderTypeName)
-                .derived("postBodyJson", () -> escapeJavaScript(renderedBody.get().body()))
                 .put("postCategory", postCategory)
                 .put("postCategorySlug", postCategorySlug)
                 .put("breadcrumbCategorySlug", snapshot.categorySlug())
@@ -706,7 +705,6 @@ public class PostController {
                 .put("authorName", authorName)
                 .put("authorAvatar", authorAvatar)
                 .put("postRenderType", effectiveRenderType.name())
-                .put("postBodyJson", escapeJavaScript(renderedBody.body()))
                 .put("postCategory", postCategory)
                 .put("postCategorySlug", postCategorySlug)
                 .put("breadcrumbCategorySlug", snapshot.categorySlug())
@@ -813,19 +811,6 @@ public class PostController {
 
     @RegisterForReflection
     public record TagItem(String name, String slug) {}
-
-    private String escapeJavaScript(String input) {
-        if (input == null || input.isEmpty()) {
-            return "";
-        }
-        return input
-                .replace("\\", "\\\\")
-                .replace("\"", "\\\"")
-                .replace("\n", "\\n")
-                .replace("\r", "\\r")
-                .replace("\t", "\\t")
-                .replace("'", "\\'");
-    }
 
     private void resolveLanguage(String langCode) {
 

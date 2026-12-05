@@ -42,61 +42,15 @@
 
         <section class="border border-[var(--border)] p-4 bg-[var(--panel-bg)]">
             {#if postBody && !postBody.isEmpty}
-                <link rel="stylesheet" href="/webjars/vditor/dist/index.css">
-                <style nonce="{cspNonce}">
-                    .vditor-reset {
-                        color: #e6e6e6 !important;
-                    }
-                    .vditor-reset h1,
-                    .vditor-reset h2,
-                    .vditor-reset h3,
-                    .vditor-reset h4,
-                    .vditor-reset h5,
-                    .vditor-reset h6 {
-                        color: #ffffff !important;
-                    }
-                    .vditor-reset p,
-                    .vditor-reset li,
-                    .vditor-reset td,
-                    .vditor-reset th {
-                        color: #e6e6e6 !important;
-                    }
-                    .vditor-reset a {
-                        color: #58a6ff !important;
-                    }
-                    .vditor-reset code,
-                    .vditor-reset pre {
-                        background: rgba(110, 118, 129, 0.4) !important;
-                        color: #e6e6e6 !important;
-                    }
-                    .vditor-reset blockquote {
-                        border-left-color: #3b434b !important;
-                        color: #8b949e !important;
-                    }
-                    .vditor-reset strong {
-                        color: #ffffff !important;
-                    }
-                    .vditor-reset table tr {
-                        background-color: rgba(110, 118, 129, 0.2) !important;
-                    }
-                    .vditor-reset table td,
-                    .vditor-reset table th {
-                        border-color: #3b434b !important;
-                    }
-                </style>
-                <script src="/webjars/vditor/dist/index.min.js"></script>
-                <div id="vditor-preview" class="vditor-reset"></div>
-                <script nonce="{cspNonce}">
-                    {#if postBodyJson && !postBodyJson.isEmpty}
-                    document.addEventListener('DOMContentLoaded', function() {
-                        const markdownContent = "{postBodyJson}";
-                        Vditor.preview(document.getElementById('vditor-preview'), markdownContent, {
-                            cdn: '/webjars/vditor',
-                            mode: 'both'
-                        });
-                    });
-                    {/if}
-                </script>
+                <!-- The vendor stylesheet/script, the dark-mode palette
+                     (assets/css/vditor-content.css) and the preview bootstrap
+                     (assets/js/vditor-content.js) are all loaded by the
+                     `vditor-content` feature in pjax-lifecycle.js. Inline
+                     <style>/<link>/<script> here cannot survive PJAX: the
+                     container is rebuilt with innerHTML and the Trusted Types
+                     default policy drops those elements. The markdown rides in
+                     the data attribute so the loader needs no inline data. -->
+                <div id="vditor-preview" class="vditor-reset" data-vditor-markdown="{postBody}"></div>
             {#else}
                 <p>暂无该语言内容，且默认语言内容也不可用。</p>
             {/if}

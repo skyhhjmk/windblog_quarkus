@@ -7,31 +7,6 @@
 {/if}
     <div id="pjax-nav-path" class="hidden">{config:siteNavRoot} / <a href="{languagePrefix}/tools" class="hover:text-accent transition-colors">tools</a> / image-converter</div>
 
-    <style nonce="{cspNonce}">
-        .ic-dropzone.ic-dragover {
-            border-color: var(--accent, #10b981);
-            background-color: rgba(16, 185, 129, 0.08);
-        }
-        .ic-pair-pill[data-active="true"] {
-            border-color: var(--accent, #10b981);
-            background-color: rgba(16, 185, 129, 0.15);
-            color: var(--text-main);
-            font-weight: 700;
-        }
-        .ic-range {
-            accent-color: var(--accent, #10b981);
-        }
-        .ic-checker {
-            background-color: #18181b;
-            background-image:
-                linear-gradient(45deg, rgba(255, 255, 255, 0.06) 25%, transparent 25%),
-                linear-gradient(-45deg, rgba(255, 255, 255, 0.06) 25%, transparent 25%),
-                linear-gradient(45deg, transparent 75%, rgba(255, 255, 255, 0.06) 75%),
-                linear-gradient(-45deg, transparent 75%, rgba(255, 255, 255, 0.06) 75%);
-            background-size: 14px 14px;
-            background-position: 0 0, 0 7px, 7px -7px, -7px 0;
-        }
-    </style>
 
     <section class="space-y-8" id="imageConverterToolApp">
         <!-- 1. Hero Header with Free / Fast / Local Highlights -->

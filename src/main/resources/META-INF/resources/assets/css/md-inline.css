@@ -1,0 +1,205 @@
+/*
+ * Canonical Markdown inline decorations — [[key]], [!! status | text], [% n %].
+ *
+ * These three are author-facing syntax with a known "home" rendering: keyboard
+ * caps, shields.io-style badges, progress bars. They keep ONE fixed look here —
+ * light/dark aware, but never built from theme tokens — so switching the site
+ * theme (or a custom theme overriding --accent) does not repaint them. That is
+ * why this lives outside THEMES/ rather than in assets/css/theme.css.
+ *
+ * Loaded on demand (see the `md-inline` feature in pjax-lifecycle.js) on pages
+ * whose article content actually contains one of them.
+ *
+ * The `html ` prefix is deliberate: the terminal theme zeroes every radius with
+ * `html[data-theme="terminal"] * { border-radius: 0 !important }`, and these
+ * canonical shapes must survive it (equal specificity, later in the cascade).
+ */
+
+:root {
+    /* GitHub-ish neutrals for keyboards/badges; shields.io palette for badges. */
+    --wb-md-chip-bg: #f6f8fa;
+    --wb-md-chip-border: #d0d7de;
+    --wb-md-chip-edge: #afb8c1;
+    --wb-md-chip-text: #24292f;
+    --wb-md-track-bg: #d0d7de;
+    --wb-md-track-border: #afb8c1;
+    --wb-md-fill: #007ec6;
+    --wb-md-ok: #1a7f37;
+}
+
+html.dark {
+    --wb-md-chip-bg: #21262d;
+    --wb-md-chip-border: #444c56;
+    --wb-md-chip-edge: #656d76;
+    --wb-md-chip-text: #e6edf3;
+    --wb-md-track-bg: #373e47;
+    --wb-md-track-border: #545d68;
+    --wb-md-fill: #2f9fd0;
+    --wb-md-ok: #3fb950;
+}
+
+/* ==========================================================================
+   Key caps — [[key]] (and any hand-written <kbd> inside article content)
+   ========================================================================== */
+html .wb-md-keycap {
+    display: inline-block;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: inherit;
+    line-height: inherit;
+    vertical-align: baseline;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+html .wb-md-keycap > kbd {
+    display: inline-block;
+    padding: 1px 6px;
+    border: 1px solid var(--wb-md-chip-border);
+    border-radius: 4px !important;
+    background: var(--wb-md-chip-bg);
+    color: var(--wb-md-chip-text);
+    font-family: var(--font-mono);
+    font-size: 0.86em;
+    font-weight: 600;
+    line-height: 1.5;
+    box-shadow: 0 2px 0 var(--wb-md-chip-edge);
+    transition: transform 0.06s ease, box-shadow 0.06s ease, background-color 0.15s ease,
+        border-color 0.15s ease, color 0.15s ease;
+}
+
+html .wb-md-keycap:hover > kbd {
+    background: color-mix(in srgb, var(--wb-md-chip-bg) 88%, var(--wb-md-chip-text));
+}
+
+/* Pressed: the cap sinks onto its edge instead of the edge shrinking, so nothing
+   around it moves. :active covers mouse/touch, .is-pressed covers the keyboard. */
+html .wb-md-keycap:active > kbd,
+html .wb-md-keycap.is-pressed > kbd {
+    transform: translateY(2px);
+    box-shadow: none;
+    background: color-mix(in srgb, var(--wb-md-chip-bg) 78%, var(--wb-md-chip-text));
+}
+
+html .wb-md-keycap:focus-visible {
+    outline: 2px solid var(--wb-md-fill);
+    outline-offset: 2px;
+    border-radius: 4px !important;
+}
+
+/* Confirm affordance after the key name has been copied. */
+html .wb-md-keycap.is-copied > kbd {
+    border-color: var(--wb-md-ok);
+    color: var(--wb-md-ok);
+    box-shadow: 0 2px 0 color-mix(in srgb, var(--wb-md-ok) 55%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html .wb-md-keycap > kbd {
+        transition: none;
+    }
+}
+
+/* ==========================================================================
+   Badges — [!! status | text ], rendered the way shields.io renders one
+   ========================================================================== */
+html .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border: 1px solid rgba(0, 0, 0, 0.12);
+    border-radius: 3px !important;
+    background: #9f9f9f;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.5;
+    letter-spacing: 0.02em;
+    text-shadow: 0 1px 0 rgba(0, 0, 0, 0.14);
+    vertical-align: middle;
+}
+
+html .badge-p,
+html .badge-success,
+html .badge-ok,
+html .badge-passing,
+html .badge-brightgreen {
+    background: #4c1;
+}
+
+html .badge-green {
+    background: #97ca00;
+}
+
+html .badge-w,
+html .badge-warning,
+html .badge-warn,
+html .badge-yellow,
+html .badge-yellowgreen {
+    background: #dfb317;
+}
+
+html .badge-orange {
+    background: #fe9a2e;
+}
+
+html .badge-e,
+html .badge-danger,
+html .badge-error,
+html .badge-fail,
+html .badge-critical,
+html .badge-red {
+    background: #e05d44;
+}
+
+/* info stays blue, on purpose: it is the shields.io `info` colour, not the
+   site accent, so it reads the same under every theme. */
+html .badge-info,
+html .badge-note,
+html .badge-tip,
+html .badge-blue {
+    background: #007ec6;
+}
+
+html .badge-lightgrey,
+html .badge-grey,
+html .badge-gray,
+html .badge-inactive {
+    background: #9f9f9f;
+}
+
+/* ==========================================================================
+   Progress bars — [% n %]
+   ========================================================================== */
+html .md-progress {
+    display: inline-block;
+    box-sizing: border-box;
+    width: 120px;
+    height: 9px;
+    /* A visible track with a border: the old token-based track was all but
+       identical to the card behind it on every theme, and with appearance:none
+       the fill was the only thing left to see — a uniformly coloured bar. */
+    border: 1px solid var(--wb-md-track-border);
+    border-radius: 4px !important;
+    background: var(--wb-md-track-bg);
+    overflow: hidden;
+    appearance: none;
+    -webkit-appearance: none;
+    vertical-align: middle;
+}
+
+html .md-progress::-webkit-progress-bar {
+    background: var(--wb-md-track-bg);
+}
+
+html .md-progress::-webkit-progress-value {
+    background: var(--wb-md-fill);
+}
+
+/* Firefox has no ::-webkit-progress-value; without this rule the bar renders as
+   an empty track there. */
+html .md-progress::-moz-progress-bar {
+    background: var(--wb-md-fill);
+}

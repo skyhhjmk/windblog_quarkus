@@ -30,6 +30,8 @@ class ThemeRegistryTest {
                 "paper builtin receipt theme");
         assertTrue(entries.stream().anyMatch(e -> "minecraft".equals(e.id()) && e.builtin() && "block".equals(e.style())),
                 "minecraft builtin blocky theme");
+        assertTrue(entries.stream().anyMatch(e -> "terminal".equals(e.id()) && e.builtin() && "terminal".equals(e.style())),
+                "terminal builtin TUI theme");
         String v = QuteGlobalProvider.assetVersion();
         assertEquals("/assets/css/themes/default.css?v=" + v,
                 entries.stream().filter(e -> "default".equals(e.id())).findFirst().orElseThrow().cssUrl(),
@@ -40,6 +42,9 @@ class ThemeRegistryTest {
         assertEquals("/assets/css/themes/minecraft.css?v=" + v,
                 entries.stream().filter(e -> "minecraft".equals(e.id())).findFirst().orElseThrow().cssUrl(),
                 "minecraft is a bundle with asset version query");
+        assertEquals("/assets/css/themes/terminal.css?v=" + v,
+                entries.stream().filter(e -> "terminal".equals(e.id())).findFirst().orElseThrow().cssUrl(),
+                "terminal is a bundle with asset version query");
     }
 
     @Test
@@ -47,6 +52,7 @@ class ThemeRegistryTest {
         assertEquals("default", registry.validateActive(settings, "default"));
         assertEquals("paper", registry.validateActive(settings, "paper"));
         assertEquals("minecraft", registry.validateActive(settings, "minecraft"));
+        assertEquals("terminal", registry.validateActive(settings, "terminal"));
         assertEquals("default", registry.validateActive(settings, "nope"));
         assertEquals("default", registry.validateActive(settings, null));
     }

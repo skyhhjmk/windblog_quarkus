@@ -1548,11 +1548,127 @@
                 window.clearTimeout(settleTimers.pop());
             }
         }
+
+        // --- Scroll-speed arbitration ---------------------------------------
+        // The swarm rebuilds one card at a time, so a reader who scrolls faster
+        // than the cursors work ends up watching rows that are still pending
+        // while the swarm finishes cards already scrolled past. Past SKIP the
+        // swarm abandons its off-screen work and rebuilds whatever is on
+        // screen now; past ABORT the animation is dropped outright and the
+        // content is revealed as-is.
+        // Measured against real input: a wheel notch is ~100px and a brisk
+        // scroll runs a few notches a second (~400 px/s), while a trackpad flick
+        // or a scrollbar drag reaches ~2500 px/s. SKIP therefore sits just above
+        // ordinary scrolling and ABORT only trips when the page is being thrown.
+        const SCROLL_SPEED_SKIP_PX_PER_MS = 0.4;    // ≈ 400 px/s
+        const SCROLL_SPEED_ABORT_PX_PER_MS = 3.5;   // ≈ 3500 px/s
+        // Several scroll events can land inside one millisecond; dividing a
+        // large jump by that would read as an absurd speed. Half a frame is the
+        // smallest gap worth trusting.
+        const SCROLL_SAMPLE_MIN_DT_MS = 8;
+        let scrollSampleY = window.scrollY || document.documentElement.scrollTop || 0;
+        let scrollSampleAt = performance.now();
+        let scrollSpeed = 0;
+
+        function sampleScrollSpeed() {
+            const now = performance.now();
+            const y = window.scrollY || document.documentElement.scrollTop || 0;
+            const dt = Math.max(SCROLL_SAMPLE_MIN_DT_MS, now - scrollSampleAt);
+            const raw = Math.abs(y - scrollSampleY) / dt;
+            // Exponential smoothing so a single fast wheel flick is not
+            // outvoted by the many slow frames either side of it.
+            scrollSpeed = scrollSpeed * 0.55 + raw * 0.45;
+            scrollSampleY = y;
+            scrollSampleAt = now;
+        }
+
+        function isJobOnScreen(job) {
+            if (!job || !job.cardEl) return false;
+            const r = job.cardEl.getBoundingClientRect();
+            const vh = window.innerHeight || 800;
+            return r.height > 0 && r.bottom > -20 && r.top < vh + 20;
+        }
+
+        function dropTask(task) {
+            const idx = taskQueue.indexOf(task);
+            if (idx >= 0) taskQueue.splice(idx, 1);
+            const job = task.job;
+            if (!job) return;
+            job.remainingTasks = Math.max(0, job.remainingTasks - 1);
+            job.totalTasks = Math.max(0, job.totalTasks - 1);
+            job.progress = job.totalTasks > 0 ? (1 - job.remainingTasks / job.totalTasks) : 0;
+        }
+
+        // Hand every pending piece of off-screen work back to the
+        // IntersectionObserver, so it is rebuilt only if the reader returns.
+        function releaseOffscreenWork() {
+            let releasedAny = false;
+
+            agents.forEach((a) => {
+                // Only 'moving' agents are safe to interrupt: they have not
+                // painted anything into their target yet, so there is no
+                // visual state to undo. A 'working' task is short and is left
+                // to finish.
+                if (a.mode !== 'moving' || !a.task) return;
+                if (isJobOnScreen(a.task.job)) return;
+                dropTask(a.task);
+                a.task = null;
+                a.mode = 'idle';
+                a.dragBox = null;
+                releasedAny = true;
+            });
+
+            for (let i = taskQueue.length - 1; i >= 0; i--) {
+                const t = taskQueue[i];
+                if (t.status !== 'queued') continue;
+                if (isJobOnScreen(t.job)) continue;
+                dropTask(t);
+                releasedAny = true;
+            }
+
+            cardJobs.forEach((job) => {
+                if (!job || job.state === 'completed' || job.state === 'frozen') return;
+                if (job.remainingTasks > 0 || isJobOnScreen(job)) return;
+                if (job.tasksEnqueued) releasedAny = true;
+                job.tasksEnqueued = false;
+                job.state = 'pending';
+                if (scrollObserver) scrollObserver.observe(job.cardEl);
+            });
+
+            if (releasedAny) checkAndEnqueueVisibleOffscreenCards();
+        }
+
+        function arbitrateScrollSpeed() {
+            if (detached || phase !== 'building') return;
+            if (scrollSpeed >= SCROLL_SPEED_ABORT_PX_PER_MS) {
+                // Too fast to watch anything: drop the animation entirely and
+                // let the page stand as it is.
+                swarmScrollStats.aborted++;
+                cleanupSession();
+                return;
+            }
+            if (scrollSpeed >= SCROLL_SPEED_SKIP_PX_PER_MS) {
+                swarmScrollStats.released++;
+                releaseOffscreenWork();
+            }
+        }
+        // [调试用] 可观测的滚动仲裁计数：判断某次滚动是"放弃屏幕外工作"还是"整体取消"
+        const swarmScrollStats = { released: 0, aborted: 0 };
+        window.wbSwarmScrollStats = () => ({
+            released: swarmScrollStats.released,
+            aborted: swarmScrollStats.aborted,
+            speed: Number(scrollSpeed.toFixed(3)),
+            phase: phase,
+        });
+
         function onWindowScrollCheck() {
             if (detached || scrollCheckQueued) return;
+            sampleScrollSpeed();
             scrollCheckQueued = true;
             window.requestAnimationFrame(() => {
                 scrollCheckQueued = false;
+                if (detached) return;
+                arbitrateScrollSpeed();
                 checkAndEnqueueVisibleOffscreenCards();
             });
         }

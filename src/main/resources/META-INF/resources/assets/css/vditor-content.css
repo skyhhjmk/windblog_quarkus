@@ -1,0 +1,50 @@
+/*
+ * Palette for vditor-rendered article bodies (render_type = vditor).
+ *
+ * These rules used to sit in an inline <style> inside
+ * blog/post.vditor.content.html. PJAX swaps #pjax-container with
+ * `container.innerHTML = …`, and the Trusted Types `default` policy
+ * (assets/js/windblog-dom-safety.js) drops <style> elements on that path —
+ * CSP admits only nonce'd styles, and a nonce cannot survive innerHTML.
+ * Served as a real stylesheet through the `vditor-content` feature in
+ * pjax-lifecycle.js, it survives navigation.
+ */
+.vditor-reset {
+    color: #e6e6e6 !important;
+}
+.vditor-reset h1,
+.vditor-reset h2,
+.vditor-reset h3,
+.vditor-reset h4,
+.vditor-reset h5,
+.vditor-reset h6 {
+    color: #ffffff !important;
+}
+.vditor-reset p,
+.vditor-reset li,
+.vditor-reset td,
+.vditor-reset th {
+    color: #e6e6e6 !important;
+}
+.vditor-reset a {
+    color: #58a6ff !important;
+}
+.vditor-reset code,
+.vditor-reset pre {
+    background: rgba(110, 118, 129, 0.4) !important;
+    color: #e6e6e6 !important;
+}
+.vditor-reset blockquote {
+    border-left-color: #3b434b !important;
+    color: #8b949e !important;
+}
+.vditor-reset strong {
+    color: #ffffff !important;
+}
+.vditor-reset table tr {
+    background-color: rgba(110, 118, 129, 0.2) !important;
+}
+.vditor-reset table td,
+.vditor-reset table th {
+    border-color: #3b434b !important;
+}

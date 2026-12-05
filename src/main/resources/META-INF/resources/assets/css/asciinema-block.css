@@ -432,3 +432,15 @@
         font-size: 11px;
     }
 }
+
+/* Replaces the player when the .cast file cannot be fetched: a missing file used
+   to leave an empty stage and a console error from the vendored bundle. */
+.wb-asciinema-unavailable {
+    padding: 1rem 1.25rem;
+    font-size: 0.8125rem;
+    line-height: 1.6;
+    color: var(--text-meta);
+    background: var(--input-bg);
+    border-left: 3px solid var(--accent);
+    word-break: break-all;
+}

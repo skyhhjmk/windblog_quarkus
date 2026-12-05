@@ -15,6 +15,43 @@
     let repostButtonListenerBound = false;
     let repostCopyButtonListenerBound = false;
     let passwordFormListenerBound = false;
+    // Block-manager state obeys the same rule as `config`: this script is loaded
+    // on demand, and the lifecycle invokes mount() from inside register() when it
+    // arrives after the initial mount — i.e. before any `let` further down this
+    // file has been evaluated. Declaring these below the block-manager functions
+    // used to throw "Cannot access 'blockPrefs' before initialization", which
+    // aborted initBlockManager() before it bound a single control.
+    const expandedBlockIds = new Set();
+    let blockPrefs = {
+        mode: 'hidden', // 'hidden', 'card', 'line'
+        enabledLevels: {},
+        enabledGroups: {}
+    };
+    // Levels are nested: a "detailed" block also contains the "basic" and "quick"
+    // material, a "basic" block contains "quick". Enabling a level therefore has
+    // to enable everything it contains, and disabling one has to disable every
+    // level that contains it — otherwise the checkboxes settle into a state the
+    // filter cannot explain (it used to cascade on enable only, never on disable).
+    const LEVELS_CONTAINED_BY = {
+        'quick': [],
+        'basic': ['quick'],
+        'detailed': ['basic', 'quick']
+    };
+    const LEVELS_CONTAINING = {
+        'quick': ['basic', 'detailed'],
+        'basic': ['detailed'],
+        'detailed': []
+    };
+    // The three modes only differ in what happens to a block the level/group
+    // filter has collapsed, so on their own they look inert: picking one changes
+    // nothing on the page until something is actually collapsed. This line is
+    // the button's real feedback — it states what the current mode does and how
+    // many blocks it is currently acting on.
+    const MODE_HINTS = {
+        'hidden': '完全隐藏：被过滤的区块不占位，正文里直接看不到',
+        'card': '占位卡片：被过滤的位置显示一张可点击展开的卡片',
+        'line': '占位虚线：被过滤的位置显示一行虚线提示，更省纵向空间'
+    };
 
     WindBlogLifecycle.register('post-premium', {
         mount: initPostPremium
@@ -487,30 +524,20 @@
     }
 
     // --- Block Manager & Preference Controls ---
-    const expandedBlockIds = new Set();
-    let blockPrefs = {
-        mode: 'hidden', // 'hidden', 'card', 'line'
-        enabledLevels: {},
-        enabledGroups: {}
-    };
+    // State (`expandedBlockIds`, `blockPrefs`) is declared with the other globals
+    // at the top of this IIFE — see the note there.
 
     function initBlockManager() {
+        // Only blocks the author declared are filterable: MdProtocolNodeRenderer
+        // emits `custom-block` + data-name for those, and nothing else. Tagging
+        // every top-level child here (the old behaviour) turned the article body
+        // itself into a "basic" block, so the panel showed on every post, offered
+        // exactly one level, and could blank the whole article.
         const container = document.getElementById('post-content-section');
         if (container) {
-            Array.from(container.children).forEach((child, index) => {
-                if (!child.classList.contains('custom-block') && 
-                    !child.classList.contains('block-placeholder-card') && 
-                    !child.classList.contains('block-placeholder-line') &&
-                    child.tagName !== 'SCRIPT' && 
-                    child.tagName !== 'STYLE') {
-                    
-                    child.classList.add('custom-block', 'block-isolated');
-                    child.dataset.name = 'basic';
-                    child.dataset.blockId = 'isolated-' + index;
-                } else if (child.classList.contains('custom-block')) {
-                    if (!child.dataset.name || child.dataset.name.trim() === '') {
-                        child.dataset.name = 'basic';
-                    }
+            Array.from(container.querySelectorAll('.custom-block')).forEach((child, index) => {
+                if (!child.dataset.blockId) {
+                    child.dataset.blockId = 'block-' + index;
                 }
             });
         }
@@ -569,20 +596,31 @@
 
     function handleLevelToggleChange(lvl, isChecked) {
         blockPrefs.enabledLevels[lvl] = isChecked;
-        if (isChecked) {
-            if (lvl === 'detailed') {
-                if (blockPrefs.enabledLevels['basic'] !== undefined) blockPrefs.enabledLevels['basic'] = true;
-                if (blockPrefs.enabledLevels['quick'] !== undefined) blockPrefs.enabledLevels['quick'] = true;
+
+        const related = isChecked
+            ? (LEVELS_CONTAINED_BY[lvl] || [])
+            : (LEVELS_CONTAINING[lvl] || []);
+        related.forEach(other => {
+            if (blockPrefs.enabledLevels[other] !== undefined) {
+                blockPrefs.enabledLevels[other] = isChecked;
             }
-            if (lvl === 'basic') {
-                if (blockPrefs.enabledLevels['quick'] !== undefined) blockPrefs.enabledLevels['quick'] = true;
-            }
-        }
+        });
+
         saveBlockPrefs();
         updateCheckboxStates();
-        
+
         const blocks = document.querySelectorAll('.custom-block');
         applyBlockVisibility(blocks);
+    }
+
+    function updateModeHint() {
+        const el = document.getElementById('pref-mode-hint');
+        if (!el) return;
+        const collapsed = document.querySelectorAll('.custom-block.block-hidden').length;
+        const effect = collapsed > 0
+            ? '（当前折叠 ' + collapsed + ' 个区块）'
+            : '（当前没有区块被折叠，切换级别或分组后生效）';
+        el.textContent = (MODE_HINTS[blockPrefs.mode] || '') + effect;
     }
 
     function renderBlockControls(blocks) {
@@ -746,17 +784,16 @@
             const lvl = b.dataset.name || '';
             const grp = b.dataset.group || '';
             
-            let title = b.dataset.title;
+            // Author title -> first heading -> positional label. Never the raw
+            // textContent: a block's markup can be a server-rendered placeholder
+            // whose text is an internal marker, and that leaked into the sidebar
+            // as an outline entry (e.g. "synced-preview-5381359390...").
+            let title = (b.dataset.title || '').trim();
             if (!title) {
                 const h = b.querySelector('h1, h2, h3, h4, h5, h6');
-                if (h) {
-                    title = h.textContent.trim();
-                } else {
-                    const text = b.textContent.replace(/\s+/g, ' ').trim();
-                    title = text.length > 25 ? text.substring(0, 25) + '...' : text;
-                }
+                title = h ? h.textContent.replace(/\s+/g, ' ').trim() : '';
             }
-            if (!title || title.trim() === '...') {
+            if (!title) {
                 title = '内容区块 #' + (index + 1);
             }
 
@@ -838,6 +875,10 @@
                 b.classList.remove('block-hidden');
             }
         });
+
+        // Every path that changes what is collapsed lands here, so the mode
+        // hint always reports the current state.
+        updateModeHint();
     }
 
     function createPlaceholderCard(blockEl, blockId, lvl, grp) {

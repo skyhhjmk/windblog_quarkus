@@ -1324,6 +1324,20 @@ input::placeholder {
     text-align: left;
     vertical-align: top;
 }
+/* flexmark expresses `:---` / `:---:` / `---:` alignment with the legacy `align`
+   attribute on cells. That attribute survives sanitizing but current browsers no
+   longer map it to text-align, so every column rendered left-aligned. Restore the
+   mapping (structural, not theme paint). */
+th[align="center"],
+td[align="center"] {
+    text-align: center;
+}
+
+th[align="right"],
+td[align="right"] {
+    text-align: right;
+}
+
 
 .prose tbody tr:nth-child(even) {
     background: color-mix(in srgb, var(--card-hover) 65%, transparent);
@@ -1852,6 +1866,15 @@ mark {
     font-weight: 500;
 }
 
+/* Inline highlight (==text==). Token-based so every theme picks its own accent;
+   without it the browser's default mark (UA yellow on black) fights dark themes. */
+mark {
+    background: var(--accent-dim);
+    color: var(--accent);
+    padding: 0 2px;
+    border-radius: 2px;
+}
+
 kbd {
     background: var(--input-bg);
     border: 1px solid var(--border);
@@ -1865,59 +1888,9 @@ kbd {
     box-shadow: 0 1px 0 var(--border);
 }
 
-.md-progress {
-    display: inline-block;
-    width: 120px;
-    height: 6px;
-    border-radius: 3px;
-    background: var(--input-bg);
-    overflow: hidden;
-    appearance: none;
-    vertical-align: middle;
-}
-
-.md-progress::-webkit-progress-bar {
-    background: var(--input-bg);
-}
-
-.md-progress::-webkit-progress-value {
-    background: var(--accent);
-    border-radius: 3px;
-}
-
-.badge {
-    display: inline-flex;
-    align-items: center;
-    padding: 2px 8px;
-    border-radius: 12px;
-    font-size: 11px;
-    font-weight: 700;
-    border: 1px solid transparent;
-}
-
-.badge-p {
-    background: rgba(16, 185, 129, 0.1);
-    color: #10b981;
-    border-color: rgba(16, 185, 129, 0.2);
-}
-
-.badge-w {
-    background: rgba(245, 158, 11, 0.1);
-    color: #f59e0b;
-    border-color: rgba(245, 158, 11, 0.2);
-}
-
-.badge-e {
-    background: rgba(239, 68, 68, 0.1);
-    color: #ef4444;
-    border-color: rgba(239, 68, 68, 0.2);
-}
-
-.badge-default {
-    background: rgba(59, 130, 246, 0.1);
-    color: #3b82f6;
-    border-color: rgba(59, 130, 246, 0.2);
-}
+/* [[key]] key caps, [!! status | text] badges and [% n %] bars are canonical:
+   they keep one shields.io/GitHub-style look that no theme repaints, so their
+   rules live in assets/css/md-inline.css (loaded on demand) rather than here. */
 
 /* AI Summary Badge (Modern Pill Style) */
 .badge-ai {
@@ -2261,6 +2234,23 @@ html[data-perf-tier="minimal"] *::after {
     background: rgba(255, 255, 255, 0.25);
 }
 
+/* --- Sidebar scroll behaviour (desktop) ---
+   The sidebar sticks below the header and scrolls on its own, so the reading
+   column moves past it while a directory taller than the viewport stays
+   reachable — without dragging the widgets under the reader's cursor. This
+   replaced a JS "dual-direction sticky" that recomputed the sidebar's `top`
+   every animation frame (main.js) and only worked until its clamp was hit.
+   The side padding keeps each widget's box-shadow off the scrollport edge,
+   which is what previously forced this behaviour to be reverted — the rail is
+   sized 344px in base.html so that the widgets keep their original 320px. */
+@media (min-width: 768px) {
+    #sidebar-container {
+        max-height: calc(100vh - 6.5rem);
+        overflow-y: auto;
+        padding: 2px 12px 12px;
+    }
+}
+
 /* --- Sidebar Widget Redesign (Zibll-style) --- */
 .zibll-sidebar-widget {
     background: var(--card-bg);
@@ -2307,6 +2297,179 @@ html[data-perf-tier="minimal"] *::after {
     font-size: 0.875rem;
     color: var(--text-body);
     line-height: 1.6;
+}
+
+/* --- Block Manager (sidebar reading preferences) ---
+   These rules used to live in an inline <style> inside sidebar/block_manager.html.
+   PJAX rebuilds the sidebar with `container.innerHTML = …`, and the Trusted Types
+   `default` policy that guards that assignment strips <style> elements (CSP only
+   allows nonce'd styles, and a nonce cannot survive innerHTML). The whole block
+   therefore vanished at runtime and the mode buttons had no selected state at all.
+   Keeping it in this stylesheet, loaded through <link>, is what makes it stick. */
+.pref-mode-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 4px;
+    border-radius: 8px;
+    color: var(--text-meta);
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    transition: color 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+                background-color 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.pref-mode-btn:hover {
+    color: var(--text-main);
+    background: var(--hover-surface);
+}
+
+/* Filled, not just settled: the previous active style differed from the idle
+   one only by a background step, so a click read as "nothing happened". */
+.pref-mode-btn.active {
+    color: var(--accent-foreground);
+    background: var(--accent);
+    box-shadow: none;
+}
+
+/* 侧边栏开关复选框样式 */
+.block-checkbox-wrapper {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 10px;
+    background: var(--card-hover);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.block-checkbox-wrapper:hover {
+    background: var(--hover-surface);
+    border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+.block-checkbox-label {
+    font-size: 13px;
+    color: var(--text-main);
+    font-weight: 500;
+    cursor: pointer;
+}
+
+/* 区块大纲项 */
+.block-outline-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    background: var(--card-hover);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text-body);
+    transition: background-color 0.2s ease, border-color 0.2s ease,
+                color 0.2s ease, transform 0.2s ease;
+    text-decoration: none;
+}
+
+.block-outline-item:hover {
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+    border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+    color: var(--accent);
+    transform: translateX(4px);
+}
+
+/* 占位卡片样式 */
+.block-placeholder-card {
+    margin: 1.5rem 0;
+    padding: 1.25rem;
+    background: var(--card-hover);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    transition: border-color 0.3s ease, box-shadow 0.3s ease;
+    cursor: pointer;
+}
+
+.block-placeholder-card:hover {
+    border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.block-placeholder-card .card-info {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.block-placeholder-card .card-icon {
+    color: var(--accent);
+    background: var(--accent-dim);
+    border-radius: 8px;
+    width: 2.25rem;
+    height: 2.25rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.block-placeholder-card .card-title {
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: var(--text-main);
+}
+
+.block-placeholder-card .card-desc {
+    font-size: 0.75rem;
+    color: var(--text-meta);
+    margin-top: 2px;
+}
+
+.block-placeholder-card .btn-expand {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--accent);
+    border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+    padding: 0.375rem 0.75rem;
+    border-radius: 6px;
+    background: transparent;
+    cursor: pointer;
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.block-placeholder-card:hover .btn-expand {
+    background: var(--accent-dim);
+}
+
+/* 占位虚线样式 */
+.block-placeholder-line {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin: 12px 0;
+    padding: 6px 14px;
+    border-bottom: 2px dashed color-mix(in srgb, var(--accent) 40%, transparent);
+    color: color-mix(in srgb, var(--accent) 80%, transparent);
+    font-size: 0.75rem;
+    font-weight: 700;
+    cursor: pointer;
+    user-select: none;
+    transition: color 0.3s ease, border-color 0.3s ease,
+                background-color 0.3s ease, box-shadow 0.3s ease,
+                border-radius 0.3s ease;
+    position: relative;
+}
+
+.block-placeholder-line:hover {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 6%, transparent);
+    border-radius: 4px;
+    box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
 /* --- Login Indicator (compact user status bar) --- */

@@ -1216,7 +1216,7 @@
                     <span class="text-[11px] font-mono text-meta shrink-0">${formatBytes(item.size)}</span>
                 </div>
                 <div class="w-full h-1.5 rounded-full bg-card overflow-hidden">
-                    <div class="h-full bg-accent transition-all duration-150" style="width:${pct}%"></div>
+                    <div class="ft-progress-bar h-full bg-accent transition-all duration-150"></div>
                 </div>
                 <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-meta">
                     <span>${escapeHtml(item.statusText || (pct + '%'))}</span>
@@ -1224,6 +1224,13 @@
                 </div>
                 ${actionsHtml}
             `;
+
+            // The width is set through CSSOM rather than an inline style=""
+            // attribute: this HTML goes through innerHTML, which the Trusted
+            // Types default policy sanitizes, and that policy strips style
+            // attributes — the bar would then never show any progress.
+            const progressBar = card.querySelector('.ft-progress-bar');
+            if (progressBar) progressBar.style.width = pct + '%';
 
             const acceptBtn = card.querySelector('.ft-accept-btn');
             const rejectBtn = card.querySelector('.ft-reject-btn');

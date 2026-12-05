@@ -12,6 +12,16 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+/**
+ * Inline extensions: {@code [[key]]}, {@code [% n %]} and {@code [!! status | label]}.
+ *
+ * <p>Each consumes its marker run and appends a node at the current position.
+ * The {@code flushTextNode()} call before {@code appendNode} is load bearing:
+ * the parser keeps the text that precedes the match in a pending node that is
+ * only appended to the block later, so appending directly put the node in front
+ * of the text it was meant to follow (`按 [[Ctrl+C]] 复制` rendered as
+ * {@code <kbd>Ctrl+C</kbd>按 复制}).</p>
+ */
 public class MdInlineParserExtension implements InlineParserExtension {
     private static final Pattern KEYBOARD_PATTERN = Pattern.compile("^\\[\\[(.+?)\\]\\]");
     private static final Pattern PROGRESS_PATTERN = Pattern.compile("^\\[%\\s*(\\d+)\\s*%\\]");
@@ -38,7 +48,8 @@ public class MdInlineParserExtension implements InlineParserExtension {
                 inlineParser.setIndex(index + kbdMatcher.end());
                 MdNodes.KeyboardNode node = new MdNodes.KeyboardNode(remainder.subSequence(0, kbdMatcher.end()));
                 node.appendChild(new com.vladsch.flexmark.ast.Text(kbdMatcher.group(1)));
-                inlineParser.getBlock().appendChild(node);
+                inlineParser.flushTextNode();
+                inlineParser.appendNode(node);
                 return true;
             }
 
@@ -48,7 +59,8 @@ public class MdInlineParserExtension implements InlineParserExtension {
                 inlineParser.setIndex(index + progMatcher.end());
                 int value = Integer.parseInt(progMatcher.group(1));
                 MdNodes.ProgressNode node = new MdNodes.ProgressNode(remainder.subSequence(0, progMatcher.end()), value);
-                inlineParser.getBlock().appendChild(node);
+                inlineParser.flushTextNode();
+                inlineParser.appendNode(node);
                 return true;
             }
 
@@ -59,7 +71,8 @@ public class MdInlineParserExtension implements InlineParserExtension {
                 String status = statusMatcher.group(1);
                 String label = statusMatcher.group(2);
                 MdNodes.StatusBadgeNode node = new MdNodes.StatusBadgeNode(remainder.subSequence(0, statusMatcher.end()), status, label);
-                inlineParser.getBlock().appendChild(node);
+                inlineParser.flushTextNode();
+                inlineParser.appendNode(node);
                 return true;
             }
         }

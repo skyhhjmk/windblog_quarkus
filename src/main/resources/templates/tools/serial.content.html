@@ -7,14 +7,6 @@
 {/if}
     <div id="pjax-nav-path" class="hidden">{config:siteNavRoot} / <a href="{languagePrefix}/tools" class="hover:text-accent transition-colors">tools</a> / serial</div>
 
-    <style nonce="{cspNonce}">
-        #serialScreen { background: #050b16; }
-        #serialScreen .xterm { height: 100%; padding: 10px; }
-        #serialScreen .xterm-viewport { background-color: #050b16 !important; }
-        #serialScreen .xterm-screen { height: 100%; }
-        .serial-glow { box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.12), 0 24px 70px -40px rgba(34, 211, 238, 0.5); }
-        .serial-scanline { background-image: repeating-linear-gradient(0deg, rgba(255,255,255,0.018) 0 1px, transparent 1px 3px); }
-    </style>
 
     <section class="space-y-6" id="serialToolApp">
         <header class="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-border/60 pb-6">

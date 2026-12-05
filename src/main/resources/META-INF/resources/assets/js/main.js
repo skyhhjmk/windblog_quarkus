@@ -4635,87 +4635,33 @@
             }
         }
 
-        // ==========================================
-        // Smart Sticky Sidebar (Dual-direction natural sticky)
-        // ==========================================
-        let lastSidebarScrollY = window.scrollY || 0;
-        let sidebarStickyTop = 80;
-        let sidebarResizeObserver = null;
+        // The sidebar's scroll behaviour is pure CSS now — see #sidebar-container
+        // in base.html (sticky below the header, scrolls internally). It used to
+        // be a JS "dual-direction sticky" that recomputed the sidebar's `top`
+        // every animation frame from the scroll delta: that forced a layout pass
+        // per frame (offsetHeight), and once the accumulated top hit its clamp
+        // the sidebar jumped back and stopped tracking altogether. With a
+        // sidebar taller than the viewport it also moved the widgets under the
+        // reader's cursor, making them hard to click while scrolling.
 
-        function updateStickySidebar(reset = false) {
-            const sidebar = document.getElementById('sidebar-container');
-            if (!sidebar) return;
-
-            // Only apply on desktop (>= 768px) where sidebar is placed alongside main content
-            if (window.innerWidth < 768) {
-                sidebar.style.position = '';
-                sidebar.style.top = '';
-                return;
-            }
-
-            const headerOffset = 80; // 5rem = 80px (sticky header 64px + 16px buffer)
-            const bottomOffset = 24; // 1.5rem = 24px bottom buffer
-            const windowHeight = window.innerHeight;
-            const sidebarHeight = sidebar.offsetHeight;
-            const availableHeight = windowHeight - headerOffset - bottomOffset;
-
-            // When sidebar fits entirely within the viewport, pin to header offset
-            if (sidebarHeight <= availableHeight) {
-                sidebar.style.position = 'sticky';
-                sidebar.style.top = `${headerOffset}px`;
-                sidebarStickyTop = headerOffset;
-                lastSidebarScrollY = window.scrollY || 0;
-                return;
-            }
-
-            const scrollY = window.scrollY || document.documentElement.scrollTop || 0;
-            if (reset) {
-                sidebarStickyTop = headerOffset;
-                lastSidebarScrollY = scrollY;
-                sidebar.style.position = 'sticky';
-                sidebar.style.top = `${headerOffset}px`;
-                return;
-            }
-
-            const delta = scrollY - lastSidebarScrollY;
-            lastSidebarScrollY = scrollY;
-
-            const maxTop = headerOffset;
-            const minTop = windowHeight - sidebarHeight - bottomOffset;
-
-            sidebarStickyTop = Math.max(minTop, Math.min(maxTop, sidebarStickyTop - delta));
-
-            sidebar.style.position = 'sticky';
-            sidebar.style.top = `${sidebarStickyTop}px`;
-        }
-
-        function initStickySidebarObserver() {
-            const sidebar = document.getElementById('sidebar-container');
-            if (!sidebar || typeof ResizeObserver === 'undefined') return;
-            if (sidebarResizeObserver) {
-                sidebarResizeObserver.disconnect();
-            }
-            sidebarResizeObserver = new ResizeObserver(() => {
-                updateStickySidebar();
-            });
-            sidebarResizeObserver.observe(sidebar);
-        }
-
+        // Scroll-spy and the reading-progress ring are all that scroll handlers do
+        // now. `scrollTicking` is released in a finally block: an exception thrown
+        // by either callback used to leave it stuck at true, which silently killed
+        // every later scroll update — the chapter highlight just stopped
+        // following the reader.
         let scrollTicking = false;
         window.addEventListener('scroll', () => {
             if (!scrollTicking) {
                 window.requestAnimationFrame(() => {
-                    updateScrollspy();
-                    updateScrollProgress();
-                    updateStickySidebar();
-                    scrollTicking = false;
+                    try {
+                        updateScrollspy();
+                        updateScrollProgress();
+                    } finally {
+                        scrollTicking = false;
+                    }
                 });
                 scrollTicking = true;
             }
-        }, { passive: true });
-
-        window.addEventListener('resize', () => {
-            updateStickySidebar(true);
         }, { passive: true });
 
         // ==========================================
@@ -5115,13 +5061,9 @@
                 initToc();
                 closeMobileTocDrawer();
                 updateScrollProgress();
-                updateStickySidebar(true);
-                initStickySidebarObserver();
             },
             refresh() {
                 initToc();
-                updateStickySidebar(true);
-                initStickySidebarObserver();
             }
         });
         WindBlogLifecycle.register('post-reactions', {

@@ -364,7 +364,7 @@ public final class SettingCatalogue {
                 .put("key", "themes")
                 .put("label", "主题注册表")
                 .put("widget", "hidden_json")
-                .put("hint", "内置主题（default/paper/minecraft）由 ThemeRegistry 提供；自定义主题可在此扩展，"
+                .put("hint", "内置主题（default/paper/minecraft/terminal）由 ThemeRegistry 提供；自定义主题可在此扩展，"
                         + "每项 {id,label,cssUrl,enabled}，cssUrl 必须同源且指向 /assets/ 或 uploads。");
 
         ObjectNode value = MAPPER.createObjectNode();

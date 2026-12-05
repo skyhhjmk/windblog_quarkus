@@ -1,0 +1,148 @@
+/*
+ * Styles for the /tools/* pages: serial console, image converter, image
+ * generator and file transfer.
+ *
+ * These rules used to sit in an inline <style> inside each tools/*.content.html
+ * fragment. PJAX swaps #pjax-container with `container.innerHTML = …`, and the
+ * Trusted Types `default` policy (assets/js/windblog-dom-safety.js) drops
+ * <style> elements on that path — CSP admits only nonce'd styles, and a nonce
+ * cannot survive innerHTML. Served as a real stylesheet through the
+ * `tools` feature in pjax-lifecycle.js, they survive navigation.
+ */
+
+/* --- Serial console (tools/serial.content.html) --- */
+#serialScreen { background: #050b16; }
+#serialScreen .xterm { height: 100%; padding: 10px; }
+#serialScreen .xterm-viewport { background-color: #050b16 !important; }
+#serialScreen .xterm-screen { height: 100%; }
+.serial-glow { box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.12), 0 24px 70px -40px rgba(34, 211, 238, 0.5); }
+.serial-scanline { background-image: repeating-linear-gradient(0deg, rgba(255,255,255,0.018) 0 1px, transparent 1px 3px); }
+
+/* --- Image converter (tools/image-converter.content.html) --- */
+.ic-dropzone.ic-dragover {
+    border-color: var(--accent, #10b981);
+    background-color: rgba(16, 185, 129, 0.08);
+}
+.ic-pair-pill[data-active="true"] {
+    border-color: var(--accent, #10b981);
+    background-color: rgba(16, 185, 129, 0.15);
+    color: var(--text-main);
+    font-weight: 700;
+}
+.ic-range {
+    accent-color: var(--accent, #10b981);
+}
+.ic-checker {
+    background-color: #18181b;
+    background-image:
+        linear-gradient(45deg, rgba(255, 255, 255, 0.06) 25%, transparent 25%),
+        linear-gradient(-45deg, rgba(255, 255, 255, 0.06) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, rgba(255, 255, 255, 0.06) 75%),
+        linear-gradient(-45deg, transparent 75%, rgba(255, 255, 255, 0.06) 75%);
+    background-size: 14px 14px;
+    background-position: 0 0, 0 7px, 7px -7px, -7px 0;
+}
+
+/* --- Image generator (tools/image-generator.content.html) --- */
+.ig-checkerboard {
+    background-color: #18181b;
+    background-image:
+        linear-gradient(45deg, rgba(255, 255, 255, 0.06) 25%, transparent 25%),
+        linear-gradient(-45deg, rgba(255, 255, 255, 0.06) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, rgba(255, 255, 255, 0.06) 75%),
+        linear-gradient(-45deg, transparent 75%, rgba(255, 255, 255, 0.06) 75%);
+    background-size: 20px 20px;
+    background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+}
+.ig-dropzone.ig-dragover {
+    border-color: var(--accent, #a855f7);
+    background-color: rgba(168, 85, 247, 0.08);
+}
+.ig-range {
+    accent-color: var(--accent, #a855f7);
+}
+.ig-algo-btn[data-active="true"] {
+    border-color: var(--accent, #a855f7);
+    background-color: rgba(168, 85, 247, 0.14);
+    color: var(--text-main);
+}
+.ig-main-tab[data-active="true"] {
+    background-color: var(--accent);
+    color: var(--accent-foreground, #ffffff);
+    border-color: var(--accent);
+}
+.ig-sub-tab[data-active="true"] {
+    border-color: var(--accent);
+    background-color: rgba(168, 85, 247, 0.14);
+    color: var(--text-main);
+}
+.ig-palette-chip[data-active="true"] {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(168, 85, 247, 0.28);
+}
+#igMainCanvas {
+    max-width: 100%;
+    height: auto;
+    display: block;
+    margin: 0 auto;
+    cursor: crosshair;
+}
+#igMainCanvas.ig-zoom-pixel {
+    max-width: none;
+    image-rendering: pixelated;
+}
+
+/* --- File transfer (tools/file-transfer.content.html) --- */
+.ft-dropzone.ft-dragover {
+    border-color: var(--accent, #10b981);
+    background-color: rgba(16, 185, 129, 0.08);
+}
+#ftQrVideo {
+    transform: scaleX(1);
+}
+.ft-switch {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    width: 2.25rem;
+    height: 1.25rem;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+.ft-switch input {
+    position: absolute;
+    opacity: 0;
+    width: 0;
+    height: 0;
+    margin: 0;
+    padding: 0;
+    pointer-events: none;
+    appearance: none;
+    -webkit-appearance: none;
+}
+.ft-switch-track {
+    position: relative;
+    width: 2.25rem;
+    height: 1.25rem;
+    border-radius: 9999px;
+    background-color: rgba(148, 163, 184, 0.35);
+    transition: background-color 0.2s ease;
+}
+.ft-switch-track::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 1rem;
+    height: 1rem;
+    border-radius: 9999px;
+    background-color: #ffffff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+    transition: transform 0.2s ease;
+}
+.ft-switch input:checked + .ft-switch-track {
+    background-color: #10b981;
+}
+.ft-switch input:checked + .ft-switch-track::after {
+    transform: translateX(1rem);
+}

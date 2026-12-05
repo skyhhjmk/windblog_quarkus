@@ -183,16 +183,21 @@ $env:WINDBLOG_IT_DB_NAME = 'windblog'
 
 脚本输出的本地耗时仅用于回归阈值，生产应保存真实数据量下的执行计划和首次建索引锁表记录。
 
-## 清理本地边缘同步测试夹具
+## 清理本地共享库中的测试夹具
 
-边缘同步测试会创建 `edge-sync-user-*` 和 `edge-post-*` 夹具。测试代码使用 `@TestTransaction` 回滚，避免新数据进入共享开发库；历史运行已经写入的数据必须先预览，再显式清理：
+测试不得往共享开发库留数据。项目里的做法有两种：多数用例用 `@TestTransaction` 回滚；夹具必须以已提交状态存在时（例如边缘快照重建要跨事务读到它），用例自己在 `@AfterEach` 里删除。`PublicPreviewProvenanceTest` 属于后者——它用 `QuarkusTransaction.requiringNew()` 提交一篇公开文章，因此该用例现已自带清理。
+
+历史运行留下的夹具仍需先预览、再显式清理，目前有两族：
+
+- `edge-sync-user-*` / `edge-post-*`——边缘同步测试
+- `provenance-author-*` / `provenance-post-*`——公开预览溯源测试（正文是内部标记文本，会在站点上以"文章"形态出现）
 
 ```powershell
 .\scripts\cleanup-windblog-edge-test-fixtures.ps1 -DbContainer postgresdb -DbUser postgres -DbName postgres
 .\scripts\cleanup-windblog-edge-test-fixtures.ps1 -DbContainer postgresdb -DbUser postgres -DbName postgres -Apply
 ```
 
-第一条命令只读列出匹配用户和文章；第二条命令在事务中删除匹配文章及其级联测试关联，并只删除不再被文章/版本引用的测试用户。脚本发现其他引用时会保留用户并失败，不会扩大删除范围。生产数据库不得运行此脚本。
+第一条命令只读列出匹配用户和文章；第二条命令在事务中删除匹配文章及其级联测试关联，并只删除不再被文章/版本引用的测试用户。脚本发现其他引用时会保留用户并失败，不会扩大删除范围；清理后还会复查用户与文章是否归零。生产数据库不得运行此脚本。
 ## 备份与恢复
 
 目标是 3-2-1：主机在线数据、同机或外接加密备份、异地/云端加密备份。数据库备份应包含

@@ -917,8 +917,11 @@
             <div data-wb-ad-placement="content_bottom"></div>
         </div>
 
-        <!-- Sidebar Column (Asymmetric 3:1 approx) -->
-        <aside id="sidebar-container" class="w-full md:w-[320px] shrink-0 md:sticky md:top-20 md:self-start">
+        <!-- Sidebar Column (Asymmetric 3:1 approx). The rail is 344px: a 320px
+             content column plus the 12px side padding theme.css puts on it so
+             that widget box-shadows are not clipped by the sidebar's own
+             scrollport. -->
+        <aside id="sidebar-container" class="w-full md:w-[344px] shrink-0 md:sticky md:top-20 md:self-start custom-scrollbar">
             <div data-wb-ad-placement="sidebar"></div>
             {#insert sidebar}
                 {#include sidebar/area.html area='default' /}
@@ -1005,6 +1008,9 @@
 <script src="/assets/js/theme-manager{assetMinSuffix}.js?v={assetVersion}" defer></script>
 <script src="/assets/js/perf-tier{assetMinSuffix}.js?v={assetVersion}" defer></script>
 <script src="/assets/js/pjax-lifecycle{assetMinSuffix}.js?v={assetVersion}" data-asset-min="{assetMinSuffix}" data-asset-version="{assetVersion}" defer></script>
+{#if config:activeTheme == 'terminal'}
+<script src="/assets/js/terminal-depth{assetMinSuffix}.js?v={assetVersion}" defer></script>
+{/if}
 <script src="/assets/js/inline-loader{assetMinSuffix}.js?v={assetVersion}" defer></script>
 <script src="/assets/js/ui{assetMinSuffix}.js?v={assetVersion}" defer></script>
 <script src="/assets/js/visitor-welcome{assetMinSuffix}.js?v={assetVersion}" defer></script>

@@ -7,9 +7,10 @@
  * are actually rendered inside the article body and opens them in a
  * click-to-zoom lightbox with a FLIP transition from the inline thumbnail.
 
- * #post-content-section is the stable root: post-premium.js renames the
- * inner #post-body-content wrapper when it builds its block outline, so the
- * inner id cannot be used as the long-lived anchor.
+ * #post-content-section is the stable root: post-premium.js adds classes, ids
+ * and inline display state to the article body's children when it applies the
+ * reader's block preferences, so the inner #post-body-content wrapper is not a
+ * durable anchor.
  *
  * Locked blocks never contain image markup. Authorized block HTML is injected
  * by post-premium.js into the same article body, and the MutationObserver below

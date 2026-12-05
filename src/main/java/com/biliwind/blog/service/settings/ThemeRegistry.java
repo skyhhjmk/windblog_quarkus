@@ -21,7 +21,7 @@ import java.util.Map;
 /**
  * 内置主题注册表。
  *
- * <p>内置主题以 Java 常量声明（默认圆角风格、纸带票据风格、Minecraft 方块风格）；
+ * <p>内置主题以 Java 常量声明（默认圆角风格、纸带票据风格、Minecraft 方块风格、终端 TUI 风格）；
  * 自定义主题存 DB（appearance.themes.customThemes）或文件扫描目录，
  * 由服务端合并生成公开 manifest，供前端按需加载 themes/{id}.css。</p>
  */
@@ -33,6 +33,7 @@ public class ThemeRegistry {
     public static final String DEFAULT = "default";
     public static final String PAPER = "paper";
     public static final String MINECRAFT = "minecraft";
+    public static final String TERMINAL = "terminal";
 
     public static final Map<String, ThemeEntry> BUILTINS = buildBuiltins();
 
@@ -71,6 +72,17 @@ public class ThemeRegistry {
                 0,
                 "block",
                 "像素直角方块、3D 立体斜角边框与硬朗像素阴影，沙盒体素视觉"));
+        map.put(TERMINAL, new ThemeEntry(
+                TERMINAL,
+                "终端 · TUI 风格",
+                true,
+                true,
+                "/assets/css/themes/terminal.css",
+                null,
+                null,
+                0,
+                "terminal",
+                "全站等宽字体与 1px 硬边框构成的终端界面，配色取自 Linux 终端 ANSI 调色板"));
         return Collections.unmodifiableMap(map);
     }
 

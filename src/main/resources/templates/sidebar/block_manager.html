@@ -28,6 +28,7 @@
                 <span class="text-xs font-bold">占位虚线</span>
             </button>
         </div>
+        <p id="pref-mode-hint" class="text-[10px] text-gray-500 leading-relaxed"></p>
     </div>
 
     <!-- 2. 信息级别开关 -->
@@ -36,6 +37,7 @@
             <label class="text-xs font-bold text-gray-400 uppercase tracking-wider">信息级别过滤</label>
             <button type="button" id="btn-select-all-levels" class="text-[10px] text-accent hover:underline font-bold">全选</button>
         </div>
+        <p class="text-[10px] text-gray-500 italic leading-relaxed">级别是嵌套的：勾选上一级会带上它包含的下一级，取消下一级会同时取消包含它的上一级。</p>
         <div id="level-toggles-container" class="space-y-2.5">
             <!-- JS dynamically inserts level check-boxes -->
             <p class="text-xs text-gray-500 italic">未检测到定制区块...</p>
@@ -62,156 +64,3 @@
         </div>
     </div>
 </div>
-
-<style nonce="{cspNonce}">
-    .pref-mode-btn {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 6px 4px;
-        border-radius: 8px;
-        color: var(--text-meta);
-        background: transparent;
-        border: none;
-        cursor: pointer;
-        transition: color 0.2s cubic-bezier(0.4, 0, 0.2, 1),
-                    background-color 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-    }
-    .pref-mode-btn:hover {
-        color: var(--text-main);
-        background: var(--hover-surface);
-    }
-    .pref-mode-btn.active {
-        color: var(--accent);
-        background: var(--input-bg);
-        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
-    }
-    
-    /* 侧边栏开关复选框样式 */
-    .block-checkbox-wrapper {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 6px 10px;
-        background: var(--card-hover);
-        border: 1px solid var(--border);
-        border-radius: 8px;
-        transition: background-color 0.2s ease, border-color 0.2s ease;
-    }
-    .block-checkbox-wrapper:hover {
-        background: var(--hover-surface);
-        border-color: color-mix(in srgb, var(--accent) 35%, transparent);
-    }
-    .block-checkbox-label {
-        font-size: 13px;
-        color: var(--text-main);
-        font-weight: 500;
-        cursor: pointer;
-    }
-    
-    /* 区块大纲项 */
-    .block-outline-item {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        padding: 8px 10px;
-        background: var(--card-hover);
-        border: 1px solid var(--border);
-        border-radius: 8px;
-        color: var(--text-body);
-        transition: background-color 0.2s ease, border-color 0.2s ease,
-                    color 0.2s ease, transform 0.2s ease;
-        text-decoration: none;
-    }
-    .block-outline-item:hover {
-        background: color-mix(in srgb, var(--accent) 8%, transparent);
-        border-color: color-mix(in srgb, var(--accent) 35%, transparent);
-        color: var(--accent);
-        transform: translateX(4px);
-    }
-    
-    /* 占位卡片样式 */
-    .block-placeholder-card {
-        margin: 1.5rem 0;
-        padding: 1.25rem;
-        background: var(--card-hover);
-        border: 1px solid var(--border);
-        border-radius: 12px;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 1rem;
-        transition: border-color 0.3s ease, box-shadow 0.3s ease;
-        cursor: pointer;
-    }
-    .block-placeholder-card:hover {
-        border-color: color-mix(in srgb, var(--accent) 35%, transparent);
-        box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 10%, transparent);
-    }
-    .block-placeholder-card .card-info {
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-    }
-    .block-placeholder-card .card-icon {
-        color: var(--accent);
-        background: var(--accent-dim);
-        border-radius: 8px;
-        width: 2.25rem;
-        height: 2.25rem;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-    }
-    .block-placeholder-card .card-title {
-        font-size: 0.875rem;
-        font-weight: 700;
-        color: var(--text-main);
-    }
-    .block-placeholder-card .card-desc {
-        font-size: 0.75rem;
-        color: var(--text-meta);
-        margin-top: 2px;
-    }
-    .block-placeholder-card .btn-expand {
-        font-size: 0.75rem;
-        font-weight: 700;
-        color: var(--accent);
-        border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
-        padding: 0.375rem 0.75rem;
-        border-radius: 6px;
-        background: transparent;
-        cursor: pointer;
-        transition: background-color 0.2s ease, border-color 0.2s ease;
-    }
-    .block-placeholder-card:hover .btn-expand {
-        background: var(--accent-dim);
-    }
-    
-    /* 占位虚线样式 */
-    .block-placeholder-line {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-        margin: 12px 0;
-        padding: 6px 14px;
-        border-bottom: 2px dashed color-mix(in srgb, var(--accent) 40%, transparent);
-        color: color-mix(in srgb, var(--accent) 80%, transparent);
-        font-size: 0.75rem;
-        font-weight: 700;
-        cursor: pointer;
-        user-select: none;
-        transition: color 0.3s ease, border-color 0.3s ease,
-                    background-color 0.3s ease, box-shadow 0.3s ease,
-                    border-radius 0.3s ease;
-        position: relative;
-    }
-    .block-placeholder-line:hover {
-        color: var(--accent);
-        border-bottom-color: var(--accent);
-        background: color-mix(in srgb, var(--accent) 6%, transparent);
-        border-radius: 4px;
-        box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 30%, transparent);
-    }
-</style>

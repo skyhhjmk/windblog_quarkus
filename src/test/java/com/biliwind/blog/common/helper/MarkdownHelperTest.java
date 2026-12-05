@@ -397,4 +397,67 @@ class MarkdownHelperTest {
         assertEquals("", unsafeCard.attr("data-src"));
         assertEquals("", unsafeCard.attr("data-poster"));
     }
+
+    /*
+     * Inline extensions (==highlight==, [[key]], [% n %], [!! status | label]).
+     *
+     * They used to fail in two independent ways that the assertions below pin
+     * down: the highlight node was a subclass of the class the renderer is
+     * registered for, so flexmark found no renderer and dropped the run — text
+     * included; and the other three were appended to the block before the
+     * preceding text was flushed, landing them in front of it. mark/kbd/progress
+     * were also missing from the sanitizer whitelist, so the tags were unwrapped
+     * (or, for progress, removed) on the way out.
+     */
+
+    @Test
+    void shouldRenderHighlightAroundItsText() {
+        var p = org.jsoup.Jsoup.parseBodyFragment(MarkdownHelper.toHtml("前置 ==重点== 后置")).selectFirst("p");
+        var mark = p.selectFirst("mark");
+        assertTrue(mark != null, "==highlight== must render a <mark>");
+        assertEquals("重点", mark.text(), "the highlighted text must survive");
+        assertEquals("前置 重点 后置", p.text().replaceAll("\\s+", " "), "and stay in place");
+    }
+
+    @Test
+    void shouldRenderKeyboardKeyInPlace() {
+        var p = org.jsoup.Jsoup.parseBodyFragment(MarkdownHelper.toHtml("按 [[Ctrl+C]] 复制")).selectFirst("p");
+        var kbd = p.selectFirst("kbd");
+        assertTrue(kbd != null, "[[key]] must render a <kbd>");
+        assertEquals("Ctrl+C", kbd.text());
+        assertEquals("按 Ctrl+C 复制", p.text().replaceAll("\\s+", " "), "key must not jump to the front");
+    }
+
+    @Test
+    void shouldRenderProgressBarWithItsValue() {
+        var p = org.jsoup.Jsoup.parseBodyFragment(MarkdownHelper.toHtml("进度 [% 75 %] 完成")).selectFirst("p");
+        var progress = p.selectFirst("progress");
+        assertTrue(progress != null, "[% n %] must render a <progress>");
+        assertEquals("75", progress.attr("value"));
+        assertEquals("100", progress.attr("max"));
+        assertEquals("进度 完成", p.text().replaceAll("\\s+", " "));
+    }
+
+    @Test
+    void shouldRenderStatusBadgeInPlace() {
+        var p = org.jsoup.Jsoup.parseBodyFragment(
+                MarkdownHelper.toHtml("状态 [!! success | 已完成] 结束")).selectFirst("p");
+        var badge = p.selectFirst("span.badge");
+        assertTrue(badge != null, "[!! status | label] must render a badge");
+        assertTrue(badge.hasClass("badge-success"), "status becomes the badge-<status> class: " + badge.className());
+        assertEquals("已完成", badge.text());
+        assertEquals("状态 已完成 结束", p.text().replaceAll("\\s+", " "), "badge must not jump to the front");
+    }
+
+    @Test
+    void shouldKeepEveryInlineExtensionOrderedInOneParagraph() {
+        var p = org.jsoup.Jsoup.parseBodyFragment(
+                MarkdownHelper.toHtml("x ==h== y [[k]] z [!! i | b] w")).selectFirst("p");
+        assertEquals(1, p.select("mark").size());
+        assertEquals(1, p.select("kbd").size());
+        assertEquals(1, p.select("span.badge").size());
+        assertEquals("x h y k z b w", p.text().replaceAll("\\s+", " "),
+                "all three must keep their position in the sentence");
+        assertTrue(!p.text().contains("=="), "no delimiter may leak into the text");
+    }
 }

@@ -3,9 +3,7 @@ package com.biliwind.blog.common.markdown;
 import com.vladsch.flexmark.parser.core.delimiter.Delimiter;
 import com.vladsch.flexmark.parser.delimiter.DelimiterProcessor;
 import com.vladsch.flexmark.parser.delimiter.DelimiterRun;
-import com.vladsch.flexmark.util.ast.DelimitedNode;
 import com.vladsch.flexmark.util.ast.Node;
-import com.vladsch.flexmark.util.sequence.BasedSequence;
 
 public class HighlightDelimiterProcessor implements DelimiterProcessor {
     @Override
@@ -33,7 +31,10 @@ public class HighlightDelimiterProcessor implements DelimiterProcessor {
 
     @Override
     public void process(Delimiter opener, Delimiter closer, int delimitersUsed) {
-        HighlightNode node = new HighlightNode(opener.getTailChars(delimitersUsed));
+        // Must be MdNodes.HighlightNode itself, not a subclass: flexmark looks
+        // renderers up by exact class, and a subclass would render as nothing,
+        // dropping the highlighted text along with it.
+        MdNodes.HighlightNode node = new MdNodes.HighlightNode(opener.getTailChars(delimitersUsed));
         opener.moveNodesBetweenDelimitersTo(node, closer);
     }
 
@@ -55,28 +56,5 @@ public class HighlightDelimiterProcessor implements DelimiterProcessor {
     @Override
     public boolean skipNonOpenerCloser() {
         return false;
-    }
-    
-    public static class HighlightNode extends MdNodes.HighlightNode implements DelimitedNode {
-        private BasedSequence openingMarker = BasedSequence.NULL;
-        private BasedSequence closingMarker = BasedSequence.NULL;
-        private BasedSequence text = BasedSequence.NULL;
-
-        public HighlightNode(BasedSequence chars) {
-            super(chars);
-        }
-
-        @Override
-        public BasedSequence getOpeningMarker() { return openingMarker; }
-        @Override
-        public void setOpeningMarker(BasedSequence openingMarker) { this.openingMarker = openingMarker; }
-        @Override
-        public BasedSequence getClosingMarker() { return closingMarker; }
-        @Override
-        public void setClosingMarker(BasedSequence closingMarker) { this.closingMarker = closingMarker; }
-        @Override
-        public BasedSequence getText() { return text; }
-        @Override
-        public void setText(BasedSequence text) { this.text = text; }
     }
 }

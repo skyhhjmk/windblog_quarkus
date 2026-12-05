@@ -36,10 +36,18 @@ public final class MarkdownHelper {
     // id 属性与购买按钮（data-price/data-post-ref）由页面模板生成，不接受作者内容注入：
     // id 可造成 DOM clobbering，伪造的购买按钮可误导用户与前端脚本。
     private static final Safelist POST_SAFE_LIST = Safelist.relaxed()
-            .addTags("hr", "pre", "code", "table", "thead", "tbody", "tr", "th", "td", "span", "div", "picture", "source", "canvas")
+            // mark/kbd/progress come from the inline extensions (==highlight==,
+            // [[key]], [% n %]). Without them jsoup unwraps mark/kbd (losing the
+            // emphasis and the key styling) and drops progress, which has no text
+            // to survive unwrapping. All three are inline text-level tags whose
+            // only attributes are a class plus numeric value/max — no URL or
+            // script surface — so allowing them adds no injection path.
+            .addTags("hr", "pre", "code", "mark", "kbd", "progress",
+                    "table", "thead", "tbody", "tr", "th", "td", "span", "div", "picture", "source", "canvas")
             .addAttributes("code", "class")
             .addAttributes("pre", "class")
             .addAttributes("span", "class")
+            .addAttributes("progress", "class", "value", "max")
             .addAttributes("div", "class", "data-name", "data-group", "data-title", "data-block-id", "data-translation-status",
                     "data-asciinema-player", "data-src", "data-idle-time-limit", "data-speed",
                     "data-pause-on-markers", "data-controls", "data-auto-play", "data-loop",
@@ -48,7 +56,10 @@ public final class MarkdownHelper {
                     "data-model-3d", "data-height", "data-auto-rotate", "data-camera-controls",
                     "data-wireframe", "data-background")
             .addAttributes("canvas", "class", "data-thumbhash")
-            .addAttributes("img", "width", "height", "loading", "decoding", "class")
+            .addAttributes("img", "width", "height", "loading", "decoding", "class",
+                    // CommonMark image titles (`![alt](src "title")`) are plain text
+                    // with no URL or script surface.
+                    "title")
             .addAttributes("picture", "class")
             .addAttributes("source", "type", "srcset", "media")
             .addAttributes("a", "href", "target", "rel", "class", "title",

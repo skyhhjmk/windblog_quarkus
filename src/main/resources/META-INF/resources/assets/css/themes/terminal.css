@@ -1,0 +1,485 @@
+/*
+ * Terminal Theme — Linux TUI Style (终端 · TUI 风格)
+ *
+ * Design Language:
+ *  - Colours are the visitor's actual terminal palette, not an invented one.
+ *    Dark mode is the Material-You dark scheme DankMaterialShell writes to
+ *    ~/.config/alacritty/dank-theme.toml (bg #141218, fg #e6e0e9, cursor
+ *    #d0bcff, dim #9d99a5), with the Powerlevel10k segment colours driving
+ *    status/success/error.
+ *  - Light mode is "a terminal session printed on paper": warm off-white
+ *    stock, dark ink, sepia accent.
+ *  - Everything monospace, square, 1px hard borders, no shadows — separation
+ *    comes from rules and spacing, the way a TUI does it.
+ *  - Emphasis is spent on scanability, not decoration: box-drawn section
+ *    frames, dot leaders between a title and its timestamp, a path-shaped
+ *    breadcrumb, and a status line in the footer.
+ */
+
+html[data-theme="terminal"] {
+    /* Terminal cells have square corners; only 2px is allowed anywhere. */
+    --wb-radius-card: 0px;
+    --wb-radius-control: 0px;
+    --wb-radius-pill: 0px;
+    --wb-radius-modal: 0px;
+    --radius-sm: 0px;
+    --radius-md: 0px;
+    --radius-lg: 0px;
+    --radius-xl: 0px;
+    /* The whole site runs on the terminal font — including prose. */
+    --font-sans: "JetBrains Mono", "JetBrainsMono Nerd Font", ui-monospace, SFMono-Regular, Menlo,
+        Consolas, "Sarasa Mono SC", "Noto Sans Mono CJK SC", "Sarasa Term SC", "WenQuanYi Zen Hei Mono",
+        "Liberation Mono", monospace;
+    /* Cell size of the backdrop grid; also the parallax plane's period divisor. */
+    --wb-term-cell-w: 8px;
+    --wb-term-cell-h: 18px;
+}
+
+/* The radius tokens only reach components that consume them; Tailwind's
+   `rounded-*` utilities on covers, chips, buttons and inputs bypass them
+   entirely. A terminal has no rounded rectangles at all, so this is reset
+   globally rather than chased element by element — one line to revert. */
+html[data-theme="terminal"] *,
+html[data-theme="terminal"] *::before,
+html[data-theme="terminal"] *::after {
+    border-radius: 0 !important;
+}
+
+.dark {
+    /* dark = the terminal itself (dank-theme.toml) */
+    --bg: #141218;
+    --bg-rgb: 20, 18, 24;
+    --bg-channels: 20 18 24;
+    --card-bg: #1c1a21;
+    --card-bg-channels: 28 26 33;
+    --panel-bg: var(--card-bg);
+    --input-bg: #211f27;
+    --input-bg-channels: 33 31 39;
+    /* xterm 237 (#3a3a3a), the Powerlevel10k VCS segment — the terminal's own
+       border grey. Kept as alpha over the dim colour so the channels/alpha
+       pair other rules rely on stays coherent. */
+    --border: rgba(157, 153, 165, 0.22);
+    --border-channels: 157 153 165;
+    --border-alpha: 0.22;
+    --border-hover: rgba(157, 153, 165, 0.45);
+    /* A TUI separates by rules, never by elevation. */
+    --card-shadow: none;
+    --card-hover-shadow: 0 0 0 1px var(--accent-line);
+    --text-main: #e6e0e9;
+    --text-main-channels: 230 224 233;
+    --fg: var(--text-main);
+    --text-body: #c3bdd0;
+    --text-body-channels: 195 189 208;
+    --text-meta: #9d99a5;
+    --text-meta-channels: 157 153 165;
+    --text-muted: #9d99a5;
+    --accent: #d0bcff;
+    --accent-rgb: 208, 188, 255;
+    --accent-channels: 208 188 255;
+    --accent-dim: rgba(208, 188, 255, 0.16);
+    --accent-foreground: #141218;
+    --accent-line: rgba(208, 188, 255, 0.34);
+    --focus-shadow-color: rgba(208, 188, 255, 0.4);
+    --card-hover: rgba(230, 224, 233, 0.03);
+    --hover-surface: rgba(230, 224, 233, 0.06);
+    --placeholder: rgba(230, 224, 233, 0.3);
+    --glass-bg: rgba(20, 18, 24, 0.9);
+    --glass-border: rgba(157, 153, 165, 0.22);
+    --overlay-bg: rgba(9, 8, 11, 0.78);
+    --inset-bg: #211f27;
+    --inset-border: rgba(157, 153, 165, 0.26);
+    --tag-bg: rgba(208, 188, 255, 0.1);
+    --tag-bg-hover: rgba(208, 188, 255, 0.2);
+    --tag-text: #d0bcff;
+    --tag-border: rgba(208, 188, 255, 0.28);
+    --image-placeholder-base: #1c1a21;
+    --image-placeholder-sheen: rgba(208, 188, 255, 0.3);
+    --image-placeholder-border: rgba(208, 188, 255, 0.6);
+    --image-placeholder-stripe: rgba(208, 188, 255, 0.1);
+    /* Terminal ANSI normal red / green (dank-theme.toml) */
+    --wb-auth-error-text: #ff728f;
+    --wb-auth-success-text: #7fff9a;
+    /* --- Terminal-native tokens used by the TUI chrome --- */
+    --wb-term-line: rgba(157, 153, 165, 0.34);
+    --wb-term-frame: rgba(157, 153, 165, 0.5);
+    --wb-term-dim: #9d99a5;
+    --wb-term-cursor: #d0bcff;
+    --wb-term-ok: #7fff9a;
+    --wb-term-warn: #ffda72;
+    --wb-term-err: #ff728f;
+    --wb-term-cyan: #5fd7ff;
+    --wb-term-ghost: rgba(230, 224, 233, 0.07);
+}
+
+.light {
+    /* light = the same session, printed on warm paper stock */
+    --bg: #e8e5e0;
+    --bg-rgb: 232, 229, 224;
+    --bg-channels: 232 229 224;
+    --card-bg: #f2efea;
+    --card-bg-channels: 242 239 234;
+    --panel-bg: var(--card-bg);
+    --input-bg: #dedad4;
+    --input-bg-channels: 222 218 212;
+    --border: rgba(38, 35, 31, 0.2);
+    --border-channels: 38 35 31;
+    --border-alpha: 0.2;
+    --border-hover: rgba(38, 35, 31, 0.38);
+    --card-shadow: none;
+    --card-hover-shadow: 0 0 0 1px var(--accent-line);
+    --text-main: #26231f;
+    --text-main-channels: 38 35 31;
+    --fg: var(--text-main);
+    --text-body: #46413a;
+    --text-body-channels: 70 65 58;
+    --text-meta: #6e6862;
+    --text-meta-channels: 110 104 98;
+    --text-muted: #6e6862;
+    --accent: #7a4a2a;
+    --accent-rgb: 122, 74, 42;
+    --accent-channels: 122 74 42;
+    --accent-dim: rgba(122, 74, 42, 0.12);
+    --accent-foreground: #f7f4f0;
+    --accent-line: rgba(122, 74, 42, 0.32);
+    --focus-shadow-color: rgba(122, 74, 42, 0.3);
+    --card-hover: rgba(38, 35, 31, 0.03);
+    --hover-surface: rgba(38, 35, 31, 0.06);
+    --placeholder: rgba(38, 35, 31, 0.36);
+    --glass-bg: rgba(242, 239, 234, 0.9);
+    --glass-border: rgba(38, 35, 31, 0.2);
+    --overlay-bg: rgba(38, 35, 31, 0.44);
+    --inset-bg: #dedad4;
+    --inset-border: rgba(38, 35, 31, 0.24);
+    --tag-bg: rgba(122, 74, 42, 0.09);
+    --tag-bg-hover: rgba(122, 74, 42, 0.18);
+    --tag-text: #7a4a2a;
+    --tag-border: rgba(122, 74, 42, 0.26);
+    --image-placeholder-base: #dedad4;
+    --image-placeholder-sheen: rgba(122, 74, 42, 0.26);
+    --image-placeholder-border: rgba(122, 74, 42, 0.6);
+    --image-placeholder-stripe: rgba(122, 74, 42, 0.1);
+    --wb-auth-error-text: #a3352f;
+    --wb-auth-success-text: #2f6b3a;
+    --wb-term-line: rgba(38, 35, 31, 0.3);
+    --wb-term-frame: rgba(38, 35, 31, 0.46);
+    --wb-term-dim: #6e6862;
+    --wb-term-cursor: #7a4a2a;
+    --wb-term-ok: #2f6b3a;
+    --wb-term-warn: #8a6a12;
+    --wb-term-err: #a3352f;
+    --wb-term-cyan: #2f6a6a;
+    --wb-term-ghost: rgba(38, 35, 31, 0.07);
+}
+
+/* Monospace needs its tracking reset — the shared body rule tightens for a
+   proportional face. */
+html[data-theme="terminal"] body {
+    letter-spacing: 0;
+}
+
+/* Tabular figures everywhere numbers are compared down a column. */
+html[data-theme="terminal"] {
+    font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   Terminal Depth Backdrop
+   --------------------------------------------------------------------------
+   Two planes live behind all content inside a fixed, clipped, negative-z-index
+   container built by terminal-depth.js — and only while this theme is active,
+   motion is allowed and the perf tier is above `minimal`. Nothing inside
+   #pjax-container is transformed, so the PJAX shared-element (FLIP) transition
+   is unaffected. body needs its own stacking context because `html` carries a
+   background-color too, which would otherwise paint over the planes.
+
+   The far plane is the character-cell grid of the terminal canvas (period
+   360px = 20 rows of 18px cells, so a one-period shift lands exactly on a cell
+   boundary); the near plane is ghost scrollback drifting past. Contrast is
+   deliberately below text level — the depth should register peripherally
+   without competing with the content you are reading.
+   ========================================================================== */
+html[data-theme="terminal"].wb-term-depth-active body {
+    isolation: isolate;
+}
+
+html[data-theme="terminal"].wb-term-depth-active .wb-term-depth {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+html[data-theme="terminal"].wb-term-depth-active .wb-term-depth-layer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    /* one extra period below the fold: a plane is shifted by at most one
+       period upward, so the painted box always covers the viewport */
+    height: calc(100% + var(--wb-term-depth-period, 400px));
+    transform: translate3d(0, 0, 0);
+    backface-visibility: hidden;
+    will-change: transform;
+}
+
+/* Far plane: the character-cell grid the page sits on. */
+html[data-theme="terminal"].wb-term-depth-active .wb-term-depth-layer[data-depth="far"] {
+    background-image:
+        linear-gradient(to right, var(--wb-term-ghost) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--wb-term-ghost) 1px, transparent 1px);
+    background-size: var(--wb-term-cell-w) var(--wb-term-cell-h);
+}
+
+/* Near plane: a block cursor and the ghost of the line it typed. The dash
+   rhythm is what makes the bar read as text rather than as a rule. */
+html[data-theme="terminal"].wb-term-depth-active .wb-term-depth-cursor {
+    position: absolute;
+    left: 0;
+    width: var(--wb-term-cell-w);
+    height: var(--wb-term-cell-h);
+    background: var(--wb-term-ghost);
+}
+
+html[data-theme="terminal"].wb-term-depth-active .wb-term-depth-line {
+    position: absolute;
+    left: 0;
+    height: 4px;
+    background-image: repeating-linear-gradient(
+        to right,
+        var(--wb-term-ghost) 0 4px,
+        transparent 4px 9px
+    );
+}
+
+/* ==========================================================================
+   TUI Chrome
+   --------------------------------------------------------------------------
+   One idiom, repeated: a prompt caret, the label, then a flexible dashed leader
+   running to the right edge. It is applied to every area title, every list
+   title and every sidebar widget header, so the eye learns one rule and can
+   scan any page with it.
+
+   Note on box-drawing: a literal ┌─[ title ]─┐ frame cannot be drawn reliably
+   in CSS-only, font-agnostic rules. Box-drawing glyphs paint their arms at the
+   centre of the character cell while CSS borders paint at the box edge, so
+   joining them needs the font's ascent/descent; a visitor with a different
+   monospace face would see the frame come apart. Hard 1px borders plus the
+   leader give the same panel reading without that dependency.
+   ========================================================================== */
+
+/* --- Header: a solid title bar, never frosted glass --- */
+html[data-theme="terminal"] header {
+    border-bottom-color: var(--wb-term-frame);
+}
+
+html[data-theme="terminal"] .wb-header-inner {
+    background: var(--bg);
+}
+
+/* Best effort: an opaque child already hides the blur, this just stops paying
+   for it. Wins over theme.css's perf-tier backdrop rules on specificity. */
+html[data-theme="terminal"] body > header.sticky {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+}
+
+/* --- Prompt caret + leader --- */
+html[data-theme="terminal"] [data-article-transition-part="title"],
+html[data-theme="terminal"] #pjax-container h1:not(.post-header-title):not(.prose *),
+html[data-theme="terminal"] #pjax-container h2.meta-mono,
+html[data-theme="terminal"] .zibll-widget-header-title {
+    display: flex;
+    align-items: baseline;
+    gap: 0.6ch;
+    min-width: 0;
+}
+
+html[data-theme="terminal"] [data-article-transition-part="title"]::before,
+html[data-theme="terminal"] #pjax-container h1:not(.post-header-title):not(.prose *)::before,
+html[data-theme="terminal"] #pjax-container h2.meta-mono::before,
+html[data-theme="terminal"] .zibll-widget-header-title::before {
+    content: '❯';
+    flex: 0 0 auto;
+    color: var(--accent);
+    font-weight: 400;
+}
+
+html[data-theme="terminal"] [data-article-transition-part="title"]::after,
+html[data-theme="terminal"] #pjax-container h1:not(.post-header-title):not(.prose *)::after,
+html[data-theme="terminal"] #pjax-container h2.meta-mono::after,
+html[data-theme="terminal"] .zibll-widget-header-title::after {
+    content: '';
+    flex: 1 1 auto;
+    min-width: 2ch;
+    align-self: center;
+    height: 0;
+    border-bottom: 1px dashed var(--wb-term-line);
+}
+
+/* Long titles must still be able to shrink and wrap inside the flex row. */
+html[data-theme="terminal"] [data-article-transition-part="title"] > a {
+    flex: 0 1 auto;
+    min-width: 0;
+}
+
+/* Every archive title gets one size — density over drama. `.text-5xl` and
+   `.font-black` are only utilities, so an ordinary rule outranks them. */
+html[data-theme="terminal"] #pjax-container h1:not(.post-header-title):not(.prose *) {
+    font-size: 1.35rem;
+    line-height: 1.45;
+    font-weight: 700;
+    letter-spacing: 0;
+    margin-bottom: 1rem;
+}
+
+html[data-theme="terminal"] #pjax-container h2.meta-mono {
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+/* The widget header drops its decorative icon: this theme's markers are
+   typographic (the caret and the leader), not pictorial. */
+html[data-theme="terminal"] .zibll-widget-header-icon {
+    display: none;
+}
+
+html[data-theme="terminal"] .zibll-widget-header-title {
+    flex: 1 1 auto;
+    letter-spacing: 0;
+}
+
+/* --- List rows: one framed panel, divided rows ----------------------------
+   The shared base gives every row its own bordered card with a 1.25rem gap and
+   a hover lift. A terminal lists rows inside one frame, separated by a single
+   rule, with no vertical motion on hover — denser and far quicker to scan. */
+html[data-theme="terminal"] .wb-paper-feed {
+    gap: 0;
+    border: 1px solid var(--wb-term-frame);
+    background: var(--card-bg);
+}
+
+html[data-theme="terminal"] .wb-paper-feed .wb-paper-item {
+    border: none;
+    border-bottom: 1px solid var(--border);
+    background: transparent;
+    box-shadow: none;
+    padding: 1.15rem 1.35rem;
+}
+
+html[data-theme="terminal"] .wb-paper-feed .wb-paper-item:last-child {
+    border-bottom: none;
+}
+
+/* Selection reads as a highlighted row, not as elevation. */
+html[data-theme="terminal"] .wb-paper-feed .wb-paper-item:hover {
+    background: var(--hover-surface);
+    border-color: var(--border-hover);
+    box-shadow: none;
+    transform: none;
+}
+
+html[data-theme="terminal"] [data-article-transition-part="meta"] {
+    color: var(--wb-term-dim);
+}
+
+/* Cover thumbnails are support material here, not the subject: shortened and
+   pushed to the edge so the row is mostly text. */
+html[data-theme="terminal"] .post-list-cover {
+    height: 7rem;
+    min-height: 7rem;
+    max-height: 7rem;
+}
+
+/* --- Vertical budget -------------------------------------------------------
+   The shared sheet sizes h1–h4 for prose: a 2.5rem top margin on all of them,
+   and 2rem with 0.5rem bottom padding on h2. Inside a list row and on an area
+   title that is 40–64px of nothing per row, so here the column's own gap does
+   the spacing instead. Prose keeps the sheet's rhythm. */
+html[data-theme="terminal"] .wb-paper-feed .wb-paper-item h1,
+html[data-theme="terminal"] .wb-paper-feed .wb-paper-item h2,
+html[data-theme="terminal"] .wb-paper-feed .wb-paper-item h3 {
+    margin: 0;
+    padding-bottom: 0;
+    font-weight: 700;
+}
+
+html[data-theme="terminal"] #pjax-container h1:not(.post-header-title):not(.prose *),
+html[data-theme="terminal"] #pjax-container h2.meta-mono {
+    margin-top: 0;
+}
+
+html[data-theme="terminal"] #pjax-container h2.meta-mono {
+    margin-bottom: 0.75rem;
+    padding-bottom: 0;
+    font-size: 0.95rem;
+    font-weight: 700;
+}
+
+html[data-theme="terminal"] .zibll-widget-header-title {
+    margin: 0;
+    padding-bottom: 0;
+}
+
+/* Post title: a heading, not a poster. */
+html[data-theme="terminal"] .post-header-title {
+    margin-top: 0;
+    padding-bottom: 0;
+    font-size: 1.9rem;
+    font-weight: 700;
+    letter-spacing: 0;
+}
+
+/* --- Post detail meta: label/value pairs, the way a system readout reads --- */
+html[data-theme="terminal"] .post-meta-label {
+    font-size: 9px;
+    letter-spacing: 0.12em;
+}
+
+html[data-theme="terminal"] .post-meta-value {
+    font-weight: 500;
+}
+
+/* --- Footer: a status line whose right segment teaches the one real key hint
+   (main.js SHORTCUTS.search === '/'), then wrapped link labels --- */
+html[data-theme="terminal"] footer {
+    border-top-color: var(--wb-term-frame);
+}
+
+html[data-theme="terminal"] footer::before {
+    content: '[/] 搜索';
+    display: block;
+    text-align: right;
+    padding-bottom: 0.5rem;
+    margin-bottom: 1.25rem;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.02em;
+    color: var(--wb-term-dim);
+    background-image: linear-gradient(to right, var(--wb-term-line) 0 100%);
+    background-repeat: no-repeat;
+    background-position: 0 100%;
+    background-size: 100% 1px;
+}
+
+html[data-theme="terminal"] footer a.meta-mono::before {
+    content: '[ ';
+    color: var(--wb-term-frame);
+}
+
+html[data-theme="terminal"] footer a.meta-mono::after {
+    content: ' ]';
+    color: var(--wb-term-frame);
+}
+
+/* --- Markers are typographic, not pictorial --------------------------------
+   The list rows, chips and the sidebar widget header all ship decorative
+   inline SVG icons. In this theme the marker is the caret, the bracket and the
+   leader, so those icons are suppressed. Every element keeps its text, and the
+   view counter keeps its title/aria-label — only the pictogram goes. */
+html[data-theme="terminal"] .badge-category svg,
+html[data-theme="terminal"] .badge-tag svg,
+html[data-theme="terminal"] .badge-ai svg,
+html[data-theme="terminal"] [data-article-transition-part="meta"] svg {
+    display: none;
+}
