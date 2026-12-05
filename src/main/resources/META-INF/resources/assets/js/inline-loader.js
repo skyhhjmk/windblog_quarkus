@@ -621,7 +621,16 @@
         }
     }
 
+    // Swarm build scope. The animation still runs on list pages (article cards,
+    // link and tool grids), but the article body no longer plays it: the
+    // per-block rebuild sweep re-animated prose the reader was already reading,
+    // and routed eligible paragraphs through the zero-CLS typing overlay. With
+    // this off an article body paints immediately — it is never pre-hidden and
+    // never re-typed.
+    const SWARM_REBUILDS_ARTICLE_BODY = false;
+
     function collectArticleBodyBlocks(root, options) {
+        if (!SWARM_REBUILDS_ARTICLE_BODY) return [];
         const scope = root || document.getElementById('pjax-content-root') || document;
         if (!scope || typeof scope.querySelector !== 'function') return [];
         const bodyRoot = scope.querySelector('#post-body-content, #vditor-preview');
