@@ -31,28 +31,15 @@
         <p id="pref-mode-hint" class="text-[10px] text-gray-500 leading-relaxed"></p>
     </div>
 
-    <!-- 2. 信息级别开关 -->
+    <!-- 2. 内容类型过滤（与正文右侧标识线同一维度） -->
     <div class="space-y-4 mb-6 pt-4 border-t border-border/20">
         <div class="flex items-center justify-between">
-            <label class="text-xs font-bold text-gray-400 uppercase tracking-wider">信息级别过滤</label>
-            <button type="button" id="btn-select-all-levels" class="text-[10px] text-accent hover:underline font-bold">全选</button>
+            <label class="text-xs font-bold text-gray-400 uppercase tracking-wider">内容类型过滤</label>
+            <button type="button" id="btn-select-all-types" class="text-[10px] text-accent hover:underline font-bold">全选</button>
         </div>
-        <p class="text-[10px] text-gray-500 italic leading-relaxed">级别是嵌套的：勾选上一级会带上它包含的下一级，取消下一级会同时取消包含它的上一级。</p>
-        <div id="level-toggles-container" class="space-y-2.5">
-            <!-- JS dynamically inserts level check-boxes -->
-            <p class="text-xs text-gray-500 italic">未检测到定制区块...</p>
-        </div>
-    </div>
-
-    <!-- 3. 分组虚拟层开关 -->
-    <div id="group-toggles-section" class="space-y-4 mb-6 pt-4 border-t border-border/20 hidden">
-        <div class="flex items-center justify-between">
-            <label class="text-xs font-bold text-gray-400 uppercase tracking-wider">内容分组过滤</label>
-            <button type="button" id="btn-select-all-groups" class="text-[10px] text-accent hover:underline font-bold">全选</button>
-        </div>
-        <div id="group-toggles-container" class="space-y-2.5">
-            <!-- JS dynamically inserts group check-boxes -->
-        </div>
+        <p class="text-[10px] text-gray-500 leading-relaxed">
+            「信息级别」与「内容分组」现在合并为同一个维度。正文右侧标识线上的每一段颜色代表一个区块类型，点击色段即可隐藏或显示该类型；此处的按钮作用于全部类型。
+        </p>
     </div>
 
     <!-- 4. 内容区块大纲 -->

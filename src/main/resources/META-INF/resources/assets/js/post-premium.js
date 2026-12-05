@@ -22,39 +22,62 @@
     // used to throw "Cannot access 'blockPrefs' before initialization", which
     // aborted initBlockManager() before it bound a single control.
     const expandedBlockIds = new Set();
+    // One preference dimension, not two. The old sidebar had a separate
+    // "信息级别" list (data-name) and a "内容分组" list (data-group), with the
+    // levels cascading into each other — but both answered the same question:
+    // which part of the article does this block belong to. They are merged into
+    // a single block *type*, which the right-hand rail both displays (one
+    // coloured segment per block) and controls (clicking a segment toggles
+    // every block of that type).
     let blockPrefs = {
         mode: 'hidden', // 'hidden', 'card', 'line'
-        enabledLevels: {},
-        enabledGroups: {}
+        disabledTypes: {}
     };
-    // Levels are nested: a "detailed" block also contains the "basic" and "quick"
-    // material, a "basic" block contains "quick". Enabling a level therefore has
-    // to enable everything it contains, and disabling one has to disable every
-    // level that contains it — otherwise the checkboxes settle into a state the
-    // filter cannot explain (it used to cascade on enable only, never on disable).
-    const LEVELS_CONTAINED_BY = {
-        'quick': [],
-        'basic': ['quick'],
-        'detailed': ['basic', 'quick']
+    // Rail runtime state. Declared here with the other globals for the same TDZ
+    // reason as `blockPrefs`: post-premium.js is loaded on demand, and the
+    // lifecycle can invoke mount() from inside register() — i.e. before any
+    // `let` further down this file has been evaluated.
+    let railBlocks = [];
+    let railSegments = [];
+    let railObserver = null;
+    let railScrollBound = false;
+    let railResizeBound = false;
+    let railRafPending = false;
+    let railLayoutPending = false;
+
+    // Type colour: data-name wins, data-group is the fallback, and an unusual
+    // name hashes into a stable palette so two blocks of one type never get
+    // different colours. The rail, the sidebar outline badges and the collapsed
+    // placeholders all read this same pair of maps.
+    const TYPE_COLORS = {
+        'quick': '#22c55e',
+        'basic': '#3b82f6',
+        'detailed': '#a855f7'
     };
-    const LEVELS_CONTAINING = {
-        'quick': ['basic', 'detailed'],
-        'basic': ['detailed'],
-        'detailed': []
+    const TYPE_LABELS = {
+        'quick': '快速',
+        'basic': '基本',
+        'detailed': '详细'
     };
+    const FALLBACK_PALETTE = [
+        '#f59e0b', '#06b6d4', '#ec4899', '#10b981',
+        '#f43f5e', '#8b5cf6', '#0ea5e9', '#eab308'
+    ];
+    const NEUTRAL_COLOR = '#94a3b8';
     // The three modes only differ in what happens to a block the level/group
     // filter has collapsed, so on their own they look inert: picking one changes
     // nothing on the page until something is actually collapsed. This line is
     // the button's real feedback — it states what the current mode does and how
     // many blocks it is currently acting on.
     const MODE_HINTS = {
-        'hidden': '完全隐藏：被过滤的区块不占位，正文里直接看不到',
+        'hidden': '完全隐藏：被过滤的区块内容不可见，正文保持紧凑，刻度落在相邻色段之间的空隙里',
         'card': '占位卡片：被过滤的位置显示一张可点击展开的卡片',
         'line': '占位虚线：被过滤的位置显示一行虚线提示，更省纵向空间'
     };
 
     WindBlogLifecycle.register('post-premium', {
-        mount: initPostPremium
+        mount: initPostPremium,
+        unmount: teardownPostPremium
     });
 
     function initPostPremium() {
@@ -532,85 +555,115 @@
         // emits `custom-block` + data-name for those, and nothing else. Tagging
         // every top-level child here (the old behaviour) turned the article body
         // itself into a "basic" block, so the panel showed on every post, offered
-        // exactly one level, and could blank the whole article.
-        const container = document.getElementById('post-content-section');
-        if (container) {
-            Array.from(container.querySelectorAll('.custom-block')).forEach((child, index) => {
-                if (!child.dataset.blockId) {
-                    child.dataset.blockId = 'block-' + index;
-                }
-            });
-        }
+        // exactly one type, and could blank the whole article.
+        const section = document.getElementById('post-content-section');
+        if (!section) return;
 
-        const blocks = document.querySelectorAll('.custom-block');
+        Array.from(section.querySelectorAll('.custom-block')).forEach((child, index) => {
+            if (!child.dataset.blockId) {
+                child.dataset.blockId = 'block-' + index;
+            }
+        });
+
+        const blocks = Array.from(section.querySelectorAll('.custom-block'));
         const widget = document.getElementById('block-manager-widget');
-        if (!widget) return;
-
         if (blocks.length === 0) {
-            widget.classList.add('hidden');
+            if (widget) widget.classList.add('hidden');
             return;
         }
-        widget.classList.remove('hidden');
 
-        loadBlockPrefs(blocks);
-        renderBlockControls(blocks);
-        applyBlockVisibility(blocks);
+        loadBlockPrefs();
+        railBlocks = blocks;
+
+        // The sidebar widget is optional — the rail is the filter now, and it
+        // works whether or not the visitor placed the widget.
+        if (widget) {
+            widget.classList.remove('hidden');
+            renderBlockControls(blocks);
+        }
+
+        renderBlockRail(blocks);
+        applyBlockVisibility();
+        startRailTracking(blocks);
     }
 
-    function loadBlockPrefs(blocks) {
-        const local = localStorage.getItem('windblog_block_prefs');
-        if (local) {
+    // Older sessions stored separate enabledLevels / enabledGroups maps. Only
+    // `mode` survives the merge: the two lists are one dimension now, and a
+    // type is enabled unless explicitly disabled.
+    function loadBlockPrefs() {
+        const stored = localStorage.getItem('windblog_block_prefs');
+        let parsed = null;
+        if (stored) {
             try {
-                blockPrefs = JSON.parse(local);
+                parsed = JSON.parse(stored);
             } catch (e) {
                 console.error('解析偏好失败:', e);
             }
         }
-
-        const levelsInPage = new Set();
-        const groupsInPage = new Set();
-        blocks.forEach(b => {
-            if (b.dataset.name) levelsInPage.add(b.dataset.name);
-            if (b.dataset.group) groupsInPage.add(b.dataset.group);
-        });
-
-        levelsInPage.forEach(lvl => {
-            if (blockPrefs.enabledLevels[lvl] === undefined) {
-                blockPrefs.enabledLevels[lvl] = true;
-            }
-        });
-        groupsInPage.forEach(grp => {
-            if (blockPrefs.enabledGroups[grp] === undefined) {
-                blockPrefs.enabledGroups[grp] = true;
-            }
-        });
-
-        if (!blockPrefs.mode) {
-            blockPrefs.mode = 'hidden';
-        }
+        blockPrefs = {
+            mode: (parsed && typeof parsed.mode === 'string') ? parsed.mode : 'hidden',
+            disabledTypes: (parsed && parsed.disabledTypes && typeof parsed.disabledTypes === 'object')
+                ? parsed.disabledTypes
+                : {}
+        };
     }
 
     function saveBlockPrefs() {
         localStorage.setItem('windblog_block_prefs', JSON.stringify(blockPrefs));
     }
 
-    function handleLevelToggleChange(lvl, isChecked) {
-        blockPrefs.enabledLevels[lvl] = isChecked;
+    function isTypeEnabled(type) {
+        return blockPrefs.disabledTypes[type] !== true;
+    }
 
-        const related = isChecked
-            ? (LEVELS_CONTAINED_BY[lvl] || [])
-            : (LEVELS_CONTAINING[lvl] || []);
-        related.forEach(other => {
-            if (blockPrefs.enabledLevels[other] !== undefined) {
-                blockPrefs.enabledLevels[other] = isChecked;
+    // The rail band is the filter: one click flips the whole type, so the sidebar
+    // no longer needs a checkbox per level/group. Clicking also takes back any
+    // block the visitor had opened by hand first — otherwise, with the type still
+    // filtered out, that block would look immune to the switch.
+    function toggleType(type) {
+        if (!type) return;
+        const hadManual = forgetExpanded(type);
+        if (!hadManual) {
+            if (blockPrefs.disabledTypes[type] === true) {
+                delete blockPrefs.disabledTypes[type];
+            } else {
+                blockPrefs.disabledTypes[type] = true;
+            }
+        }
+        saveBlockPrefs();
+        updateSelectAllButton();
+        applyBlockVisibility();
+    }
+
+    // Returns true when it actually folded a hand-opened block back in.
+    function forgetExpanded(type) {
+        let removed = false;
+        currentBlocks().forEach(block => {
+            if (blockType(block) === type) {
+                if (expandedBlockIds.delete(blockKey(block))) {
+                    removed = true;
+                }
             }
         });
+        return removed;
+    }
 
+    // The sidebar "全选" button spans every type on the page.
+    function setAllTypesEnabled(enabled) {
+        currentBlocks().forEach(block => {
+            const type = blockType(block);
+            if (!type) return;
+            if (enabled) {
+                delete blockPrefs.disabledTypes[type];
+            } else {
+                blockPrefs.disabledTypes[type] = true;
+            }
+        });
+        // Whichever way it goes, hand-opened blocks fold back in with it.
+        expandedBlockIds.clear();
         saveBlockPrefs();
-        updateCheckboxStates();
-
-        const blocks = document.querySelectorAll('.custom-block');
-        applyBlockVisibility(blocks);
+        updateSelectAllButton();
+        applyBlockVisibility();
     }
 
     function updateModeHint() {
@@ -619,7 +672,7 @@
         const collapsed = document.querySelectorAll('.custom-block.block-hidden').length;
         const effect = collapsed > 0
             ? '（当前折叠 ' + collapsed + ' 个区块）'
-            : '（当前没有区块被折叠，切换级别或分组后生效）';
+            : '（当前没有区块被折叠，点击右侧标识线上的色段即可切换类型）';
         el.textContent = (MODE_HINTS[blockPrefs.mode] || '') + effect;
     }
 
@@ -643,7 +696,7 @@
                     newBtn.classList.add('active');
                     blockPrefs.mode = m;
                     saveBlockPrefs();
-                    applyBlockVisibility(blocks);
+                    applyBlockVisibility();
                 });
             }
         });
@@ -659,121 +712,311 @@
             }
         });
 
-        const levelContainer = document.getElementById('level-toggles-container');
-        if (levelContainer) {
-            levelContainer.innerHTML = '';
-            const sortedLevels = Object.keys(blockPrefs.enabledLevels).sort((a, b) => {
-                const order = { 'quick': 1, 'basic': 2, 'detailed': 3 };
-                return (order[a] || 99) - (order[b] || 99);
-            });
-            
-            sortedLevels.forEach(lvl => {
-                const wrapper = document.createElement('div');
-                wrapper.className = 'block-checkbox-wrapper';
-                
-                const labelText = getLevelDisplayName(lvl);
-                const uniqueId = 'chk-level-' + lvl;
-                
-                wrapper.innerHTML = `
-                    <label class="block-checkbox-label" for="${uniqueId}">${labelText}</label>
-                    <input type="checkbox" id="${uniqueId}" class="level-toggle-checkbox accent-color-accent" data-level="${lvl}" />
-                `;
-                levelContainer.appendChild(wrapper);
-                
-                const chk = wrapper.querySelector('input');
-                chk.checked = blockPrefs.enabledLevels[lvl];
-                chk.addEventListener('change', (e) => {
-                    handleLevelToggleChange(lvl, e.target.checked);
-                });
-            });
-        }
-
-        const groupContainer = document.getElementById('group-toggles-container');
-        const groupSection = document.getElementById('group-toggles-section');
-        const groupKeys = Object.keys(blockPrefs.enabledGroups);
-        
-        if (groupContainer && groupSection) {
-            if (groupKeys.length > 0) {
-                groupSection.classList.remove('hidden');
-                groupContainer.innerHTML = '';
-                groupKeys.forEach(grp => {
-                    const wrapper = document.createElement('div');
-                    wrapper.className = 'block-checkbox-wrapper';
-                    const uniqueId = 'chk-group-' + grp;
-                    wrapper.innerHTML = `
-                        <label class="block-checkbox-label" for="${uniqueId}">组: ${grp}</label>
-                        <input type="checkbox" id="${uniqueId}" class="group-toggle-checkbox accent-color-accent" data-group="${grp}" />
-                    `;
-                    groupContainer.appendChild(wrapper);
-                    
-                    const chk = wrapper.querySelector('input');
-                    chk.checked = blockPrefs.enabledGroups[grp];
-                    chk.addEventListener('change', (e) => {
-                        blockPrefs.enabledGroups[grp] = e.target.checked;
-                        saveBlockPrefs();
-                        applyBlockVisibility(blocks);
-                    });
-                });
-            } else {
-                groupSection.classList.add('hidden');
-            }
-        }
-
-        const btnAllLevels = document.getElementById('btn-select-all-levels');
-        if (btnAllLevels) {
-            btnAllLevels.onclick = () => {
-                const checked = Object.values(blockPrefs.enabledLevels).some(v => !v);
-                Object.keys(blockPrefs.enabledLevels).forEach(k => blockPrefs.enabledLevels[k] = checked);
-                saveBlockPrefs();
-                updateCheckboxStates();
-                applyBlockVisibility(blocks);
+        // A single "全选" spans the merged dimension: the per-type switches live
+        // on the rail now, so the old level/group checkbox lists are gone.
+        const btnAllTypes = document.getElementById('btn-select-all-types');
+        if (btnAllTypes) {
+            btnAllTypes.onclick = () => {
+                const anyOff = currentBlocks().some(b => !isTypeEnabled(blockType(b)));
+                setAllTypesEnabled(anyOff);
             };
         }
-        const btnAllGroups = document.getElementById('btn-select-all-groups');
-        if (btnAllGroups) {
-            btnAllGroups.onclick = () => {
-                const checked = Object.values(blockPrefs.enabledGroups).some(v => !v);
-                Object.keys(blockPrefs.enabledGroups).forEach(k => blockPrefs.enabledGroups[k] = checked);
-                saveBlockPrefs();
-                updateCheckboxStates();
-                applyBlockVisibility(blocks);
-            };
-        }
+        updateSelectAllButton();
+        updateModeHint();
 
         renderBlockOutline(blocks);
     }
 
-    function getLevelDisplayName(lvl) {
-        const names = {
-            'quick': '快速实现 (Quick)',
-            'basic': '基本模式 (Basic)',
-            'detailed': '详细思路 (Detailed)'
-        };
-        return names[lvl] || (lvl.charAt(0).toUpperCase() + lvl.slice(1));
+    function updateSelectAllButton() {
+        const btn = document.getElementById('btn-select-all-types');
+        if (!btn) return;
+        const anyOff = currentBlocks().some(b => !isTypeEnabled(blockType(b)));
+        btn.textContent = anyOff ? '全选' : '全不选';
     }
 
-    function updateCheckboxStates() {
-        document.querySelectorAll('.level-toggle-checkbox').forEach(chk => {
-            const lvl = chk.dataset.level;
-            if (lvl && blockPrefs.enabledLevels[lvl] !== undefined) {
-                chk.checked = blockPrefs.enabledLevels[lvl];
+    // A block's type is the merged dimension: the author's data-name (the old
+    // "信息级别") wins, data-group ("内容分组") is the fallback.
+    function blockType(block) {
+        const name = (block.dataset.name || '').trim();
+        if (name) return name;
+        return (block.dataset.group || '').trim();
+    }
+
+    function typeColor(type) {
+        if (!type) return NEUTRAL_COLOR;
+        if (TYPE_COLORS[type]) return TYPE_COLORS[type];
+        let hash = 0;
+        for (let i = 0; i < type.length; i++) {
+            hash = (hash * 31 + type.charCodeAt(i)) >>> 0;
+        }
+        return FALLBACK_PALETTE[hash % FALLBACK_PALETTE.length];
+    }
+
+    function typeLabel(type) {
+        if (!type) return '未分类';
+        return TYPE_LABELS[type] || type;
+    }
+
+    // --- Right-hand section rail ---
+    // One band per custom block, coloured by its type, with the type name repeated
+    // to its right. The band is the switch: clicking it toggles the whole type.
+    // The rail mirrors the page as it is *now*, so a band whose block has been
+    // filtered away turns hollow and shrinks to a tick.
+
+    function currentBlocks() {
+        const section = document.getElementById('post-content-section');
+        return section ? Array.from(section.querySelectorAll('.custom-block')) : [];
+    }
+
+    function blockKey(block) {
+        return block.id || block.dataset.blockId || '';
+    }
+
+    function renderBlockRail(blocks) {
+        const section = document.getElementById('post-content-section');
+        if (!section) return;
+
+        let track = document.getElementById('wb-rail-track');
+        if (!track) {
+            track = document.createElement('div');
+            track.id = 'wb-rail-track';
+            track.className = 'wb-rail-track';
+            const rail = document.createElement('div');
+            rail.id = 'wb-block-rail';
+            rail.className = 'wb-block-rail';
+            track.appendChild(rail);
+            section.appendChild(track);
+        }
+        section.classList.add('has-block-rail');
+
+        const rail = document.getElementById('wb-block-rail');
+        rail.replaceChildren();
+        railSegments = [];
+        railBlocks = blocks;
+
+        blocks.forEach((block, index) => {
+            const type = blockType(block);
+            const segment = document.createElement('button');
+            segment.type = 'button';
+            segment.className = 'wb-rail-segment';
+            segment.style.setProperty('--wb-rail-color', typeColor(type));
+            segment.dataset.type = type;
+            segment.dataset.blockId = block.dataset.blockId || ('block-' + index);
+            // Used as the hover tooltip on a collapsed band (see theme.css).
+            segment.dataset.hint = typeLabel(type) + ' 内容已折叠，点击展开';
+            segment.setAttribute('aria-label', typeLabel(type) + '：切换该类型内容的显示');
+
+            const label = document.createElement('span');
+            label.className = 'wb-rail-label';
+            label.textContent = typeLabel(type);
+            segment.appendChild(label);
+
+            segment.addEventListener('click', () => toggleType(type));
+
+            rail.appendChild(segment);
+            railSegments.push(segment);
+        });
+
+        layoutBlockRail();
+        watchRailLayout(section);
+    }
+
+    // Places the bands at each block's real offset in the article, so the rail
+    // mirrors the post: the faint spine covers every paragraph and a colour band
+    // covers exactly the text it belongs to.
+    function layoutBlockRail() {
+        const section = document.getElementById('post-content-section');
+        const rail = document.getElementById('wb-block-rail');
+        if (!section || !rail || railSegments.length === 0) return;
+
+        // Re-resolve the blocks on every pass. Locked content is injected by
+        // post-premium itself, so the nodes a band was built against can be
+        // swapped out; querying fresh each time (and rebuilding when the count
+        // changed) is what keeps the rail honest.
+        const blocks = currentBlocks();
+        if (blocks.length !== railSegments.length) {
+            renderBlockRail(blocks);
+            return;
+        }
+        railBlocks = blocks;
+
+        const sectionTop = section.getBoundingClientRect().top;
+
+        // Pass 1 — every band that still has real space on the page takes it:
+        // visible blocks measure themselves, and card/line placeholders measure
+        // too (they still occupy space). Collapsed blocks with nothing left are
+        // left unresolved for pass 2.
+        const slots = railSegments.map((segment, index) => {
+            const block = blocks[index];
+            const rect = block.getBoundingClientRect();
+            const collapsed = block.classList.contains('block-hidden');
+
+            if (!collapsed && rect.height > 1) {
+                segment.classList.remove('is-hollow');
+                return { top: rect.top - sectionTop, height: rect.height };
+            }
+
+            segment.classList.add('is-hollow');
+            const blockId = segment.dataset.blockId;
+            const placeholder = blockId
+                ? section.querySelector('[data-rail-block="' + blockId + '"]')
+                : null;
+            if (placeholder) {
+                const pr = placeholder.getBoundingClientRect();
+                if (pr.height > 1) {
+                    return { top: pr.top - sectionTop, height: pr.height };
+                }
+            }
+            return null;
+        });
+
+        // Pass 2 — a collapsed block in plain hidden mode leaves a gap between its
+        // neighbours. The tick is centred in that gap and SHRINKS to fit a narrow
+        // one, so it never overlaps the bands on either side (a fixed-height tick
+        // ran over the next band whenever the gap was smaller than itself, which
+        // read as two segments stacked on top of each other).
+        const TICK_MIN = 6;
+        const TICK_MAX = 20;
+        slots.forEach((slot, index) => {
+            if (slot) return;
+            let prevBottom = 0;
+            let hasPrev = false;
+            for (let i = index - 1; i >= 0; i--) {
+                if (slots[i]) {
+                    prevBottom = slots[i].top + slots[i].height;
+                    hasPrev = true;
+                    break;
+                }
+            }
+            let nextTop = null;
+            for (let i = index + 1; i < slots.length; i++) {
+                if (slots[i]) {
+                    nextTop = slots[i].top;
+                    break;
+                }
+            }
+
+            let height;
+            let top;
+            if (!hasPrev && nextTop !== null) {
+                // Nothing above it: pin the tick just above the next band. Centring
+                // it would drop it into the article's opening whitespace, where a
+                // reader looking at the first band never sees it — it read as the
+                // band having vanished.
+                height = TICK_MAX;
+                top = Math.max(0, nextTop - height - 6);
+            } else if (nextTop === null) {
+                height = TICK_MIN;
+                top = prevBottom + 4;
+            } else {
+                const gap = nextTop - prevBottom;
+                height = Math.min(TICK_MAX, Math.max(TICK_MIN, gap - 12));
+                top = prevBottom + Math.max(2, (gap - height) / 2);
+            }
+            slots[index] = { top: top, height: height };
+        });
+
+        railSegments.forEach((segment, index) => {
+            const slot = slots[index];
+            segment.style.top = Math.round(slot.top) + 'px';
+            segment.style.height = Math.round(slot.height) + 'px';
+            // A label needs ~18px to stay legible; below that only the band shows.
+            segment.classList.toggle('is-compact', slot.height < 18);
+        });
+    }
+
+    function startRailTracking(blocks) {
+        railBlocks = blocks;
+        if (!railScrollBound) {
+            railScrollBound = true;
+            window.addEventListener('scroll', scheduleRailUpdate, { passive: true });
+        }
+        if (!railResizeBound) {
+            railResizeBound = true;
+            window.addEventListener('resize', scheduleRailLayout, { passive: true });
+        }
+        updateActiveRailSegment();
+    }
+
+    // Block heights shift after images/fonts load and after a PJAX swap, so re-map
+    // the rail whenever the article body changes size.
+    function watchRailLayout(section) {
+        if (typeof ResizeObserver === 'undefined') return;
+        if (railObserver) railObserver.disconnect();
+        railObserver = new ResizeObserver(() => scheduleRailLayout());
+        railObserver.observe(section);
+    }
+
+    function scheduleRailUpdate() {
+        if (railRafPending) return;
+        railRafPending = true;
+        window.requestAnimationFrame(() => {
+            railRafPending = false;
+            updateActiveRailSegment();
+        });
+    }
+
+    function scheduleRailLayout() {
+        if (railLayoutPending) return;
+        railLayoutPending = true;
+        window.requestAnimationFrame(() => {
+            railLayoutPending = false;
+            layoutBlockRail();
+            updateActiveRailSegment();
+        });
+    }
+
+    // The active band is the last visible block whose top has crossed a line
+    // above the viewport centre — the scroll-indicator mental model. Blocks that
+    // are filtered away are skipped, and if none has been reached yet nothing is
+    // highlighted (rather than always lighting the first band).
+    function updateActiveRailSegment() {
+        if (railSegments.length === 0) return;
+
+        const reference = window.innerHeight * 0.35;
+        let activeIndex = -1;
+        railBlocks.forEach((block, index) => {
+            if (block.classList.contains('block-hidden')) return;
+            if (block.getBoundingClientRect().top <= reference) {
+                activeIndex = index;
             }
         });
-        document.querySelectorAll('.group-toggle-checkbox').forEach(chk => {
-            const grp = chk.dataset.group;
-            if (grp && blockPrefs.enabledGroups[grp] !== undefined) {
-                chk.checked = blockPrefs.enabledGroups[grp];
-            }
+
+        railSegments.forEach((segment, index) => {
+            segment.classList.toggle('is-active', index === activeIndex);
         });
+    }
+
+    function teardownPostPremium() {
+        if (railScrollBound) {
+            window.removeEventListener('scroll', scheduleRailUpdate);
+            railScrollBound = false;
+        }
+        if (railResizeBound) {
+            window.removeEventListener('resize', scheduleRailLayout);
+            railResizeBound = false;
+        }
+        if (railObserver) {
+            railObserver.disconnect();
+            railObserver = null;
+        }
+        railRafPending = false;
+        railLayoutPending = false;
+        railSegments = [];
+        railBlocks = [];
+        expandedBlockIds.clear();
     }
 
     function renderBlockOutline(blocks) {
         const container = document.getElementById('block-outline-container');
         if (!container) return;
-        
-        container.innerHTML = '';
+
+        container.replaceChildren();
         if (blocks.length === 0) {
-            container.innerHTML = '<p class="text-xs text-gray-500 italic">无可用区块</p>';
+            const empty = document.createElement('p');
+            empty.className = 'text-xs text-gray-500 italic';
+            empty.textContent = '无可用区块';
+            container.appendChild(empty);
             return;
         }
 
@@ -781,9 +1024,9 @@
             const blockId = b.dataset.blockId || ('block-index-' + index);
             b.id = blockId;
 
-            const lvl = b.dataset.name || '';
-            const grp = b.dataset.group || '';
-            
+            const type = blockType(b);
+            const group = (b.dataset.group || '').trim();
+
             // Author title -> first heading -> positional label. Never the raw
             // textContent: a block's markup can be a server-rendered placeholder
             // whose text is an internal marker, and that leaked into the sidebar
@@ -800,27 +1043,43 @@
             const item = document.createElement('a');
             item.href = '#' + blockId;
             item.className = 'block-outline-item';
-            
-            const badgeLvl = getLevelBadgeHtml(lvl);
-            const badgeGrp = grp ? `<span class="bg-input-bg border border-border/60 text-gray-400 px-1.5 py-0.5 rounded-[4px] font-mono text-[9px] scale-90 origin-left">${grp}</span>` : '';
-            
-            item.innerHTML = `
-                <div class="flex flex-col gap-1 w-full min-w-0">
-                    <div class="flex items-center gap-1.5 flex-wrap">
-                        ${badgeLvl}
-                        ${badgeGrp}
-                    </div>
-                    <div class="truncate font-bold text-[11px] mt-0.5 text-main" title="${title}">${title}</div>
-                </div>
-            `;
-            
+
+            const badges = document.createElement('div');
+            badges.className = 'flex items-center gap-1.5 flex-wrap';
+
+            const typeBadge = document.createElement('span');
+            typeBadge.className = 'block-outline-badge';
+            typeBadge.style.setProperty('--wb-rail-color', typeColor(type));
+            typeBadge.textContent = typeLabel(type);
+            badges.appendChild(typeBadge);
+
+            // The group stays as a second badge only when it says something the
+            // type does not — they were two filters once, so both stay legible.
+            if (group && group !== type) {
+                const groupBadge = document.createElement('span');
+                groupBadge.className = 'block-outline-group';
+                groupBadge.textContent = group;
+                badges.appendChild(groupBadge);
+            }
+
+            const titleEl = document.createElement('div');
+            titleEl.className = 'truncate font-bold text-[11px] mt-0.5 text-main';
+            titleEl.title = title;
+            titleEl.textContent = title;
+
+            const inner = document.createElement('div');
+            inner.className = 'flex flex-col gap-1 w-full min-w-0';
+            inner.appendChild(badges);
+            inner.appendChild(titleEl);
+            item.appendChild(inner);
+
             item.addEventListener('click', (e) => {
                 e.preventDefault();
                 if (b.classList.contains('block-hidden') || b.style.display === 'none') {
                     expandedBlockIds.add(blockId);
-                    applyBlockVisibility(document.querySelectorAll('.custom-block'));
+                    applyBlockVisibility();
                 }
-                
+
                 const targetEl = document.getElementById(blockId);
                 if (targetEl) {
                     targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -830,64 +1089,57 @@
                     }, 2000);
                 }
             });
-            
+
             container.appendChild(item);
         });
     }
 
-    function getLevelBadgeHtml(lvl) {
-        const colors = {
-            'quick': 'bg-green-500/10 text-green-400 border-green-500/20',
-            'basic': 'bg-blue-500/10 text-blue-400 border-blue-500/20',
-            'detailed': 'bg-purple-500/10 text-purple-400 border-purple-500/20'
-        };
-        const defaultColor = 'bg-accent/10 text-accent border-accent/20';
-        const cls = colors[lvl] || defaultColor;
-        const name = lvl === 'quick' ? '快速' : lvl === 'basic' ? '基本' : lvl === 'detailed' ? '详细' : lvl;
-        return `<span class="px-1.5 py-0.5 rounded-[4px] border ${cls} text-[9px] font-black tracking-wide">${name}</span>`;
-    }
-
-    function applyBlockVisibility(blocks) {
+    function applyBlockVisibility() {
         document.querySelectorAll('.block-placeholder-card, .block-placeholder-line').forEach(el => el.remove());
-        
-        blocks.forEach((b, index) => {
-            const blockId = b.id || b.dataset.blockId || ('block-index-' + index);
-            const lvl = b.dataset.name;
-            const grp = b.dataset.group;
-            
-            const levelDisabled = blockPrefs.enabledLevels[lvl] === false;
-            const groupDisabled = grp && blockPrefs.enabledGroups[grp] === false;
-            
-            const shouldHide = levelDisabled || groupDisabled;
-            const isTemporarilyExpanded = expandedBlockIds.has(blockId);
-            
-            if (shouldHide && !isTemporarilyExpanded) {
-                b.style.display = 'none';
-                b.classList.add('block-hidden');
-                
+
+        currentBlocks().forEach(block => {
+            const blockId = blockKey(block);
+            const type = blockType(block);
+
+            // One dimension now: a block is hidden when its type is switched off
+            // and the visitor has not expanded it by hand.
+            const shouldHide = !isTypeEnabled(type) && !expandedBlockIds.has(blockId);
+
+            if (shouldHide) {
+                block.classList.add('block-hidden');
+                // Never keep the block's space: a large blank where the content
+                // used to be is worse than the jump it was meant to avoid. The
+                // rail keeps its own position instead (see layoutBlockRail).
+                block.style.display = 'none';
+                block.style.visibility = '';
+
                 if (blockPrefs.mode === 'card') {
-                    createPlaceholderCard(b, blockId, lvl, grp);
+                    createPlaceholderCard(block, blockId, type);
                 } else if (blockPrefs.mode === 'line') {
-                    createPlaceholderLine(b, blockId, lvl, grp);
+                    createPlaceholderLine(block, blockId, type);
                 }
             } else {
-                b.style.display = 'block';
-                b.classList.remove('block-hidden');
+                block.style.display = '';
+                block.style.visibility = '';
+                block.classList.remove('block-hidden');
             }
         });
 
         // Every path that changes what is collapsed lands here, so the mode
-        // hint always reports the current state.
+        // hint always reports the current state, and the rail's bands are
+        // re-placed: filtering a block out moves everything below it.
         updateModeHint();
+        scheduleRailLayout();
     }
 
-    function createPlaceholderCard(blockEl, blockId, lvl, grp) {
+    function createPlaceholderCard(blockEl, blockId, type) {
         const card = document.createElement('div');
         card.className = 'block-placeholder-card';
-        
-        const lvlName = lvl === 'quick' ? '快速实现' : lvl === 'basic' ? '基本模式' : lvl === 'detailed' ? '详细思路' : lvl;
-        const grpSuffix = grp ? `（分组: ${grp}）` : '';
-        
+        // Lets the rail measure the space this placeholder actually occupies.
+        card.dataset.railBlock = blockId;
+
+        // Fixed shell only — the type and group are author-controlled, so they
+        // are written with textContent rather than interpolated into markup.
         card.innerHTML = `
             <div class="card-info">
                 <div class="card-icon">
@@ -898,40 +1150,48 @@
                     </svg>
                 </div>
                 <div>
-                    <div class="card-title">已折叠 [${lvlName}]${grpSuffix} 内容</div>
-                    <div class="card-desc">您在侧边栏关闭了此内容的自动显示</div>
+                    <div class="card-title"></div>
+                    <div class="card-desc"></div>
                 </div>
             </div>
-            <button type="button" class="btn-expand">${window.wbT('js.click_to_expand', '点击展开')}</button>
+            <button type="button" class="btn-expand"></button>
         `;
-        
+
+        const group = (blockEl.dataset.group || '').trim();
+        const suffix = (group && group !== type) ? '（' + group + '）' : '';
+        card.querySelector('.card-title').textContent = '已折叠 [' + typeLabel(type) + ']' + suffix + ' 内容';
+        card.querySelector('.card-desc').textContent = '该类型内容已按阅读偏好折叠';
+        card.querySelector('.btn-expand').textContent = window.wbT('js.click_to_expand', '点击展开');
+
         card.addEventListener('click', () => {
             expandedBlockIds.add(blockId);
-            applyBlockVisibility(document.querySelectorAll('.custom-block'));
+            applyBlockVisibility();
         });
-        
+
         blockEl.parentNode.insertBefore(card, blockEl);
     }
 
-    function createPlaceholderLine(blockEl, blockId, lvl, grp) {
+    function createPlaceholderLine(blockEl, blockId, type) {
         const line = document.createElement('span');
         line.className = 'block-placeholder-line';
-        
-        const lvlName = lvl === 'quick' ? '快速实现' : lvl === 'basic' ? '基本模式' : lvl === 'detailed' ? '详细思路' : lvl;
-        
+        // Lets the rail measure the space this placeholder actually occupies.
+        line.dataset.railBlock = blockId;
         line.innerHTML = `
             <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
                 <polyline points="6 9 12 15 18 9"></polyline>
                 <line x1="12" y1="3" x2="12" y2="15"></line>
             </svg>
-            ${window.wbTf('js.click_to_collapse', lvlName, '点击展开折叠的 [{0}] 详细文本')}
         `;
-        
+
+        const text = document.createElement('span');
+        text.textContent = window.wbTf('js.click_to_collapse', typeLabel(type), '点击展开折叠的 [{0}] 详细文本');
+        line.appendChild(text);
+
         line.addEventListener('click', () => {
             expandedBlockIds.add(blockId);
-            applyBlockVisibility(document.querySelectorAll('.custom-block'));
+            applyBlockVisibility();
         });
-        
+
         blockEl.parentNode.insertBefore(line, blockEl);
     }
 

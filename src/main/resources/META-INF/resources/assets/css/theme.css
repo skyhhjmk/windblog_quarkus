@@ -2379,6 +2379,33 @@ html[data-perf-tier="minimal"] *::after {
     transform: translateX(4px);
 }
 
+/* The outline badge shares the rail's colour token, so a type reads the same
+   colour in the sidebar as it does on the line. */
+.block-outline-badge {
+    padding: 2px 6px;
+    border-radius: 4px;
+    border: 1px solid color-mix(in srgb, var(--wb-rail-color, var(--accent)) 32%, transparent);
+    background: color-mix(in srgb, var(--wb-rail-color, var(--accent)) 12%, transparent);
+    color: var(--wb-rail-color, var(--accent));
+    font-size: 9px;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    line-height: 1.4;
+}
+
+.block-outline-group {
+    padding: 2px 6px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    background: var(--input-bg);
+    color: var(--text-meta);
+    font-size: 9px;
+    font-family: var(--font-mono);
+    transform: scale(0.9);
+    transform-origin: left center;
+    line-height: 1.4;
+}
+
 /* 占位卡片样式 */
 .block-placeholder-card {
     margin: 1.5rem 0;
@@ -2470,6 +2497,176 @@ html[data-perf-tier="minimal"] *::after {
     background: color-mix(in srgb, var(--accent) 6%, transparent);
     border-radius: 4px;
     box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+/* --- Article block rail (right-hand section indicator) ---
+   A Google-wiki-style line running down the full length of the article body: one
+   coloured band per custom block, the colour carrying the block's *type*
+   (data-name, falling back to data-group), with the type name repeated to the
+   right of the line. It is not just an indicator but the filter itself — click
+   a segment to hide/show every block of that type, which is why the sidebar no
+   longer holds the old level/group checkbox lists.
+   These rules must live in this stylesheet: PJAX rebuilds #pjax-container
+   through a Trusted Types innerHTML path that strips inline <style> (see the
+   block-manager note above). */
+#post-content-section.has-block-rail {
+    position: relative;
+}
+
+.wb-rail-track {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    /* Far enough off the body that the line does not crowd the text; the label
+       beside it still fits inside the 56px gap before the sidebar. */
+    right: -20px;
+    width: 7px;
+    pointer-events: none;
+    z-index: 30;
+}
+
+/* Narrow viewports drop the single-column gap the rail needs, so it would
+   overlap the body: hide it there. */
+@media (max-width: 767px) {
+    .wb-rail-track {
+        display: none;
+    }
+}
+
+/* The rail spans the whole article body rather than floating: the faint spine
+   (::before) covers every paragraph, and each coloured band is positioned where
+   its block actually sits in the text, so the line reads as a range indicator
+   instead of a detached widget. */
+.wb-block-rail {
+    position: absolute;
+    inset: 0;
+    /* The rail now spans the whole article, so it must not swallow clicks on the
+       body's right edge; only the bands themselves are interactive. */
+    pointer-events: none;
+}
+
+/* The spine spans the whole article so the line always reads as one connected
+   range with coloured bands sitting on it, rather than a set of detached bars. */
+.wb-block-rail::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 6px;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--text-meta) 55%, transparent);
+}
+
+.wb-rail-segment {
+    position: absolute;
+    left: 0;
+    width: 6px;
+    min-height: 4px;
+    padding: 0;
+    border: none;
+    border-radius: 3px;
+    background: var(--wb-rail-color, var(--text-meta));
+    cursor: pointer;
+    opacity: 0.75;
+    pointer-events: auto;
+    transition: opacity 0.18s ease, width 0.18s ease, box-shadow 0.2s ease;
+}
+
+/* Hover highlights the band under the pointer — the one a click will act on. */
+.wb-rail-segment:hover {
+    opacity: 1;
+    width: 7px;
+    box-shadow: 0 0 10px color-mix(in srgb, var(--wb-rail-color) 45%, transparent);
+}
+
+.wb-rail-segment.is-active {
+    opacity: 1;
+    width: 7px;
+    box-shadow: 0 0 10px color-mix(in srgb, var(--wb-rail-color) 45%, transparent);
+}
+
+/* While the pointer is on the rail, the band being pointed at must read as the
+   highlighted one; the scroll-position band steps back so the two never fight. */
+.wb-block-rail:hover .wb-rail-segment.is-active:not(:hover) {
+    width: 6px;
+    box-shadow: none;
+    opacity: 0.75;
+}
+/* A band whose block is currently filtered out — its text has left the page, so
+   the band cannot keep its old offset — goes hollow and short. It stays the
+   switch that brings the type back, without claiming empty space. */
+.wb-rail-segment.is-hollow {
+    z-index: 2;
+    opacity: 0.85;
+    background: color-mix(in srgb, var(--wb-rail-color, var(--text-meta)) 28%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wb-rail-color, var(--text-meta)) 70%, transparent);
+}
+
+/* The tick is a small target; widen its hit area so switching a type back on is
+   not a pixel-hunt. */
+.wb-rail-segment.is-hollow::after {
+    content: "";
+    position: absolute;
+    inset: -3px -5px;
+}
+
+/* A collapsed band carries no label of its own — the tick is small and its
+   colour already says which type it is. Hovering it says what is hidden. */
+.wb-rail-segment.is-hollow .wb-rail-label {
+    display: none;
+}
+
+.wb-rail-segment.is-hollow::before {
+    content: attr(data-hint);
+    position: absolute;
+    left: calc(100% + 8px);
+    top: 50%;
+    transform: translateY(-50%);
+    white-space: nowrap;
+    padding: 3px 8px;
+    border-radius: 5px;
+    border: 1px solid var(--border);
+    background: var(--card-bg);
+    color: var(--text-main);
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1.3;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.15s ease;
+    z-index: 6;
+}
+
+.wb-rail-segment.is-hollow:hover::before,
+.wb-rail-segment.is-hollow:focus-visible::before {
+    opacity: 1;
+    visibility: visible;
+}
+
+.wb-rail-segment .wb-rail-label {
+    position: absolute;
+    left: calc(100% + 5px);
+    top: 50%;
+    transform: translateY(-50%);
+    max-width: 26px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 10px;
+    line-height: 1;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: var(--wb-rail-color, var(--text-meta));
+    opacity: 0.85;
+    pointer-events: none;
+    user-select: none;
+}
+
+/* Segments too short to fit a readable label keep only the colour band. */
+.wb-rail-segment.is-compact .wb-rail-label {
+    display: none;
 }
 
 /* --- Login Indicator (compact user status bar) --- */
