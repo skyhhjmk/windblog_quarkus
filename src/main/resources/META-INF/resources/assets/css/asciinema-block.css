@@ -138,6 +138,20 @@
     background: var(--accent-dim);
 }
 
+/* Marker pause toggle (sits at the right edge of the markers bar) */
+.wb-asciinema-pause-toggle {
+    margin-left: auto;
+    flex-shrink: 0;
+    font-family: var(--font-mono);
+    font-size: 11px;
+}
+
+.wb-asciinema-pause-toggle.is-on {
+    color: var(--accent);
+    border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+    background: var(--accent-dim);
+}
+
 .wb-asciinema-marker-time {
     opacity: 0.75;
     font-size: 10px;

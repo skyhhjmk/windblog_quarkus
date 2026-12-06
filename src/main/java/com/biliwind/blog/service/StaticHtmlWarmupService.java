@@ -58,6 +58,7 @@ public class StaticHtmlWarmupService {
             "/tools/serial",
             "/tools/file-transfer",
             "/tools/image-generator",
+            "/tools/video-cover",
             "/tools/image-converter",
             "/tools/ai-token",
             "/tools/jwt",

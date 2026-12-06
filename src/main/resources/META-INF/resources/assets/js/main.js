@@ -2761,6 +2761,12 @@
                 if (pre.dataset.codeDecorated === 'true' || pre.closest('.code-block-wrapper')) {
                     return;
                 }
+                // The asciinema player renders its terminal inside its own <pre>
+                // (.ap-term-text). Wrapping it would move the node out of the
+                // player, add a bogus copy button and break the character grid.
+                if (pre.closest('.ap-term, .wb-asciinema-mount, .wb-asciinema-stage')) {
+                    return;
+                }
                 pre.dataset.codeDecorated = 'true';
 
                 const code = pre.querySelector('code');

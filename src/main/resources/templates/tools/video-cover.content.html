@@ -1,0 +1,624 @@
+<div id="pjax-content-root" data-seeray-layout-version="windblog-pjax-v1"
+     data-page-title="{pageTitle}">
+{#if pjaxRequest}
+<template id="pjax-head-metadata">
+{#include fragments/head-metadata.html /}
+</template>
+{/if}
+    <div id="pjax-nav-path" class="hidden">{config:siteNavRoot} / <a href="{languagePrefix}/tools" class="hover:text-accent transition-colors">tools</a> / video-cover</div>
+
+    <section class="space-y-6" id="videoCoverToolApp" data-tool-app="video-cover">
+        <!-- Header -->
+        <header class="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-border/60 pb-6">
+            <div class="space-y-2">
+                <div class="flex flex-wrap items-center gap-2">
+                    <a href="{languagePrefix}/tools" class="text-xs font-mono text-meta hover:text-accent transition-colors flex items-center gap-1">
+                        <i class="fa-solid fa-chevron-left text-[10px]"></i>
+                        <span>{#if language.startsWith('en')}Back to Tools{#else}返回工具箱{/if}</span>
+                    </a>
+                    <span class="text-xs text-meta/40">•</span>
+                    <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                        <i class="fa-solid fa-clapperboard text-[9px] mr-1"></i>{#if language.startsWith('en')}Live Canvas Preview{#else}填表即出图 · 实时预览{/if}
+                    </span>
+                    <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                        <i class="fa-solid fa-shield-halved text-[9px] mr-1"></i>{#if language.startsWith('en')}100% Local Zero-Upload{#else}100% 纯前端零上传{/if}
+                    </span>
+                </div>
+                <h1 class="text-2xl md:text-3xl font-extrabold text-main tracking-tight">
+                    {#if language.startsWith('en')}Video Cover &amp; Thumbnail Generator{#else}爆款视频封面生成器{/if}
+                </h1>
+                <p class="text-body text-xs md:text-sm max-w-3xl leading-relaxed">
+                    {#if language.startsWith('en')}
+                        Fill out the three-line headline form, drop or paste your background photo (Ctrl+V), and export crisp 16:9 / 16:10 thumbnails locally in your browser.
+                    {#else}
+                        专为 B站 / YouTube 打造的爆款封面快捷生成器：左侧填写三行吸睛文案与底图，右侧实时预览，一键导出高清 PNG / JPG。
+                    {/if}
+                </p>
+            </div>
+
+            <!-- Style Switcher (4 Cover Templates) -->
+            <div class="flex flex-wrap items-center gap-1.5 shrink-0" id="vcStyleSwitcher" role="tablist" aria-label="封面风格选择">
+                <button type="button" data-vc-style="viral" data-active="true"
+                        class="vc-style-btn px-3 py-1.5 rounded-xl border border-border bg-card text-xs font-bold text-main hover:border-amber-500/50 transition-all cursor-pointer flex items-center gap-1.5">
+                    <i class="fa-solid fa-fire text-amber-400"></i>
+                    <span>爆款三行大字</span>
+                </button>
+                <button type="button" data-vc-style="ribbon" data-active="false"
+                        class="vc-style-btn px-3 py-1.5 rounded-xl border border-border bg-card text-xs font-bold text-main hover:border-amber-500/50 transition-all cursor-pointer flex items-center gap-1.5">
+                    <i class="fa-solid fa-box-open text-sky-400"></i>
+                    <span>极客白条开箱</span>
+                </button>
+                <button type="button" data-vc-style="brand" data-active="false"
+                        class="vc-style-btn px-3 py-1.5 rounded-xl border border-border bg-card text-xs font-bold text-main hover:border-amber-500/50 transition-all cursor-pointer flex items-center gap-1.5">
+                    <i class="fa-solid fa-circle-half-stroke text-blue-400"></i>
+                    <span>品牌撞色双栏</span>
+                </button>
+                <button type="button" data-vc-style="columns" data-active="false"
+                        class="vc-style-btn px-3 py-1.5 rounded-xl border border-border bg-card text-xs font-bold text-main hover:border-amber-500/50 transition-all cursor-pointer flex items-center gap-1.5">
+                    <i class="fa-solid fa-table-columns text-emerald-400"></i>
+                    <span>多栏对比横评</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Workspace Grid: Form (5 cols) + Sticky Live Preview (7 cols) -->
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+
+            <!-- LEFT COLUMN: Simple Form Controls -->
+            <div class="xl:col-span-5 space-y-4">
+
+                <!-- 1A. VIRAL 3-LINE FORM -->
+                <div id="vcFormViral" class="rounded-2xl bg-card border border-border p-4 sm:p-5 space-y-4">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-lg bg-amber-500/15 text-amber-400 flex items-center justify-center text-xs font-bold">1</span>
+                            <h2 class="text-sm font-bold text-main">{#if language.startsWith('en')}Cover Copy (3-Line Layout){#else}封面文案（三行爆款排版）{/if}</h2>
+                        </div>
+                        <button type="button" id="vcResetBtn" class="px-2.5 py-1 rounded-lg bg-input-bg border border-border text-[11px] font-mono text-meta hover:text-main transition-colors cursor-pointer">
+                            <i class="fa-solid fa-rotate-left mr-1"></i>{#if language.startsWith('en')}Reset{#else}恢复默认{/if}
+                        </button>
+                    </div>
+
+                    <!-- Quick Copy Presets for Viral Style -->
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" data-vc-preset="code" data-active="true"
+                                class="vc-preset-btn px-2.5 py-1 rounded-lg border border-border bg-input-bg text-[11px] font-medium text-main hover:border-amber-500/50 transition-all cursor-pointer">
+                            爆款科技风
+                        </button>
+                        <button type="button" data-vc-preset="tutorial" data-active="false"
+                                class="vc-preset-btn px-2.5 py-1 rounded-lg border border-border bg-input-bg text-[11px] font-medium text-main hover:border-amber-500/50 transition-all cursor-pointer">
+                            硬核教程风
+                        </button>
+                        <button type="button" data-vc-preset="review" data-active="false"
+                                class="vc-preset-btn px-2.5 py-1 rounded-lg border border-border bg-input-bg text-[11px] font-medium text-main hover:border-amber-500/50 transition-all cursor-pointer">
+                            避坑测评风
+                        </button>
+                        <button type="button" data-vc-preset="opensource" data-active="false"
+                                class="vc-preset-btn px-2.5 py-1 rounded-lg border border-border bg-input-bg text-[11px] font-medium text-main hover:border-amber-500/50 transition-all cursor-pointer">
+                            开源神器风
+                        </button>
+                    </div>
+
+                    <!-- Row 1: Prefix + Tilted Badge + Suffix -->
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between">
+                            <label class="text-[11px] font-mono text-meta">第一行：前缀 + 倾斜强调块 + 后缀</label>
+                            <div class="flex items-center gap-1" id="vcBadgeColorSwatches" title="强调块底色">
+                                <button type="button" data-vc-badge-color="#ef332a" data-active="true" class="vc-swatch vc-swatch-red w-4 h-4 rounded-full cursor-pointer border border-white/30" aria-label="Red"></button>
+                                <button type="button" data-vc-badge-color="#f97316" data-active="false" class="vc-swatch vc-swatch-orange w-4 h-4 rounded-full cursor-pointer border border-white/30" aria-label="Orange"></button>
+                                <button type="button" data-vc-badge-color="#9333ea" data-active="false" class="vc-swatch vc-swatch-purple w-4 h-4 rounded-full cursor-pointer border border-white/30" aria-label="Purple"></button>
+                                <button type="button" data-vc-badge-color="#0891b2" data-active="false" class="vc-swatch vc-swatch-cyan w-4 h-4 rounded-full cursor-pointer border border-white/30" aria-label="Cyan"></button>
+                                <button type="button" data-vc-badge-color="#16a34a" data-active="false" class="vc-swatch vc-swatch-green w-4 h-4 rounded-full cursor-pointer border border-white/30" aria-label="Green"></button>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-12 gap-2">
+                            <input id="vcLine1Prefix" type="text" value="这" placeholder="前缀"
+                                   class="col-span-3 px-3 py-2 rounded-xl bg-input-bg border border-border text-sm font-bold text-main focus:border-amber-500 outline-none" />
+                            <input id="vcLine1Badge" type="text" value="TM" placeholder="标签块(留空隐藏)"
+                                   class="col-span-5 px-3 py-2 rounded-xl bg-input-bg border border-rose-500/40 text-sm font-bold text-main focus:border-rose-500 outline-none" />
+                            <input id="vcLine1Suffix" type="text" value="是" placeholder="后缀"
+                                   class="col-span-4 px-3 py-2 rounded-xl bg-input-bg border border-border text-sm font-bold text-main focus:border-amber-500 outline-none" />
+                        </div>
+                    </div>
+
+                    <!-- Row 2: Hero Highlight Keyword -->
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between">
+                            <label for="vcLine2Main" class="text-[11px] font-mono text-meta">第二行：视觉核心大字</label>
+                            <div class="flex items-center gap-1" id="vcMainColorSwatches" title="核心大字配色">
+                                <button type="button" data-vc-main-theme="gold" data-active="true" class="vc-swatch vc-theme-gold w-4 h-4 rounded-full cursor-pointer border border-white/30" aria-label="Gold"></button>
+                                <button type="button" data-vc-main-theme="fire" data-active="false" class="vc-swatch vc-theme-fire w-4 h-4 rounded-full cursor-pointer border border-white/30" aria-label="Fire"></button>
+                                <button type="button" data-vc-main-theme="cyan" data-active="false" class="vc-swatch vc-theme-cyan w-4 h-4 rounded-full cursor-pointer border border-white/30" aria-label="Cyan"></button>
+                                <button type="button" data-vc-main-theme="pink" data-active="false" class="vc-swatch vc-theme-pink w-4 h-4 rounded-full cursor-pointer border border-white/30" aria-label="Pink"></button>
+                                <button type="button" data-vc-main-theme="white" data-active="false" class="vc-swatch vc-theme-white w-4 h-4 rounded-full cursor-pointer border border-white/30" aria-label="White"></button>
+                            </div>
+                        </div>
+                        <input id="vcLine2Main" type="text" value="代码" placeholder="核心关键词（2~5字最佳）"
+                               class="w-full px-3.5 py-2.5 rounded-xl bg-input-bg border border-amber-500/40 text-base font-extrabold text-main focus:border-amber-500 outline-none" />
+                    </div>
+
+                    <!-- Row 3: Bottom Line + Accent Punctuation -->
+                    <div class="space-y-2">
+                        <label class="block text-[11px] font-mono text-meta">第三行：收尾文案 + 强调符号</label>
+                        <div class="grid grid-cols-12 gap-2">
+                            <input id="vcLine3Text" type="text" value="写出来的" placeholder="例如：写出来的 / 底层原理"
+                                   class="col-span-9 px-3 py-2 rounded-xl bg-input-bg border border-border text-sm font-bold text-main focus:border-amber-500 outline-none" />
+                            <input id="vcLine3Accent" type="text" value="?" placeholder="? / !"
+                                   class="col-span-3 px-3 py-2 rounded-xl bg-input-bg border border-amber-500/40 text-sm font-extrabold text-center text-main focus:border-amber-500 outline-none" />
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 1B. GEEK RIBBON FORM (QWEN 4 / 开箱实测 style) -->
+                <div id="vcFormRibbon" class="hidden rounded-2xl bg-card border border-border p-4 sm:p-5 space-y-4">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-lg bg-sky-500/15 text-sky-400 flex items-center justify-center text-xs font-bold">1</span>
+                            <h2 class="text-sm font-bold text-main">极客白条开箱文案</h2>
+                        </div>
+                        <div class="flex items-center gap-1" id="vcRibbonAccentSwatches" title="主题强调色">
+                            <button type="button" data-vc-ribbon-accent="#1d4ed8" data-active="true" class="vc-swatch vc-ribbon-blue w-4 h-4 rounded-full cursor-pointer border border-white/30" aria-label="Blue"></button>
+                            <button type="button" data-vc-ribbon-accent="#059669" data-active="false" class="vc-swatch vc-ribbon-green w-4 h-4 rounded-full cursor-pointer border border-white/30" aria-label="Green"></button>
+                            <button type="button" data-vc-ribbon-accent="#dc2626" data-active="false" class="vc-swatch vc-ribbon-red w-4 h-4 rounded-full cursor-pointer border border-white/30" aria-label="Red"></button>
+                            <button type="button" data-vc-ribbon-accent="#7c3aed" data-active="false" class="vc-swatch vc-ribbon-purple w-4 h-4 rounded-full cursor-pointer border border-white/30" aria-label="Purple"></button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-12 gap-2">
+                        <div class="col-span-7">
+                            <label for="vcRibbonTitle" class="block text-[11px] font-mono text-meta mb-1">左侧主标题</label>
+                            <input id="vcRibbonTitle" type="text" value="QWEN 4" placeholder="例如：QWEN 4 / DeepSeek"
+                                   class="w-full px-3 py-2 rounded-xl bg-input-bg border border-border text-sm font-extrabold text-main focus:border-amber-500 outline-none" />
+                        </div>
+                        <div class="col-span-5">
+                            <label for="vcRibbonSub" class="block text-[11px] font-mono text-meta mb-1">型号 / 副标</label>
+                            <input id="vcRibbonSub" type="text" value="35B-A3B" placeholder="例如：35B-A3B"
+                                   class="w-full px-3 py-2 rounded-xl bg-input-bg border border-border text-sm font-mono font-bold text-main focus:border-amber-500 outline-none" />
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-12 gap-2">
+                        <div class="col-span-6">
+                            <label for="vcRibbonStamp1" class="block text-[11px] font-mono text-meta mb-1">右侧印章第 1 行</label>
+                            <input id="vcRibbonStamp1" type="text" value="开箱" placeholder="开箱"
+                                   class="w-full px-3 py-2 rounded-xl bg-input-bg border border-border text-sm font-bold text-main focus:border-amber-500 outline-none" />
+                        </div>
+                        <div class="col-span-6">
+                            <label for="vcRibbonStamp2" class="block text-[11px] font-mono text-meta mb-1">右侧印章第 2 行</label>
+                            <input id="vcRibbonStamp2" type="text" value="实测" placeholder="实测"
+                                   class="w-full px-3 py-2 rounded-xl bg-input-bg border border-border text-sm font-bold text-main focus:border-amber-500 outline-none" />
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="vcRibbonTagline" class="block text-[11px] font-mono text-meta mb-1">底部横幅标语</label>
+                        <input id="vcRibbonTagline" type="text" value="有种本地AI玩家要升天的预感！" placeholder="一句话爆点评价"
+                               class="w-full px-3 py-2 rounded-xl bg-input-bg border border-border text-sm font-bold text-main focus:border-amber-500 outline-none" />
+                    </div>
+
+                    <div>
+                        <label for="vcRibbonBgText" class="block text-[11px] font-mono text-meta mb-1">背景斜纹循环文字</label>
+                        <input id="vcRibbonBgText" type="text" value="QWEN 4  35B-A3B" placeholder="用于黑底金色斜纹平铺"
+                               class="w-full px-3 py-2 rounded-xl bg-input-bg border border-border text-xs font-mono text-main focus:border-amber-500 outline-none" />
+                    </div>
+                </div>
+
+                <!-- 1C. BRAND SPLIT FORM (K8s / 听说我很难？ style) -->
+                <div id="vcFormBrand" class="hidden rounded-2xl bg-card border border-border p-4 sm:p-5 space-y-4">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-lg bg-blue-500/15 text-blue-400 flex items-center justify-center text-xs font-bold">1</span>
+                            <h2 class="text-sm font-bold text-main">品牌撞色双栏文案</h2>
+                        </div>
+                        <div class="flex items-center gap-1" id="vcBrandPaletteSwatches" title="品牌撞色主题">
+                            <button type="button" data-vc-brand-palette="k8s" data-active="true" class="vc-swatch vc-brand-k8s w-4 h-4 rounded-full cursor-pointer border border-white/30" aria-label="Blue"></button>
+                            <button type="button" data-vc-brand-palette="emerald" data-active="false" class="vc-swatch vc-brand-emerald w-4 h-4 rounded-full cursor-pointer border border-white/30" aria-label="Emerald"></button>
+                            <button type="button" data-vc-brand-palette="crimson" data-active="false" class="vc-swatch vc-brand-crimson w-4 h-4 rounded-full cursor-pointer border border-white/30" aria-label="Crimson"></button>
+                            <button type="button" data-vc-brand-palette="violet" data-active="false" class="vc-swatch vc-brand-violet w-4 h-4 rounded-full cursor-pointer border border-white/30" aria-label="Violet"></button>
+                            <button type="button" data-vc-brand-palette="amber" data-active="false" class="vc-swatch vc-brand-amber w-4 h-4 rounded-full cursor-pointer border border-white/30" aria-label="Amber"></button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-12 gap-2">
+                        <div class="col-span-5">
+                            <label for="vcBrandShort" class="block text-[11px] font-mono text-meta mb-1">图标上方简称</label>
+                            <input id="vcBrandShort" type="text" value="K8s" placeholder="K8s / Rust"
+                                   class="w-full px-3 py-2 rounded-xl bg-input-bg border border-border text-sm font-bold text-main focus:border-amber-500 outline-none" />
+                        </div>
+                        <div class="col-span-7">
+                            <label for="vcBrandName" class="block text-[11px] font-mono text-meta mb-1">图标下方全称</label>
+                            <input id="vcBrandName" type="text" value="kubernetes" placeholder="kubernetes"
+                                   class="w-full px-3 py-2 rounded-xl bg-input-bg border border-border text-sm font-bold text-main focus:border-amber-500 outline-none" />
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-12 gap-2">
+                        <div class="col-span-5">
+                            <label for="vcBrandHook1" class="block text-[11px] font-mono text-meta mb-1">右侧大字第 1 行</label>
+                            <input id="vcBrandHook1" type="text" value="听说" placeholder="听说"
+                                   class="w-full px-3 py-2 rounded-xl bg-input-bg border border-border text-sm font-extrabold text-main focus:border-amber-500 outline-none" />
+                        </div>
+                        <div class="col-span-7">
+                            <label for="vcBrandHook2" class="block text-[11px] font-mono text-meta mb-1">右侧大字第 2 行</label>
+                            <input id="vcBrandHook2" type="text" value="我很难？" placeholder="我很难？"
+                                   class="w-full px-3 py-2 rounded-xl bg-input-bg border border-border text-sm font-extrabold text-main focus:border-amber-500 outline-none" />
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 1D. MULTI-COLUMN VERSUS FORM (REST | GraphQL | gRPC | tRPC style) -->
+                <div id="vcFormColumns" class="hidden rounded-2xl bg-card border border-border p-4 sm:p-5 space-y-4">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-lg bg-emerald-500/15 text-emerald-400 flex items-center justify-center text-xs font-bold">1</span>
+                            <h2 class="text-sm font-bold text-main">多栏对比横评配置</h2>
+                        </div>
+                        <select id="vcColCount" class="px-2.5 py-1 rounded-lg bg-input-bg border border-border text-xs font-mono text-main focus:border-amber-500 outline-none">
+                            <option value="2">2 栏对比</option>
+                            <option value="3">3 栏对比</option>
+                            <option value="4" selected>4 栏对比</option>
+                        </select>
+                    </div>
+
+                    <div id="vcColItemsList" class="space-y-3">
+                        <div class="rounded-xl bg-input-bg/40 border border-border/80 p-2.5 space-y-2" data-vc-col-row="0">
+                            <div class="grid grid-cols-12 gap-2 items-center">
+                                <input type="color" id="vcColColor0" value="#009688" class="col-span-2 h-8 w-full rounded-lg border border-border bg-transparent cursor-pointer" title="栏位底色" />
+                                <input type="text" id="vcColLabel0" value="REST" placeholder="名称 1" class="col-span-6 px-2.5 py-1.5 rounded-lg bg-input-bg border border-border text-xs font-bold text-main focus:border-amber-500 outline-none" />
+                                <input type="text" id="vcColBadge0" value="API" placeholder="默认文字" class="col-span-4 px-2 py-1.5 rounded-lg bg-input-bg border border-border text-xs font-mono text-main focus:border-amber-500 outline-none" />
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <label data-vc-col-drop="0" class="vc-dropzone flex-1 flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-dashed border-border hover:border-amber-500/60 bg-card/60 text-[11px] text-meta hover:text-main cursor-pointer min-w-0 transition-colors">
+                                    <img id="vcColThumb0" alt="" class="hidden w-5 h-5 rounded object-contain bg-black/20 shrink-0" />
+                                    <i id="vcColIcon0" class="fa-solid fa-image text-amber-400 shrink-0"></i>
+                                    <span id="vcColFileLabel0" class="truncate">上传第 1 栏上方 Logo（支持拖拽）</span>
+                                    <input type="file" accept="image/*" data-vc-col-file="0" class="hidden" />
+                                </label>
+                                <button type="button" id="vcColClear0" data-vc-col-clear="0" class="hidden px-2 py-1.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-[11px] font-mono text-rose-400 hover:bg-rose-500/20 cursor-pointer shrink-0">清除</button>
+                            </div>
+                        </div>
+
+                        <div class="rounded-xl bg-input-bg/40 border border-border/80 p-2.5 space-y-2" data-vc-col-row="1">
+                            <div class="grid grid-cols-12 gap-2 items-center">
+                                <input type="color" id="vcColColor1" value="#ffffff" class="col-span-2 h-8 w-full rounded-lg border border-border bg-transparent cursor-pointer" title="栏位底色" />
+                                <input type="text" id="vcColLabel1" value="GraphQL" placeholder="名称 2" class="col-span-6 px-2.5 py-1.5 rounded-lg bg-input-bg border border-border text-xs font-bold text-main focus:border-amber-500 outline-none" />
+                                <input type="text" id="vcColBadge1" value="GQL" placeholder="默认文字" class="col-span-4 px-2 py-1.5 rounded-lg bg-input-bg border border-border text-xs font-mono text-main focus:border-amber-500 outline-none" />
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <label data-vc-col-drop="1" class="vc-dropzone flex-1 flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-dashed border-border hover:border-amber-500/60 bg-card/60 text-[11px] text-meta hover:text-main cursor-pointer min-w-0 transition-colors">
+                                    <img id="vcColThumb1" alt="" class="hidden w-5 h-5 rounded object-contain bg-black/20 shrink-0" />
+                                    <i id="vcColIcon1" class="fa-solid fa-image text-amber-400 shrink-0"></i>
+                                    <span id="vcColFileLabel1" class="truncate">上传第 2 栏上方 Logo（支持拖拽）</span>
+                                    <input type="file" accept="image/*" data-vc-col-file="1" class="hidden" />
+                                </label>
+                                <button type="button" id="vcColClear1" data-vc-col-clear="1" class="hidden px-2 py-1.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-[11px] font-mono text-rose-400 hover:bg-rose-500/20 cursor-pointer shrink-0">清除</button>
+                            </div>
+                        </div>
+
+                        <div class="rounded-xl bg-input-bg/40 border border-border/80 p-2.5 space-y-2" data-vc-col-row="2">
+                            <div class="grid grid-cols-12 gap-2 items-center">
+                                <input type="color" id="vcColColor2" value="#27272a" class="col-span-2 h-8 w-full rounded-lg border border-border bg-transparent cursor-pointer" title="栏位底色" />
+                                <input type="text" id="vcColLabel2" value="gRPC" placeholder="名称 3" class="col-span-6 px-2.5 py-1.5 rounded-lg bg-input-bg border border-border text-xs font-bold text-main focus:border-amber-500 outline-none" />
+                                <input type="text" id="vcColBadge2" value="RPC" placeholder="默认文字" class="col-span-4 px-2 py-1.5 rounded-lg bg-input-bg border border-border text-xs font-mono text-main focus:border-amber-500 outline-none" />
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <label data-vc-col-drop="2" class="vc-dropzone flex-1 flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-dashed border-border hover:border-amber-500/60 bg-card/60 text-[11px] text-meta hover:text-main cursor-pointer min-w-0 transition-colors">
+                                    <img id="vcColThumb2" alt="" class="hidden w-5 h-5 rounded object-contain bg-black/20 shrink-0" />
+                                    <i id="vcColIcon2" class="fa-solid fa-image text-amber-400 shrink-0"></i>
+                                    <span id="vcColFileLabel2" class="truncate">上传第 3 栏上方 Logo（支持拖拽）</span>
+                                    <input type="file" accept="image/*" data-vc-col-file="2" class="hidden" />
+                                </label>
+                                <button type="button" id="vcColClear2" data-vc-col-clear="2" class="hidden px-2 py-1.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-[11px] font-mono text-rose-400 hover:bg-rose-500/20 cursor-pointer shrink-0">清除</button>
+                            </div>
+                        </div>
+
+                        <div class="rounded-xl bg-input-bg/40 border border-border/80 p-2.5 space-y-2" data-vc-col-row="3">
+                            <div class="grid grid-cols-12 gap-2 items-center">
+                                <input type="color" id="vcColColor3" value="#0269b2" class="col-span-2 h-8 w-full rounded-lg border border-border bg-transparent cursor-pointer" title="栏位底色" />
+                                <input type="text" id="vcColLabel3" value="tRPC" placeholder="名称 4" class="col-span-6 px-2.5 py-1.5 rounded-lg bg-input-bg border border-border text-xs font-bold text-main focus:border-amber-500 outline-none" />
+                                <input type="text" id="vcColBadge3" value="TS" placeholder="默认文字" class="col-span-4 px-2 py-1.5 rounded-lg bg-input-bg border border-border text-xs font-mono text-main focus:border-amber-500 outline-none" />
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <label data-vc-col-drop="3" class="vc-dropzone flex-1 flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-dashed border-border hover:border-amber-500/60 bg-card/60 text-[11px] text-meta hover:text-main cursor-pointer min-w-0 transition-colors">
+                                    <img id="vcColThumb3" alt="" class="hidden w-5 h-5 rounded object-contain bg-black/20 shrink-0" />
+                                    <i id="vcColIcon3" class="fa-solid fa-image text-amber-400 shrink-0"></i>
+                                    <span id="vcColFileLabel3" class="truncate">上传第 4 栏上方 Logo（支持拖拽）</span>
+                                    <input type="file" accept="image/*" data-vc-col-file="3" class="hidden" />
+                                </label>
+                                <button type="button" id="vcColClear3" data-vc-col-clear="3" class="hidden px-2 py-1.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-[11px] font-mono text-rose-400 hover:bg-rose-500/20 cursor-pointer shrink-0">清除</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="pt-1 border-t border-border/50">
+                        <div class="flex justify-between text-[11px] font-mono mb-1">
+                            <span class="text-meta">上方 Logo / 图形缩放</span>
+                            <span id="vcColLogoScaleVal" class="text-main">100%</span>
+                        </div>
+                        <input id="vcColLogoScale" type="range" min="60" max="140" value="100" class="w-full vc-range cursor-pointer" />
+                    </div>
+                </div>
+
+                <!-- 2. Background Photo & Overlay -->
+                <div id="vcPhotoPanel" class="rounded-2xl bg-card border border-border p-4 sm:p-5 space-y-4">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-lg bg-amber-500/15 text-amber-400 flex items-center justify-center text-xs font-bold">2</span>
+                            <h2 id="vcPhotoPanelTitle" class="text-sm font-bold text-main">{#if language.startsWith('en')}Background Photo &amp; Mask{#else}背景底图与遮罩氛围{/if}</h2>
+                        </div>
+                        <button type="button" id="vcClearBgBtn" class="hidden px-2.5 py-1 rounded-lg bg-rose-500/10 border border-rose-500/30 text-[11px] font-mono text-rose-400 hover:bg-rose-500/20 transition-colors cursor-pointer">
+                            <i class="fa-solid fa-trash-can mr-1"></i>清除底图
+                        </button>
+                    </div>
+
+                    <!-- Upload / Dropzone -->
+                    <label id="vcBgDropzone" class="vc-dropzone flex items-center justify-between gap-3 p-3 rounded-xl border-2 border-dashed border-border hover:border-amber-500/50 bg-input-bg/40 transition-colors cursor-pointer">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="w-9 h-9 rounded-xl bg-amber-500/10 text-amber-400 flex items-center justify-center text-sm shrink-0">
+                                <i class="fa-solid fa-image"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <div class="text-xs font-bold text-main truncate">点击上传、拖拽图片，或直接 Ctrl+V 粘贴</div>
+                                <div id="vcBgMeta" class="text-[11px] font-mono text-meta truncate">当前：内置示例场景 · 建议主体偏右侧构图</div>
+                            </div>
+                        </div>
+                        <input id="vcBgFileInput" type="file" accept="image/*" class="hidden" />
+                        <span class="px-2.5 py-1.5 rounded-lg bg-card border border-border text-[11px] font-mono text-main shrink-0">选图</span>
+                    </label>
+
+                    <!-- Photo Transform Sliders -->
+                    <div class="grid grid-cols-3 gap-3">
+                        <div>
+                            <div class="flex justify-between text-[11px] font-mono mb-1">
+                                <span class="text-meta">底图缩放</span>
+                                <span id="vcBgScaleVal" class="text-main">100%</span>
+                            </div>
+                            <input id="vcBgScale" type="range" min="60" max="220" value="100" class="w-full vc-range cursor-pointer" />
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-[11px] font-mono mb-1">
+                                <span class="text-meta">水平偏移</span>
+                                <span id="vcBgOffsetXVal" class="text-main">0</span>
+                            </div>
+                            <input id="vcBgOffsetX" type="range" min="-50" max="50" value="0" class="w-full vc-range cursor-pointer" />
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-[11px] font-mono mb-1">
+                                <span class="text-meta">垂直偏移</span>
+                                <span id="vcBgOffsetYVal" class="text-main">0</span>
+                            </div>
+                            <input id="vcBgOffsetY" type="range" min="-50" max="50" value="0" class="w-full vc-range cursor-pointer" />
+                        </div>
+                    </div>
+
+                    <!-- Mask & Code Watermark -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-border/50">
+                        <div>
+                            <div class="flex justify-between text-[11px] font-mono mb-1">
+                                <span class="text-meta">文字侧渐变暗角</span>
+                                <span id="vcMaskOpacityVal" class="text-main">88%</span>
+                            </div>
+                            <input id="vcMaskOpacity" type="range" min="0" max="100" value="88" class="w-full vc-range cursor-pointer" />
+                        </div>
+                        <div class="flex items-center justify-between gap-2 pt-1">
+                            <label class="inline-flex items-center gap-2 text-xs text-main cursor-pointer select-none">
+                                <input id="vcShowCodeBg" type="checkbox" checked class="accent-amber-500 w-4 h-4 rounded cursor-pointer" />
+                                <span>背景代码纹理</span>
+                            </label>
+                            <label class="inline-flex items-center gap-2 text-xs text-main cursor-pointer select-none">
+                                <input id="vcBgFlipX" type="checkbox" class="accent-amber-500 w-4 h-4 rounded cursor-pointer" />
+                                <span>底图镜像</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. Style & Layout Fine-Tuning (Collapsible, clean) -->
+                <details class="rounded-2xl bg-card border border-border p-4 sm:p-5 group">
+                    <summary class="flex items-center justify-between cursor-pointer list-none">
+                        <div class="flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-lg bg-amber-500/15 text-amber-400 flex items-center justify-center text-xs font-bold">3</span>
+                            <h2 class="text-sm font-bold text-main">尺寸、字体与排版微调</h2>
+                        </div>
+                        <span class="text-xs font-mono text-meta group-open:rotate-180 transition-transform"><i class="fa-solid fa-chevron-down"></i></span>
+                    </summary>
+
+                    <div class="pt-4 mt-3 border-t border-border/50 space-y-3">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label for="vcCanvasSize" class="block text-[11px] font-mono text-meta mb-1">导出分辨率</label>
+                                <select id="vcCanvasSize" class="w-full px-3 py-2 rounded-xl bg-input-bg border border-border text-xs font-mono text-main focus:border-amber-500 outline-none">
+                                    <option value="1280x720" selected>1280 × 720 (16:9 标准高清)</option>
+                                    <option value="1920x1080">1920 × 1080 (16:9 超清 FHD)</option>
+                                    <option value="1146x717">1146 × 717 (16:10 B站推荐)</option>
+                                    <option value="1200x630">1200 × 630 (博客 / 社交封面)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="vcTextAlignSide" class="block text-[11px] font-mono text-meta mb-1">文案停靠位置</label>
+                                <select id="vcTextAlignSide" class="w-full px-3 py-2 rounded-xl bg-input-bg border border-border text-xs font-mono text-main focus:border-amber-500 outline-none">
+                                    <option value="left" selected>靠左排版（主体在右）</option>
+                                    <option value="right">靠右排版（主体在左）</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-3 gap-3">
+                            <div>
+                                <div class="flex justify-between text-[11px] font-mono mb-1">
+                                    <span class="text-meta">字号缩放</span>
+                                    <span id="vcFontScaleVal" class="text-main">100%</span>
+                                </div>
+                                <input id="vcFontScale" type="range" min="70" max="135" value="100" class="w-full vc-range cursor-pointer" />
+                            </div>
+                            <div>
+                                <div class="flex justify-between text-[11px] font-mono mb-1">
+                                    <span class="text-meta">描边粗细</span>
+                                    <span id="vcStrokeWidthVal" class="text-main">100%</span>
+                                </div>
+                                <input id="vcStrokeWidth" type="range" min="40" max="160" value="100" class="w-full vc-range cursor-pointer" />
+                            </div>
+                            <div>
+                                <div class="flex justify-between text-[11px] font-mono mb-1">
+                                    <span class="text-meta">标签倾角</span>
+                                    <span id="vcBadgeTiltVal" class="text-main">-7°</span>
+                                </div>
+                                <input id="vcBadgeTilt" type="range" min="-15" max="15" value="-7" class="w-full vc-range cursor-pointer" />
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="vcCodeSnippet" class="block text-[11px] font-mono text-meta mb-1">自定义背景代码纹理内容</label>
+                            <textarea id="vcCodeSnippet" rows="3"
+                                      class="w-full px-3 py-2 rounded-xl bg-input-bg border border-border text-[11px] font-mono text-main focus:border-amber-500 outline-none resize-none">import bpy
+# generate procedural scene
+bird = bpy.data.objects["pelican"]
+bike = bpy.data.objects["bicycle"]
+bike.location.x = 24
+bike.keyframe_insert("location", frame=1)</textarea>
+                        </div>
+                    </div>
+                </details>
+            </div>
+
+            <!-- RIGHT COLUMN: Sticky Real-Time Preview & Export -->
+            <div class="xl:col-span-7 xl:sticky xl:top-20 space-y-4">
+                <div class="rounded-2xl bg-card border border-border p-4 sm:p-5 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                            <h2 class="text-sm font-bold text-main">实时封面预览</h2>
+                            <span id="vcCanvasDimBadge" class="text-[11px] font-mono px-2 py-0.5 rounded bg-input-bg border border-border text-meta">1280 × 720</span>
+                        </div>
+                    </div>
+
+                    <!-- Preview Canvas Stage -->
+                    <div class="relative rounded-xl overflow-hidden bg-black/90 border border-border/80 shadow-2xl select-none" id="vcPreviewStage">
+                        <canvas id="vcPreviewCanvas" width="1280" height="720" class="w-full h-auto block"></canvas>
+                    </div>
+
+                    <!-- Export Action Bar -->
+                    <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" id="vcDownloadPngBtn"
+                                    class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs sm:text-sm transition-colors cursor-pointer flex items-center gap-2 shadow-lg shadow-amber-500/20">
+                                <i class="fa-solid fa-download"></i>
+                                <span>下载 PNG 高清封面</span>
+                            </button>
+                            <button type="button" id="vcDownloadJpgBtn"
+                                    class="px-3.5 py-2.5 rounded-xl bg-input-bg hover:border-amber-500/50 border border-border text-main font-semibold text-xs sm:text-sm transition-colors cursor-pointer flex items-center gap-1.5">
+                                <i class="fa-regular fa-file-image"></i>
+                                <span>下载 JPG</span>
+                            </button>
+                            <button type="button" id="vcCopyImgBtn"
+                                    class="px-3.5 py-2.5 rounded-xl bg-input-bg hover:border-amber-500/50 border border-border text-main font-semibold text-xs sm:text-sm transition-colors cursor-pointer flex items-center gap-1.5">
+                                <i class="fa-regular fa-copy"></i>
+                                <span>复制图片</span>
+                            </button>
+                        </div>
+                        <span id="vcStatusToast" class="text-xs font-mono text-emerald-400"></span>
+                    </div>
+                </div>
+
+                <!-- Multi-Ratio Live Preview & Individual Export -->
+                <div class="rounded-2xl bg-card border border-border p-4 sm:p-5 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-lg bg-amber-500/15 text-amber-400 flex items-center justify-center text-xs font-bold">
+                                <i class="fa-solid fa-layer-group text-[11px]"></i>
+                            </span>
+                            <h2 class="text-sm font-bold text-main">多比例同步预览与单独下载</h2>
+                        </div>
+                        <span class="text-[11px] font-mono text-meta">自动适配横屏 / 方形 / 竖屏构图</span>
+                    </div>
+
+                    <div id="vcMultiRatioGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <!-- 16:9 -->
+                        <div class="rounded-xl bg-input-bg/50 border border-border p-3 space-y-2.5 flex flex-col justify-between" data-vc-ratio-card="16-9">
+                            <div class="flex items-center justify-between gap-2 text-xs">
+                                <span class="font-bold text-main">16:9 <span class="font-normal text-meta">B站 / YouTube</span></span>
+                                <span class="text-[10px] font-mono text-meta">1280 × 720</span>
+                            </div>
+                            <div class="flex items-center justify-center py-1">
+                                <canvas data-vc-ratio-canvas="16-9" width="640" height="360" class="w-full h-auto rounded-lg border border-border/70 shadow-md block"></canvas>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" data-vc-ratio-download="16-9" data-vc-format="png"
+                                        class="flex-1 px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-400 text-[11px] font-bold transition-colors cursor-pointer">
+                                    <i class="fa-solid fa-download mr-1"></i>下载 PNG
+                                </button>
+                                <button type="button" data-vc-ratio-download="16-9" data-vc-format="jpg"
+                                        class="px-2.5 py-1.5 rounded-lg bg-card hover:border-amber-500/40 border border-border text-meta hover:text-main text-[11px] font-mono transition-colors cursor-pointer">
+                                    JPG
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 1:1 -->
+                        <div class="rounded-xl bg-input-bg/50 border border-border p-3 space-y-2.5 flex flex-col justify-between" data-vc-ratio-card="1-1">
+                            <div class="flex items-center justify-between gap-2 text-xs">
+                                <span class="font-bold text-main">1:1 <span class="font-normal text-meta">视频号 / 方形封面</span></span>
+                                <span class="text-[10px] font-mono text-meta">1080 × 1080</span>
+                            </div>
+                            <div class="flex items-center justify-center py-1">
+                                <canvas data-vc-ratio-canvas="1-1" width="540" height="540" class="w-auto max-w-full max-h-64 rounded-lg border border-border/70 shadow-md block"></canvas>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" data-vc-ratio-download="1-1" data-vc-format="png"
+                                        class="flex-1 px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-400 text-[11px] font-bold transition-colors cursor-pointer">
+                                    <i class="fa-solid fa-download mr-1"></i>下载 PNG
+                                </button>
+                                <button type="button" data-vc-ratio-download="1-1" data-vc-format="jpg"
+                                        class="px-2.5 py-1.5 rounded-lg bg-card hover:border-amber-500/40 border border-border text-meta hover:text-main text-[11px] font-mono transition-colors cursor-pointer">
+                                    JPG
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 3:4 -->
+                        <div class="rounded-xl bg-input-bg/50 border border-border p-3 space-y-2.5 flex flex-col justify-between" data-vc-ratio-card="3-4">
+                            <div class="flex items-center justify-between gap-2 text-xs">
+                                <span class="font-bold text-main">3:4 <span class="font-normal text-meta">小红书 / 竖版卡片</span></span>
+                                <span class="text-[10px] font-mono text-meta">900 × 1200</span>
+                            </div>
+                            <div class="flex items-center justify-center py-1">
+                                <canvas data-vc-ratio-canvas="3-4" width="450" height="600" class="w-auto max-w-full max-h-72 rounded-lg border border-border/70 shadow-md block"></canvas>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" data-vc-ratio-download="3-4" data-vc-format="png"
+                                        class="flex-1 px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-400 text-[11px] font-bold transition-colors cursor-pointer">
+                                    <i class="fa-solid fa-download mr-1"></i>下载 PNG
+                                </button>
+                                <button type="button" data-vc-ratio-download="3-4" data-vc-format="jpg"
+                                        class="px-2.5 py-1.5 rounded-lg bg-card hover:border-amber-500/40 border border-border text-meta hover:text-main text-[11px] font-mono transition-colors cursor-pointer">
+                                    JPG
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 9:16 -->
+                        <div class="rounded-xl bg-input-bg/50 border border-border p-3 space-y-2.5 flex flex-col justify-between" data-vc-ratio-card="9-16">
+                            <div class="flex items-center justify-between gap-2 text-xs">
+                                <span class="font-bold text-main">9:16 <span class="font-normal text-meta">抖音 / Shorts</span></span>
+                                <span class="text-[10px] font-mono text-meta">1080 × 1920</span>
+                            </div>
+                            <div class="flex items-center justify-center py-1">
+                                <canvas data-vc-ratio-canvas="9-16" width="360" height="640" class="w-auto max-w-full max-h-80 rounded-lg border border-border/70 shadow-md block"></canvas>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" data-vc-ratio-download="9-16" data-vc-format="png"
+                                        class="flex-1 px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-400 text-[11px] font-bold transition-colors cursor-pointer">
+                                    <i class="fa-solid fa-download mr-1"></i>下载 PNG
+                                </button>
+                                <button type="button" data-vc-ratio-download="9-16" data-vc-format="jpg"
+                                        class="px-2.5 py-1.5 rounded-lg bg-card hover:border-amber-500/40 border border-border text-meta hover:text-main text-[11px] font-mono transition-colors cursor-pointer">
+                                    JPG
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+</div>

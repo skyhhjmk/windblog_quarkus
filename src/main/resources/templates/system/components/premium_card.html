@@ -1,21 +1,15 @@
-<div class="md-region-premium-card buy-post-placeholder {fullHide ? 'full-hide' : ''}"{#if blockId != null} data-block-id="{blockId}"{/if}>
-    <div class="premium-card-body">
-        <div class="premium-icon">
-            <span class="premium-lock-mark" aria-hidden="true"></span>
-        </div>
-        <div class="premium-text">
-            <p class="premium-title">{title}</p>
-            <p class="premium-desc">{desc}</p>
-        </div>
-        {#if showButton}
-            <button class="btn-action-primary buy-post-btn"{#if postRef != null} data-post-ref="{postRef}"{/if}{#if price != null} data-price="{price}"{/if}{#if blockId != null} data-block-id="{blockId}"{/if}>
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                     stroke-width="2.5">
-                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-                    <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-                </svg>
-                {buttonText}
-            </button>
-        {/if}
-    </div>
+<div class="hide-block-shell buy-post-placeholder border border-[#ffc107]/30 bg-[#ffc107]/5 rounded-lg my-3 overflow-hidden"{#if blockId != null} data-block-id="{blockId}"{/if}>
+<div class="hide-block-header flex items-center gap-2 px-3 py-1.5 bg-[#ffc107]/80 text-white text-[11px] font-bold"><span class="hide-block-icon text-[14px] leading-none">🔒</span><span class="hide-block-title">{title}</span>{#if priceLabel}<span class="hide-block-price ml-1 px-1.5 py-0.5 rounded bg-white/20 text-[10px] font-normal">{priceLabel}</span>{/if}</div>
+<div class="hide-block-body p-3">
+<p class="m-0 text-[13px] leading-relaxed opacity-75">{desc}</p>
+{#if showButton}
+<button class="btn-action-primary buy-post-btn mt-3"{#if postRef != null} data-post-ref="{postRef}"{/if}{#if price != null} data-price="{price}"{/if}{#if blockId != null} data-block-id="{blockId}"{/if}>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+<rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+<path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+</svg>
+{buttonText}
+</button>
+{/if}
+</div>
 </div>

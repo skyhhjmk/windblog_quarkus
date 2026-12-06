@@ -434,6 +434,42 @@
             });
             markersBarEl.appendChild(chip);
         });
+
+        // 关键点暂停开关。asciinema-player 只在构造时读取 pauseOnMarkers，
+        // 因此切换后重建播放器并保留当前播放位置与播放状态。
+        const pauseToggle = document.createElement('button');
+        pauseToggle.type = 'button';
+        pauseToggle.className = 'wb-asciinema-btn wb-asciinema-pause-toggle';
+        pauseToggle.addEventListener('click', () => {
+            toggleMarkerPause(state);
+        });
+        markersBarEl.appendChild(pauseToggle);
+        updateMarkerPauseToggle(state);
+    }
+
+    function updateMarkerPauseToggle(state) {
+        const btn = state.ui.markersBarEl
+            ? state.ui.markersBarEl.querySelector('.wb-asciinema-pause-toggle')
+            : null;
+        if (!btn) return;
+        const on = state.config.pauseOnMarkers;
+        btn.classList.toggle('is-on', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        btn.title = on ? '点击关闭：到达关键标记时不再自动暂停' : '点击开启：到达关键标记时自动暂停';
+        btn.innerHTML = `<i class="fa-solid fa-${on ? 'pause' : 'play'}"></i><span>关键点暂停：${on ? '开' : '关'}</span>`;
+    }
+
+    function toggleMarkerPause(state) {
+        if (state.disposed || !state.player) return;
+        state.config.pauseOnMarkers = !state.config.pauseOnMarkers;
+        if (!state.config.pauseOnMarkers && state.ui.markerNoticeEl) {
+            state.ui.markerNoticeEl.hidden = true;
+        }
+        const resumeAt = state.currentTime;
+        const wasPlaying = state.isPlaying;
+        updateMarkerPauseToggle(state);
+        createOrRecreatePlayer(state, { startAt: resumeAt, autoPlay: wasPlaying });
+        updateMarkerPauseToggle(state);
     }
 
     function escapeHtml(str) {

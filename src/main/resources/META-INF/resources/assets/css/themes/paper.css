@@ -369,6 +369,6 @@ html[data-theme="paper"] .wb-auth-body {
     background: rgba(54, 42, 28, 0.05);
     border-bottom-color: rgba(54, 42, 28, 0.12);
 }
-.light .prose pre {
+.light .prose pre:not(.ap-term-text) {
     color: #2b231b;
 }

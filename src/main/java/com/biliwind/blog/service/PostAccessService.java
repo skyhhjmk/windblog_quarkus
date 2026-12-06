@@ -32,10 +32,13 @@ public class PostAccessService {
     private static final java.util.regex.Pattern HIDDEN_BLOCK_OPEN_PATTERN = java.util.regex.Pattern.compile(
             "\\[\\s*(hide-text|hide-attachment)\\b",
             java.util.regex.Pattern.CASE_INSENSITIVE);
+    // Group layout: 1-3 store-item id (double-quoted / single-quoted / bare),
+    // 4-5 hide-image url (double-quoted / single-quoted),
+    // 6-7 attachment id (double-quoted / single-quoted).
     private static final java.util.regex.Pattern INLINE_TEMPLATE_PATTERN = java.util.regex.Pattern.compile(
-            "\\[\\s*store-item\\s+id\\s*=\\s*(?:\"([^\"]*)\"|([^\\s\\]]+))\\s*\\]"
-                    + "|\\[\\s*hide-image\\s+url\\s*=\\s*\"([^\"]+)\"\\s*\\]"
-                    + "|\\[\\s*attachment\\s+id\\s*=\\s*\"([^\"]+)\"\\s*\\]",
+            "\\[\\s*store-item\\s+id\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s\\]]+))\\s*\\]"
+                    + "|\\[\\s*hide-image\\s+url\\s*=\\s*(?:\"([^\"]+)\"|'([^']+)')\\s*\\]"
+                    + "|\\[\\s*attachment\\s+id\\s*=\\s*(?:\"([^\"]+)\"|'([^']+)')\\s*\\]",
             java.util.regex.Pattern.CASE_INSENSITIVE);
     private static final String LEGACY_HIDE_IMAGE_HTML =
             "\n\n<div class=\"md-region md-region-info\"><div class=\"md-region-icon\"></div>"
@@ -847,15 +850,11 @@ public class PostAccessService {
             }
 
             if (attachment) {
-                // 未解锁：显示占位符
+                // 未解锁：显示占位符（与后台编辑器预览同款的琥珀卡片）
                 boolean requiresLogin = requiredPrice == 0;
                 String showName = extractAttribute(attrStr, "show");
-                String label;
-                if (showName != null && !showName.isBlank()) {
-                    label = showName.trim() + (requiredPrice > 0 ? " (" + requiredPrice + " 积分)" : "");
-                } else {
-                    label = (requiredPrice > 0 ? "专享资源 (" + requiredPrice + " 积分)" : "专享资源");
-                }
+                String title = (showName != null && !showName.isBlank()) ? showName.trim() : "专享资源";
+                String priceLabel = requiredPrice > 0 ? translatePrice(requiredPrice) : null;
                 String displayPrice = String.valueOf(requiredPrice > 0 ? requiredPrice : postPrice);
                 String buttonText = requiresLogin ? "登录后查看附件"
                         : ("支付 " + displayPrice + " 积分解锁附件");
@@ -864,7 +863,8 @@ public class PostAccessService {
                         : "解锁该资源即可获取下载链接，或购买全文解锁更多";
 
                 return "\n\n" + premiumAttachmentTemplate
-                        .data("title", label)
+                        .data("title", title)
+                        .data("priceLabel", priceLabel)
                         .data("desc", descText)
                         .data("showButton", true)
                         .data("requiresLogin", requiresLogin)
@@ -875,11 +875,12 @@ public class PostAccessService {
                         .render() + "\n\n";
             }
 
-            // 未解锁：显示占位符
+            // 未解锁：显示占位符（与后台编辑器预览同款的琥珀卡片）
             String title = extractAttribute(attrStr, "show");
             if (title == null) title = "专享内容已锁定";
 
             boolean isFree = requiredPrice == 0;
+            String priceLabel = requiredPrice > 0 ? translatePrice(requiredPrice) : null;
             String displayPrice = String.valueOf(requiredPrice > 0 ? requiredPrice : postPrice);
             String buttonText = isFree ? "免费解锁" : ("支付 " + displayPrice + " 积分解锁区块");
             String descText = isFree ? "当前为免费专享区块，解锁后即可阅读隐藏内容" : "解锁该区块即可查看精彩内容，或购买全文解锁更多";
@@ -887,6 +888,7 @@ public class PostAccessService {
             return "\n\n" + premiumCardTemplate
                     .data("fullHide", false)
                     .data("title", title)
+                    .data("priceLabel", priceLabel)
                     .data("desc", descText)
                     .data("showButton", true)
                     .data("postRef", postRef)
@@ -969,13 +971,14 @@ public class PostAccessService {
     // 处理 [store-item id=XXX]
     public String processStoreItems(String filtered) {
         java.util.regex.Pattern storePattern = java.util.regex.Pattern.compile(
-                "\\[\\s*store-item\\s+id\\s*=\\s*(?:\"([^\"]*)\"|([^\\s\\]]+))\\s*\\]",
+                "\\[\\s*store-item\\s+id\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s\\]]+))\\s*\\]",
                 java.util.regex.Pattern.CASE_INSENSITIVE
         );
         java.util.regex.Matcher storeMatcher = storePattern.matcher(filtered);
         StringBuilder sb = new StringBuilder();
         while (storeMatcher.find()) {
-            String idStr = storeMatcher.group(1) != null ? storeMatcher.group(1) : storeMatcher.group(2);
+            String idStr = storeMatcher.group(1) != null ? storeMatcher.group(1)
+                    : (storeMatcher.group(2) != null ? storeMatcher.group(2) : storeMatcher.group(3));
             try {
                 Long itemId = Long.parseLong(idStr);
                 com.biliwind.blog.model.StoreItem item = com.biliwind.blog.model.StoreItem.findById(itemId);
@@ -997,8 +1000,8 @@ public class PostAccessService {
         filtered = sb.toString();
 
         // 统一处理可能存在的旧版 [hide-image] 或 [attachment] (兼容性)
-        filtered = filtered.replaceAll("\\[hide-image url=\"([^\"]+)\"\\]", "\n\n<div class=\"md-region md-region-info\"><div class=\"md-region-icon\"></div><div class=\"md-region-content\"><strong>付费图片已隐藏</strong>：购买文章后解锁。</div></div>\n\n");
-        filtered = filtered.replaceAll("\\[attachment id=\"([^\"]+)\"\\]", "\n\n<div class=\"md-region md-region-info\"><div class=\"md-region-icon\"></div><div class=\"md-region-content\"><strong>专属附件已隐藏</strong>：购买文章后解锁。</div></div>\n\n");
+        filtered = filtered.replaceAll("\\[hide-image url=(?:\"([^\"]+)\"|'([^']+)')\\]", "\n\n<div class=\"md-region md-region-info\"><div class=\"md-region-icon\"></div><div class=\"md-region-content\"><strong>付费图片已隐藏</strong>：购买文章后解锁。</div></div>\n\n");
+        filtered = filtered.replaceAll("\\[attachment id=(?:\"([^\"]+)\"|'([^']+)')\\]", "\n\n<div class=\"md-region md-region-info\"><div class=\"md-region-icon\"></div><div class=\"md-region-content\"><strong>专属附件已隐藏</strong>：购买文章后解锁。</div></div>\n\n");
 
         return filtered;
     }
@@ -1280,6 +1283,7 @@ public class PostAccessService {
         return "\n\n" + premiumCardTemplate
                 .data("fullHide", fullHide)
                 .data("title", fullHide ? "本文内容已锁定" : "专享内容已锁定")
+                .data("priceLabel", postPrice > 0 ? translatePrice(postPrice) : null)
                 .data("desc", fullHide ? "这是一篇付费专享文章，解锁后即可阅读全文内容" : "解锁全文即可查看此处及后续所有精彩内容")
                 .data("showButton", true)
                 .data("postRef", resolvePostRef(postId))
@@ -1354,8 +1358,9 @@ public class PostAccessService {
     }
 
     private String resolveInlineTemplate(java.util.regex.Matcher matcher) {
-        if (matcher.group(1) != null || matcher.group(2) != null) {
-            String idStr = matcher.group(1) != null ? matcher.group(1) : matcher.group(2);
+        if (matcher.group(1) != null || matcher.group(2) != null || matcher.group(3) != null) {
+            String idStr = matcher.group(1) != null ? matcher.group(1)
+                    : (matcher.group(2) != null ? matcher.group(2) : matcher.group(3));
             try {
                 Long itemId = Long.parseLong(idStr);
                 com.biliwind.blog.model.StoreItem item = com.biliwind.blog.model.StoreItem.findById(itemId);
@@ -1371,7 +1376,7 @@ public class PostAccessService {
                 return "<!-- Invalid Store Item ID: " + idStr + " -->";
             }
         }
-        if (matcher.group(3) != null) {
+        if (matcher.group(4) != null || matcher.group(5) != null) {
             return LEGACY_HIDE_IMAGE_HTML;
         }
         return LEGACY_ATTACHMENT_HTML;
@@ -1382,14 +1387,15 @@ public class PostAccessService {
      */
     private String extractAttribute(String tag, String attrName) {
         if (tag == null || tag.isEmpty()) return null;
-        // 匹配 attr="value" 或 attr=value
+        // 匹配 attr="value"、attr='value' 或 attr=value
         java.util.regex.Pattern p = java.util.regex.Pattern.compile(
-                attrName + "\\s*=\\s*(?:\"([^\"]*)\"|([^\\s\\]]+))",
+                attrName + "\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s\\]]+))",
                 java.util.regex.Pattern.CASE_INSENSITIVE
         );
         java.util.regex.Matcher m = p.matcher(tag);
         if (m.find()) {
-            return m.group(1) != null ? m.group(1) : m.group(2);
+            return m.group(1) != null ? m.group(1)
+                    : (m.group(2) != null ? m.group(2) : m.group(3));
         }
         return null;
     }

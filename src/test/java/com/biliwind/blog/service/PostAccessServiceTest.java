@@ -5,6 +5,7 @@ import com.biliwind.blog.model.Post;
 import com.biliwind.blog.model.PostRenderType;
 import com.biliwind.blog.model.PostRevision;
 import com.biliwind.blog.model.PostStatus;
+import com.biliwind.blog.model.StoreItem;
 import com.biliwind.blog.model.User;
 import com.biliwind.blog.model.UserPurchaseRecord;
 import io.quarkus.test.junit.QuarkusTest;
@@ -302,5 +303,99 @@ class PostAccessServiceTest {
         org.junit.jupiter.api.Assertions.assertNotNull(shell.selectFirst("strong"));
         assertTrue(header.text().contains("解锁说明"));
         assertTrue(header.text().contains("已解锁"));
+    }
+
+    @Test
+    @Transactional
+    void inlineShortcodesAcceptSingleAndDoubleQuotedAttributes() {
+        StoreItem item = new StoreItem();
+        item.itemCode = "test-inline-" + UUID.randomUUID();
+        item.name = "单测商品";
+        item.price = 5L;
+        item.description = "单测描述";
+        item.persist();
+
+        String content = String.join("\n\n",
+                "[hide-image url='/uploads/a.png']",
+                "[hide-image url=\"/uploads/b.png\"]",
+                "[attachment id='att-1']",
+                "[attachment id=\"att-2\"]",
+                "[store-item id='" + item.id + "']",
+                "[store-item id=\"" + item.id + "\"]");
+
+        String html = postAccessService.filterHiddenContent(content, 0L, true, null, 0L, null);
+
+        assertTrue(html.contains("付费图片已隐藏"), html);
+        assertTrue(html.contains("专属附件已隐藏"), html);
+        assertTrue(html.contains("单测商品"), html);
+        assertFalse(html.contains("[hide-image"), html);
+        assertFalse(html.contains("[attachment"), html);
+        assertFalse(html.contains("[store-item"), html);
+    }
+
+    @Test
+    @Transactional
+    void processStoreItemsAcceptsSingleQuotedAttributes() {
+        StoreItem item = new StoreItem();
+        item.itemCode = "test-legacy-" + UUID.randomUUID();
+        item.name = "旧版商品";
+        item.price = 3L;
+        item.description = "旧版描述";
+        item.persist();
+
+        String processed = postAccessService.processStoreItems(String.join("\n\n",
+                "[store-item id='" + item.id + "']",
+                "[store-item id=\"" + item.id + "\"]",
+                "[hide-image url='/uploads/legacy.png']",
+                "[attachment id='legacy-att']"));
+
+        assertTrue(processed.contains("旧版商品"), processed);
+        assertTrue(processed.contains("付费图片已隐藏"), processed);
+        assertTrue(processed.contains("专属附件已隐藏"), processed);
+        assertFalse(processed.contains("[store-item"), processed);
+        assertFalse(processed.contains("[hide-image"), processed);
+        assertFalse(processed.contains("[attachment"), processed);
+    }
+
+    @Test
+    @Transactional
+    void hideBlockAttributesAcceptSingleQuotes() {
+        String content = "[hide-text id='single-quoted' price='0' show='单引号标题']单引号正文[/hide-text]";
+
+        String html = postAccessService.filterHiddenContent(content, 0L, true, null, 0L, null);
+
+        assertTrue(html.contains("单引号标题"), html);
+        assertTrue(html.contains("单引号正文"), html);
+    }
+
+    // Locked blocks must render as the same amber shell the admin editor preview
+    // uses (Material amber #FFC107), not the legacy premium card markup.
+    @Test
+    void lockedTextBlockRendersThePreviewShell() {
+        String html = postAccessService.filterHiddenContent(
+                "[hide-text id='locked-text' price=5 show='隐藏的核心参数']机密正文[/hide-text]",
+                0L, false, null, 0L, null);
+
+        assertTrue(html.contains("hide-block-shell"), html);
+        assertTrue(html.contains("buy-post-placeholder"), html);
+        assertTrue(html.contains("bg-[#ffc107]/80"), html);
+        assertTrue(html.contains("隐藏的核心参数"), html);
+        assertTrue(html.contains("buy-post-btn"), html);
+        assertFalse(html.contains("md-region-premium-card"), html);
+        assertFalse(html.contains("机密正文"), html);
+    }
+
+    @Test
+    void lockedAttachmentBlockRendersThePreviewShell() {
+        String html = postAccessService.filterHiddenContent(
+                "[hide-attachment id='locked-att' price=10 show='源码包']下载地址[/hide-attachment]",
+                0L, false, null, 0L, null);
+
+        assertTrue(html.contains("hide-block-shell"), html);
+        assertTrue(html.contains("buy-post-placeholder"), html);
+        assertTrue(html.contains("bg-[#ffc107]/80"), html);
+        assertTrue(html.contains("源码包"), html);
+        assertTrue(html.contains("buy-post-btn"), html);
+        assertFalse(html.contains("md-region"), html);
     }
 }

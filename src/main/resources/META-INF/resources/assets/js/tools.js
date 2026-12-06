@@ -3754,6 +3754,26 @@ Caused by: java.lang.NullPointerException: Cannot invoke "String.length()" becau
         }
     });
 
+    WindBlogLifecycle.register('tool-video-cover', {
+        mount: function () {
+            if (!document.getElementById('videoCoverToolApp')) return;
+            loadScriptOnce(resolveToolAssetUrl('/assets/js/video-cover.js'))
+                .then(() => {
+                    if (document.getElementById('videoCoverToolApp') && window.WindBlogVideoCover) {
+                        window.WindBlogVideoCover.mount();
+                    }
+                })
+                .catch((err) => {
+                    console.error('[VideoCover] Failed to load module:', err);
+                });
+        },
+        unmount: function () {
+            if (window.WindBlogVideoCover) {
+                window.WindBlogVideoCover.unmount();
+            }
+        }
+    });
+
     WindBlogLifecycle.register('tool-suite', {
         mount: function () {
             const isToolsPage = document.getElementById('toolsIndexApp')

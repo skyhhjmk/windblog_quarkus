@@ -1235,7 +1235,10 @@ input::placeholder {
     border-color: rgba(16, 185, 129, 0.3) !important;
 }
 
-.prose pre {
+/* Article code blocks own the typography of <pre> in the article body, but the
+   asciinema player renders its terminal as a <pre> too and positions every line
+   from its own line-height/font-size. Keep it out of these rules. */
+.prose pre:not(.ap-term-text) {
     margin: 0 !important;
     padding: 1.15rem 1.35rem !important;
     background: transparent !important;
@@ -1266,7 +1269,7 @@ input::placeholder {
 }
 
 /* Fallback for pre without wrapper (e.g. before JS initialization) */
-.prose pre:not([data-code-decorated="true"]) {
+.prose pre:not(.ap-term-text):not([data-code-decorated="true"]) {
     margin: 1.75rem 0 !important;
     background: #0d1117 !important;
     border: 1px solid var(--border) !important;
@@ -2165,8 +2168,8 @@ html[data-perf-tier="minimal"] *::after {
     font-size: calc(1rem * var(--layout-heading-scale, 1.12) * var(--layout-font-scale, 1));
 }
 
-#post-content-section pre,
-.prose pre {
+#post-content-section pre:not(.ap-term-text),
+.prose pre:not(.ap-term-text) {
     font-size: var(--layout-code-block-font-size, 0.9rem);
     line-height: var(--layout-code-block-line-height, 1.6);
     border-radius: calc(var(--radius-md, 10px) * var(--layout-radius-scale, 1));

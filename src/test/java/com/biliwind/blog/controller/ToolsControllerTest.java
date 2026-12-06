@@ -285,4 +285,55 @@ class ToolsControllerTest {
                 .statusCode(200)
                 .contentType("image/png");
     }
+
+    @Test
+    void shouldReturnVideoCoverGeneratorPageAndFullRowCard() {
+        String indexHtml = given()
+                .when().get("/zh-cn/tools")
+                .then()
+                .statusCode(200)
+                .contentType("text/html;charset=UTF-8")
+                .body(containsString("data-tool-id=\"video-cover\""))
+                .body(containsString("爆款视频封面生成器"))
+                .extract().asString();
+
+        int igIndex = indexHtml.indexOf("data-tool-id=\"image-generator\"");
+        int vcIndex = indexHtml.indexOf("data-tool-id=\"video-cover\"");
+        int icIndex = indexHtml.indexOf("data-tool-id=\"image-converter\"");
+        org.junit.jupiter.api.Assertions.assertTrue(igIndex >= 0 && vcIndex > igIndex && icIndex > vcIndex,
+                "video-cover should be positioned immediately below image-generator and before image-converter");
+        org.junit.jupiter.api.Assertions.assertTrue(
+                indexHtml.substring(vcIndex, Math.min(indexHtml.length(), vcIndex + 600)).contains("md:col-span-2 lg:col-span-2"),
+                "video-cover card should span a full row on desktop grids");
+
+        given()
+                .when().get("/tools/video-cover")
+                .then()
+                .statusCode(200)
+                .contentType("text/html;charset=UTF-8")
+                .body(containsString("videoCoverToolApp"))
+                .body(containsString("vcStyleSwitcher"))
+                .body(containsString("vcFormRibbon"))
+                .body(containsString("vcFormBrand"))
+                .body(containsString("vcFormColumns"))
+                .body(containsString("vcPreviewCanvas"))
+                .body(containsString("vcMultiRatioGrid"))
+                .body(containsString("data-vc-ratio-download=\"9-16\""))
+                .body(containsString("vcDownloadPngBtn"))
+                .body(containsString("pjax-lifecycle.js"));
+
+        given()
+                .when().get("/en-us/tools/video-cover")
+                .then()
+                .statusCode(200)
+                .contentType("text/html;charset=UTF-8")
+                .body(containsString("Video Cover &amp; Thumbnail Generator"));
+
+        given()
+                .when().get("/assets/js/video-cover.js")
+                .then()
+                .statusCode(200)
+                .body(containsString("WindBlogVideoCover"))
+                .body(containsString("renderCanvas"));
+    }
 }

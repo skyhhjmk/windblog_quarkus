@@ -173,7 +173,7 @@
                 }
                 return Boolean(root.querySelector(
                     '#subnetCalculatorApp, #regexTesterApp, #hashCalculatorApp, #jsonDiffApp, '
-                    + '#webSerialApp, #fileTransferApp, #imageGeneratorApp, #imageConverterApp, '
+                    + '#webSerialApp, #fileTransferApp, #imageGeneratorApp, #imageConverterApp, #videoCoverToolApp, '
                     + '[data-tool-app], [data-tool-suite]'
                 ));
             },

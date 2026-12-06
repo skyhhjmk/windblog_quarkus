@@ -83,6 +83,15 @@ public class ToolsController {
                     "purple"
             ),
             new ToolItem(
+                    "video-cover",
+                    "爆款视频封面生成器 (B站 / YouTube 实时预览)",
+                    "纯前端零上传的爆款视频封面制作工具。支持上传/粘贴底图、左侧渐变暗角与代码纹理、倾斜高亮标签块与三行粗描边吸睛大字排版，实时填表预览并一键导出高清 PNG/JPG。",
+                    "fa-solid fa-clapperboard",
+                    "/tools/video-cover",
+                    "图像视觉",
+                    "amber"
+            ),
+            new ToolItem(
                     "image-converter",
                     "免费极速本地图像格式转换器 (全格式互转)",
                     "100% 免费、毫秒级极速、零上传纯本地图片格式互转工具。支持 WebP 转 PNG/JPG、PNG/JPG 转 WebP、AVIF 转 PNG/JPG、PNG/SVG 转多尺寸 Favicon ICO、BMP、GIF 静帧提取与 Base64 批量互转，自动剥离 EXIF 隐私。",
@@ -414,6 +423,19 @@ public class ToolsController {
                 "Procedural Image Generator & Free Online Image Processor",
                 "Free zero-upload online image processor, procedural art generator (Perlin fBm, Low-Poly, fractals) & local PNG/WebP/ICO transcoder.",
                 "online image processor,free image transcoder,free online image editor,procedural image generator,local image converter,perlin noise generator,low poly generator,dithering tool,favicon ico generator");
+    }
+
+    @GET
+    @Path("/video-cover")
+    @Produces(MediaType.TEXT_HTML)
+    public TemplateInstance videoCover(@Context HttpHeaders headers) {
+        return renderTool(headers, PageView.TOOLS_VIDEO_COVER, "/tools/video-cover",
+                "爆款视频封面生成器 - B站 / YouTube 实时预览在线制作",
+                "纯浏览器本地零上传的视频封面生成器。通过简洁填表与实时预览，快速制作 B站 / YouTube 风格爆款封面：支持底图拖拽粘贴、渐变暗角遮罩、倾斜强调标签、粗描边渐变大字与高清 PNG/JPG 一键导出。",
+                "视频封面生成器,B站封面制作,YouTube缩略图生成,在线封面制作,视频缩略图,爆款封面",
+                "Video Cover & Thumbnail Generator - Live Preview for Bilibili & YouTube",
+                "Zero-upload browser-native video cover and thumbnail generator. Fill simple form fields with real-time Canvas preview: background photo positioning, dark gradient overlay, tilted accent badge, bold outlined typography, and HD PNG/JPG export.",
+                "video cover generator,youtube thumbnail maker,bilibili cover maker,online thumbnail generator");
     }
 
     @GET

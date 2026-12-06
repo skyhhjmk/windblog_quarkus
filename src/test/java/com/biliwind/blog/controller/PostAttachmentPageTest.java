@@ -49,7 +49,8 @@ class PostAttachmentPageTest {
                 .statusCode(200)
                 .body(containsString("hide-block-shell"))
                 .body(containsString("hide-block-header"))
-                .body(containsString("bg-amber-500/80"))
+                // Amber matches the admin editor preview (Material amber #FFC107).
+                .body(containsString("bg-[#ffc107]/80"))
                 .body(containsString("解锁说明"))
                 .body(containsString("<strong>bold</strong>"));
     }
