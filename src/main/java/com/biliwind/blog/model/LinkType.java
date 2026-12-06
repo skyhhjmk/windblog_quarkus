@@ -46,6 +46,10 @@ public enum LinkType {
      */
     OPEN_SOURCE((short) 8, "开源项目链接"),
     /**
+     * 工具导航
+     */
+    TOOL_NAVIGATION((short) 9, "工具导航"),
+    /**
      * 其他链接
      */
     OTHER((short) 99, "其他链接");

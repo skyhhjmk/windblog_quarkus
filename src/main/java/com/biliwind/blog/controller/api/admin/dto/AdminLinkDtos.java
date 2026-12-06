@@ -49,6 +49,7 @@ public class AdminLinkDtos {
                         boolean notifyOnKeywordFraud,
                         int keywordFraudGraceDays,
                         String autoHideMessage,
+                        String navCategory,
                         OffsetDateTime createdAt) {
         }
 
@@ -94,7 +95,8 @@ public class AdminLinkDtos {
                         Boolean notifyOnOffline,
                         Integer offlineGraceDays,
                         Boolean notifyOnKeywordFraud,
-                        Integer keywordFraudGraceDays) {
+                        Integer keywordFraudGraceDays,
+                        String navCategory) {
         }
 
         public record LinkUpdateRequest(
@@ -128,7 +130,8 @@ public class AdminLinkDtos {
                         Boolean notifyOnOffline,
                         Integer offlineGraceDays,
                         Boolean notifyOnKeywordFraud,
-                        Integer keywordFraudGraceDays) {
+                        Integer keywordFraudGraceDays,
+                        String navCategory) {
         }
 
         public record AdminLinkMonitorLogItem(

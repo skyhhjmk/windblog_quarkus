@@ -231,7 +231,7 @@ public class StaticHtmlCacheService {
                 || "/tag".equals(path) || path.matches("^/tag/[^/]+(?:/page/[0-9]+)?$")) {
             return true;
         }
-        if ("/link".equals(path) || "/links".equals(path)
+        if ("/link".equals(path) || "/links".equals(path) || "/nav".equals(path)
                 || path.matches("^/link/[0-9]+$")) {
             return true;
         }

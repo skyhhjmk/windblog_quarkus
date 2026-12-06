@@ -451,8 +451,19 @@ public class PublicCacheRefreshService {
                         item.target,
                         LinkMonitorPolicy.publicMonitorLabel(item),
                         item.createdAt,
-                        item.type))
+                        item.type,
+                        readLinkSetting(item, "navCategory"),
+                        item.publicToken,
+                        item.showUrl))
                 .toList();
+    }
+
+    private String readLinkSetting(Link link, String key) {
+        if (link == null || link.settings == null) {
+            return "";
+        }
+        Object value = link.settings.get(key);
+        return value == null ? "" : value.toString().trim();
     }
 
     private PublicCategoryListItem toCategoryListItem(Category category, String language, long childCount) {
@@ -1248,7 +1259,10 @@ public class PublicCacheRefreshService {
             String target,
             String publicMonitorLabel,
             OffsetDateTime createdAt,
-            LinkType type) {
+            LinkType type,
+            String navCategory,
+            String publicToken,
+            boolean showUrl) {
     }
 
     @RegisterForReflection

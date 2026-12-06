@@ -46,6 +46,7 @@ public class StaticHtmlWarmupService {
             "/categories",
             "/tags",
             "/link",
+            "/nav",
             "/tools",
             "/tools/subnet",
             "/tools/timestamp",

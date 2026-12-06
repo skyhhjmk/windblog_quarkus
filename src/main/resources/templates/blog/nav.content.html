@@ -1,0 +1,156 @@
+<div id="pjax-content-root" data-seeray-layout-version="windblog-pjax-v1" data-page-title="{pageTitle ?: i18n.t('nav.title')}">
+{#if pjaxRequest}
+<template id="pjax-head-metadata">
+{#include fragments/head-metadata.html /}
+</template>
+{/if}
+<div id="pjax-nav-path" class="hidden">{config:siteNavRoot} / nav</div>
+    <div id="pjax-sidebar-html" class="hidden">
+        {#include sidebar/area.html area='link' /}
+    </div>
+
+    <section class="space-y-8" id="toolNavApp">
+        <!-- Header -->
+        <header class="space-y-3 border-b border-border/60 pb-6">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-accent/10 border border-accent/20 text-accent text-xs font-mono">
+                    <span class="w-1.5 h-1.5 rounded-full bg-accent"></span>
+                    <i class="fa-solid fa-compass text-[11px]"></i>
+                    <span>{i18n.t('nav.badge')}</span>
+                </div>
+                {#if totalCount > 0}
+                <span class="text-xs font-mono text-meta px-2.5 py-1 rounded-full bg-card border border-border/70">
+                    <strong id="toolNavVisibleCount" class="text-main">{totalCount}</strong> / {totalCount} {i18n.t('nav.count_suffix')}
+                </span>
+                {/if}
+            </div>
+            <h1 class="text-2xl md:text-3xl font-extrabold text-main tracking-tight">{pageTitle ?: i18n.t('nav.title')}</h1>
+            <p class="text-body text-xs md:text-sm max-w-2xl leading-relaxed">
+                {i18n.t('nav.subtitle')}
+            </p>
+        </header>
+
+        {#if navGroups.size > 0}
+        <!-- Search & Category Filter Bar -->
+        <div class="space-y-4">
+            <div class="relative">
+                <i class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-meta text-xs pointer-events-none"></i>
+                <input id="toolNavSearchInput" type="search"
+                       placeholder="{i18n.t('nav.search_placeholder')}"
+                       aria-label="{i18n.t('nav.search_placeholder')}"
+                       class="w-full pl-10 pr-10 py-2.5 rounded-xl bg-card border border-border text-main text-xs md:text-sm placeholder:text-meta/70 focus:border-accent focus:ring-1 focus:ring-accent/30 outline-none transition-colors" />
+                <button type="button" id="toolNavSearchClear"
+                        aria-label="{i18n.t('common.clear')}"
+                        class="hidden absolute right-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-md text-meta hover:text-main hover:bg-hover-surface flex items-center justify-center transition-colors">
+                    <i class="fa-solid fa-xmark text-xs"></i>
+                </button>
+            </div>
+
+            {#if navGroups.size > 1}
+            <div id="toolNavCategoryPills" class="flex flex-wrap items-center gap-2" role="tablist" aria-label="{pageTitle ?: i18n.t('nav.title')}">
+                <button type="button"
+                        data-nav-filter="ALL"
+                        aria-pressed="true"
+                        class="nav-category-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-accent text-[var(--accent-foreground)] font-bold border border-accent transition-all">
+                    <span>{i18n.t('nav.all_groups')}</span>
+                    <span class="ml-1 opacity-80 font-mono text-[11px]">{totalCount}</span>
+                </button>
+                {#for group in navGroups}
+                <button type="button"
+                        data-nav-filter="{group.key}"
+                        aria-pressed="false"
+                        class="nav-category-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-card text-body border border-border hover:border-accent/40 hover:text-main transition-all">
+                    <span>{group.name}</span>
+                    <span class="ml-1 text-meta font-mono text-[11px]">{group.items.size}</span>
+                </button>
+                {/for}
+            </div>
+            {/if}
+        </div>
+
+        <!-- Grouped Navigation Sections -->
+        <div id="toolNavGroupsContainer" class="space-y-8">
+            {#for group in navGroups}
+            <section class="nav-group-section space-y-4" id="{group.key}" data-nav-group="{group.key}">
+                <div class="flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="w-1 h-4 rounded-full bg-accent shrink-0"></span>
+                        <h2 class="text-base font-bold text-main tracking-tight truncate">{group.name}</h2>
+                        <span class="nav-group-count text-[11px] font-mono px-2 py-0.5 rounded-full bg-card border border-border/70 text-meta shrink-0">{group.items.size}</span>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5">
+                    {#for item in group.items}
+                    <a href="{item.href}"
+                       target="{item.target}"
+                       {#if !item.isInternalDetail}rel="noopener noreferrer"{/if}
+                       {#if item.isInternalDetail}data-pjax{/if}
+                       data-nav-card="true"
+                       data-nav-group-key="{group.key}"
+                       data-nav-id="{item.id}"
+                       data-nav-name="{item.name}"
+                       data-nav-url="{item.url}"
+                       data-nav-icon="{item.icon}"
+                       data-nav-description="{item.description}"
+                       data-nav-redirect-type="{item.redirectType}"
+                       data-nav-search="{item.name} {item.description} {item.host} {item.groupName}"
+                       title="{item.description ?: item.name}"
+                       class="nav-site-card group flex items-start gap-3.5 p-3.5 rounded-xl bg-card border border-border hover:border-accent/50 hover:bg-hover-surface/40 hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 min-w-0">
+                        <!-- Site Favicon / Monogram -->
+                        <div class="nav-site-icon-wrap relative w-10 h-10 rounded-lg bg-input-bg border border-border/80 flex items-center justify-center shrink-0 overflow-hidden group-hover:border-accent/40 transition-colors">
+                            {#if item.icon}
+                                <img src="{item.icon}"
+                                     alt="{item.name}"
+                                     loading="lazy"
+                                     decoding="async"
+                                     data-nav-favicon="true"
+                                     class="w-7 h-7 object-contain rounded" />
+                                <span data-nav-monogram="true"
+                                      class="hidden w-full h-full items-center justify-center text-sm font-bold text-accent bg-accent/10 select-none">{item.initial}</span>
+                            {#else}
+                                <span class="w-full h-full flex items-center justify-center text-sm font-bold text-accent bg-accent/10 select-none">{item.initial}</span>
+                            {/if}
+                        </div>
+
+                        <!-- Site Info -->
+                        <div class="min-w-0 flex-1 space-y-1">
+                            <div class="flex items-center justify-between gap-2">
+                                <h3 class="text-sm font-bold text-main group-hover:text-accent transition-colors truncate">{item.name}</h3>
+                                <i class="fa-solid fa-arrow-up-right-from-square text-[10px] text-meta/60 group-hover:text-accent shrink-0 transition-colors"></i>
+                            </div>
+                            <p class="text-xs text-meta line-clamp-2 leading-relaxed">
+                                {item.description ?: i18n.t('nav.no_desc')}
+                            </p>
+                            {#if item.showUrl && item.host}
+                            <div class="flex items-center gap-2 pt-0.5">
+                                <span class="text-[10px] font-mono text-meta/75 truncate">{item.host}</span>
+                                {#if item.publicMonitorLabel}
+                                <span class="inline-flex px-1.5 py-0.5 rounded-full text-[9px] font-medium shrink-0 {#if item.publicMonitorLabel == '无法访问'}bg-amber-500/15 text-amber-500{#else}bg-red-500/15 text-red-400{/if}">{item.publicMonitorLabel}</span>
+                                {/if}
+                            </div>
+                            {#else if item.publicMonitorLabel}
+                            <div class="pt-0.5">
+                                <span class="inline-flex px-1.5 py-0.5 rounded-full text-[9px] font-medium {#if item.publicMonitorLabel == '无法访问'}bg-amber-500/15 text-amber-500{#else}bg-red-500/15 text-red-400{/if}">{item.publicMonitorLabel}</span>
+                            </div>
+                            {/if}
+                        </div>
+                    </a>
+                    {/for}
+                </div>
+            </section>
+            {/for}
+        </div>
+
+        <!-- Empty Search State -->
+        <div id="toolNavEmptySearch" class="hidden rounded-2xl bg-card border border-dashed border-border p-12 text-center text-sm text-meta">
+            {i18n.t('nav.empty_search')}
+        </div>
+        {#else}
+        <div class="rounded-2xl bg-card border border-dashed border-border p-16 text-center space-y-2">
+            <i class="fa-regular fa-compass text-3xl text-meta/50"></i>
+            <p class="text-sm text-meta">{i18n.t('nav.empty')}</p>
+        </div>
+        {/if}
+    </section>
+</div>

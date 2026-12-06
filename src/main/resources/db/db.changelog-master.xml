@@ -171,4 +171,5 @@
     <include file="db/migration/170-create-static-cache-stats.sql" relativeToChangelogFile="false"/>
     <include file="db/migration/171-add-ip-location-tracking.sql" relativeToChangelogFile="false"/>
     <include file="db/migration/172-create-mofh-hosting.sql" relativeToChangelogFile="false"/>
+    <include file="db/migration/173-add-tool-navigation-link-type.sql" relativeToChangelogFile="false"/>
 </databaseChangeLog>

@@ -35,6 +35,7 @@ public enum PageView {
     LEGAL_TERMS("legal/terms.html", "legal/terms.content.html"),
     LEGAL_PRIVACY("legal/privacy.html", "legal/privacy.content.html"),
     LINK("blog/link.html", "blog/link.content.html"),
+    NAV("blog/nav.html", "blog/nav.content.html"),
     LINK_APPLY("blog/link-apply.html", "blog/link-apply.content.html"),
     LINK_DETAIL("blog/link-detail.html", "blog/link-detail.content.html"),
     USER_LOGIN("user/login.html", "user/login.content.html"),

@@ -80,13 +80,15 @@ public class LinkController {
                 BlogRegion region = regionContext.getCurrentRegion() == null
                         ? BlogRegion.GLOBAL : regionContext.getCurrentRegion();
                 List<PublicLinkItem> eligibleLinks =
-                        publicCacheRefreshService.findPublicLinks(region.getCode());
+                        publicCacheRefreshService.findPublicLinks(region.getCode()).stream()
+                                .filter(item -> item.type() != LinkType.TOOL_NAVIGATION)
+                                .toList();
                 List<PublicLinkItem> links;
             if (type == null || type.isBlank() || type.equalsIgnoreCase("All")) {
                 links = eligibleLinks;
                 } else {
                         LinkType linkType = parseLinkType(type);
-                if (linkType != null && linkType != LinkType.EXTERNAL_ARTICLE) {
+                if (linkType != null && linkType != LinkType.EXTERNAL_ARTICLE && linkType != LinkType.TOOL_NAVIGATION) {
                                 links = eligibleLinks.stream()
                                         .filter(item -> item.type() == linkType)
                                         .toList();

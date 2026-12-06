@@ -1,0 +1,17 @@
+{#include "base.html"}
+    {#title}
+        {pageTitle ?: i18n.t('nav.title')}
+    {/title}
+
+    {#navPath}
+        {config:siteNavRoot} / nav
+    {/navPath}
+
+    {#content}
+        {#include "blog/nav.content.html" /}
+    {/content}
+
+    {#sidebar}
+        {#include sidebar/area.html area='link' /}
+    {/sidebar}
+{/include}

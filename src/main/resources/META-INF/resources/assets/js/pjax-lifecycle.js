@@ -161,6 +161,12 @@
             scripts: [{base: '/assets/js/link', ext: '.js'}]
         },
         {
+            name: 'nav',
+            match: (root) => Boolean(root.querySelector('#toolNavApp')),
+            styles: [],
+            scripts: [{base: '/assets/js/nav', ext: '.js'}]
+        },
+        {
             name: 'tools',
             match: (root, url) => {
                 try {

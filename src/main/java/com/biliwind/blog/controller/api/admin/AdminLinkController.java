@@ -69,19 +69,47 @@ public class AdminLinkController {
             @QueryParam("page") @DefaultValue("1") int page,
             @QueryParam("pageSize") @DefaultValue("20") int pageSize,
             @QueryParam("type") Short type,
-            @QueryParam("excludeType") Short excludeType) {
+            @QueryParam("excludeType") Short excludeType,
+            @QueryParam("excludeTypes") String excludeTypes) {
         int safePage = Math.max(page, 1);
         int safePageSize = Math.max(1, Math.min(pageSize, 100));
         PanacheQuery<Link> query;
         if (type != null) {
-            query = Link.find("type = ?1 order by id asc", LinkType.fromCode(type));
-        } else if (excludeType != null) {
-            query = Link.find("type <> ?1 order by id asc", LinkType.fromCode(excludeType));
+            query = Link.find("type = ?1 order by sortOrder asc, id asc", LinkType.fromCode(type));
         } else {
-            query = Link.find("order by id asc");
+            List<LinkType> excluded = parseExcludedLinkTypes(excludeType, excludeTypes);
+            if (!excluded.isEmpty()) {
+                query = Link.find("type not in ?1 order by sortOrder asc, id asc", excluded);
+            } else {
+                query = Link.find("order by sortOrder asc, id asc");
+            }
         }
         List<Link> list = query.page(Page.of(safePage - 1, safePageSize)).list();
         return new PageResult<>(list.stream().map(this::toItem).toList(), query.count(), safePage, safePageSize);
+    }
+
+    private List<LinkType> parseExcludedLinkTypes(Short excludeType, String excludeTypes) {
+        List<LinkType> result = new ArrayList<>();
+        if (excludeType != null) {
+            result.add(LinkType.fromCode(excludeType));
+        }
+        if (excludeTypes != null && !excludeTypes.isBlank()) {
+            for (String token : excludeTypes.split(",")) {
+                String trimmed = token.trim();
+                if (trimmed.isEmpty()) {
+                    continue;
+                }
+                try {
+                    LinkType parsed = LinkType.fromCode(Short.parseShort(trimmed));
+                    if (parsed != null && !result.contains(parsed)) {
+                        result.add(parsed);
+                    }
+                } catch (IllegalArgumentException ex) {
+                    throw new BadRequestException("不支持的链接类型筛选值: " + trimmed);
+                }
+            }
+        }
+        return result;
     }
 
     @GET
@@ -434,9 +462,19 @@ public class AdminLinkController {
     @Transactional
     @Operation(summary = "创建友链")
     public AdminLinkItem create(LinkCreateRequest req) {
+        if (req == null || req.name() == null || req.name().isBlank() || req.url() == null || req.url().isBlank()) {
+            throw new BadRequestException("链接名称和地址不能为空");
+        }
+        String normalizedName = req.name().trim();
+        String normalizedUrl = req.url().trim();
+        if (Link.count("url = ?1", normalizedUrl) > 0) {
+            throw new BadRequestException("该链接地址已存在");
+        }
+        LinkType linkType = resolveLinkTypeOrBadRequest(req.type(), LinkType.FRIENDLY_LINK);
+
         Link l = new Link();
-        l.name = req.name();
-        l.url = req.url();
+        l.name = normalizedName;
+        l.url = normalizedUrl;
         l.description = req.description();
         l.image = req.image();
         l.icon = req.icon();
@@ -450,11 +488,12 @@ public class AdminLinkController {
         l.showUrl = req.showUrl() == null || req.showUrl();
         l.email = req.email();
         l.note = req.note();
-        l.type = req.type() == null ? LinkType.FRIENDLY_LINK : LinkType.fromCode(req.type());
+        l.type = linkType;
         l.seoTitle = req.seoTitle();
         l.seoKeywords = req.seoKeywords();
         l.seoDescription = req.seoDescription();
         applyPlacementUrlSetting(l, req.placementUrl());
+        applyNavCategorySetting(l, req.navCategory());
         applyMonitoringSettings(
                 l,
                 req.monitoringEnabled() == null ? true : req.monitoringEnabled(),
@@ -490,8 +529,16 @@ public class AdminLinkController {
 
         if (req.name() != null)
             l.name = req.name();
-        if (req.url() != null)
-            l.url = req.url();
+        if (req.url() != null) {
+            String normalizedUrl = req.url().trim();
+            if (normalizedUrl.isEmpty()) {
+                throw new BadRequestException("链接地址不能为空");
+            }
+            if (!normalizedUrl.equals(l.url) && Link.count("url = ?1 and id <> ?2", normalizedUrl, l.id) > 0) {
+                throw new BadRequestException("该链接地址已存在");
+            }
+            l.url = normalizedUrl;
+        }
         if (req.description() != null)
             l.description = req.description();
         if (req.image() != null)
@@ -513,7 +560,7 @@ public class AdminLinkController {
         if (req.note() != null)
             l.note = req.note();
         if (req.type() != null)
-            l.type = LinkType.fromCode(req.type());
+            l.type = resolveLinkTypeOrBadRequest(req.type(), l.type);
         if (req.seoTitle() != null)
             l.seoTitle = req.seoTitle();
         if (req.seoKeywords() != null)
@@ -522,6 +569,8 @@ public class AdminLinkController {
             l.seoDescription = req.seoDescription();
         if (req.placementUrl() != null)
             applyPlacementUrlSetting(l, req.placementUrl());
+        if (req.navCategory() != null)
+            applyNavCategorySetting(l, req.navCategory());
 
         if (req.monitoringEnabled() != null
                 || req.monitoringIntervalMinutes() != null
@@ -573,6 +622,16 @@ public class AdminLinkController {
         }
     }
 
+    private LinkType resolveLinkTypeOrBadRequest(Short code, LinkType defaultType) {
+        if (code == null) {
+            return defaultType;
+        }
+        if (!LinkType.isSupportedCode(code)) {
+            throw new BadRequestException("不支持的链接类型: " + code);
+        }
+        return LinkType.fromCode(code);
+    }
+
     private AdminLinkItem toItem(Link l) {
         return new AdminLinkItem(
                 l.id,
@@ -618,6 +677,7 @@ public class AdminLinkController {
                 LinkMonitorPolicy.shouldNotify(l, LinkMonitorPolicy.KEYWORD_FRAUD),
                 LinkMonitorPolicy.graceDays(l, LinkMonitorPolicy.KEYWORD_FRAUD),
                 LinkMonitorPolicy.autoHideMessage(l),
+                readSetting(l, "navCategory"),
                 l.createdAt);
     }
 
@@ -719,6 +779,23 @@ public class AdminLinkController {
             throw new BadRequestException("友链放置页面必须是有效的 HTTP 或 HTTPS 地址");
         }
         settings.put("placementUrl", normalizedUrl);
+        link.settings = settings;
+    }
+
+    private void applyNavCategorySetting(Link link, String navCategory) {
+        Map<String, Object> settings = link.settings == null
+                ? new HashMap<>()
+                : new HashMap<>(link.settings);
+        if (navCategory == null || navCategory.isBlank()) {
+            settings.remove("navCategory");
+            link.settings = settings;
+            return;
+        }
+        String normalized = navCategory.trim();
+        if (normalized.length() > 60) {
+            throw new BadRequestException("导航分组名称不能超过 60 个字符");
+        }
+        settings.put("navCategory", normalized);
         link.settings = settings;
     }
 

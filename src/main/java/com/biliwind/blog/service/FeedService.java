@@ -295,7 +295,7 @@ public class FeedService {
         List<String> paths = new ArrayList<>(List.of("/", "/tools"));
         com.biliwind.blog.controller.ToolsController.allTools()
                 .forEach(tool -> paths.add(tool.url()));
-        paths.addAll(List.of("/category", "/tag", "/link", "/terms", "/privacy"));
+        paths.addAll(List.of("/category", "/tag", "/link", "/nav", "/terms", "/privacy"));
         return paths;
     }
 
