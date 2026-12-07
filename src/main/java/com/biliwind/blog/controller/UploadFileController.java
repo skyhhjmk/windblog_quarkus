@@ -294,6 +294,9 @@ public class UploadFileController {
             if (lowerName.endsWith(".3mf")) {
                 return "model/3mf";
             }
+            if (lowerName.endsWith(".scad")) {
+                return "text/plain; charset=utf-8";
+            }
             if (lowerName.endsWith(".usdz")) {
                 return "model/vnd.usdz+zip";
             }

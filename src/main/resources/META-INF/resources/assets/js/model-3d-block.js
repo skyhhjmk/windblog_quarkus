@@ -1,12 +1,17 @@
 // /assets/js/model-3d-block.js
-// WindBlog Interactive 3D Model Viewer (GLB / GLTF / OBJ / STL)
-// Upgrades :::model-3d placeholder cards (data-model-3d="true") into a WebGL
+// WindBlog Interactive 3D Model Viewer (GLB / GLTF / OBJ / STL / 3MF / SCAD)
+// Upgrades :::model-3d / :::scad placeholder cards (data-model-3d="true") into a WebGL
 // Three.js viewport with OrbitControls, studio lighting, theme sync, animation
-// playback, wireframe toggle, camera reset, fullscreen, and PJAX cleanup.
+// playback, wireframe toggle, camera reset, fullscreen, optional OpenSCAD
+// parameter customizer (via on-demand Web Worker WASM), and PJAX cleanup.
 (function () {
     'use strict';
 
     const VENDOR_BUNDLE_URL = '/assets/vendor/three/windblog-three-bundle.min.js';
+    const OPENSCAD_WORKER_URL = '/assets/vendor/openscad/scad-worker.js';
+    const SCAD_MAX_SOURCE_BYTES = 2 * 1024 * 1024;
+    const SCAD_RENDER_TIMEOUT_MS = 45000;
+    const SCAD_DEBOUNCE_MS = 320;
     const activeInstances = new Map();
     let vendorLoadPromise = null;
     let themeObserver = null;
@@ -26,7 +31,7 @@
         const dotIdx = clean.lastIndexOf('.');
         if (dotIdx < 0) return 'unknown';
         const ext = clean.slice(dotIdx + 1).toLowerCase();
-        if (ext === 'glb' || ext === 'gltf' || ext === 'obj' || ext === 'stl' || ext === '3mf') {
+        if (ext === 'glb' || ext === 'gltf' || ext === 'obj' || ext === 'stl' || ext === '3mf' || ext === 'scad') {
             return ext;
         }
         return 'unknown';
@@ -57,8 +62,298 @@
             autoRotate: (ds.autoRotate || 'true').toLowerCase() === 'true',
             cameraControls: (ds.cameraControls || 'true').toLowerCase() === 'true',
             wireframe: (ds.wireframe || 'false').toLowerCase() === 'true',
+            customizable: (ds.customizable || 'false').toLowerCase() === 'true',
             background: (ds.background || 'auto').trim().toLowerCase()
         };
+    }
+
+    function inferNumericStep(minVal, maxVal, defaultVal) {
+        const samples = [minVal, maxVal, defaultVal].filter((v) => typeof v === 'number' && Number.isFinite(v));
+        let maxDecimals = 0;
+        for (const s of samples) {
+            const str = String(s);
+            const dot = str.indexOf('.');
+            if (dot >= 0) {
+                maxDecimals = Math.max(maxDecimals, str.length - dot - 1);
+            }
+        }
+        if (maxDecimals > 0) {
+            return Number((1 / Math.pow(10, Math.min(maxDecimals, 4))).toFixed(4));
+        }
+        if (typeof minVal === 'number' && typeof maxVal === 'number' && Math.abs(maxVal - minVal) <= 2) {
+            return 0.1;
+        }
+        return 1;
+    }
+
+    function parseScadBracketAnnotation(rawComment, valueType) {
+        if (!rawComment) return null;
+        const match = rawComment.match(/\[([^\]]+)\]/);
+        if (!match) return null;
+        const inner = match[1].trim();
+        if (!inner) return null;
+
+        // Comma-separated options: [round, square] or [1:Draft, 2:Fine]
+        if (inner.includes(',')) {
+            const options = [];
+            const parts = inner.split(',');
+            for (const part of parts) {
+                const token = part.trim();
+                if (!token) continue;
+                const colonIdx = token.indexOf(':');
+                let rawVal = token;
+                let label = token;
+                if (colonIdx > 0) {
+                    rawVal = token.slice(0, colonIdx).trim();
+                    label = token.slice(colonIdx + 1).trim() || rawVal;
+                }
+                if (valueType === 'number') {
+                    const num = Number(rawVal);
+                    if (!Number.isFinite(num)) return null;
+                    options.push({ value: num, label });
+                } else {
+                    const unquoted = rawVal.replace(/^["']|["']$/g, '');
+                    options.push({ value: unquoted, label: label.replace(/^["']|["']$/g, '') });
+                }
+            }
+            if (options.length > 0) {
+                return { kind: 'enum', options };
+            }
+            return null;
+        }
+
+        // Colon-separated numeric range: [min:max] or [min:step:max]
+        if (inner.includes(':')) {
+            const parts = inner.split(':').map((p) => p.trim());
+            if (parts.length === 2) {
+                const min = Number(parts[0]);
+                const max = Number(parts[1]);
+                if (Number.isFinite(min) && Number.isFinite(max) && max > min) {
+                    return { kind: 'range', min, max, step: null };
+                }
+            } else if (parts.length === 3) {
+                const min = Number(parts[0]);
+                const step = Number(parts[1]);
+                const max = Number(parts[2]);
+                if (Number.isFinite(min) && Number.isFinite(step) && step > 0 && Number.isFinite(max) && max > min) {
+                    return { kind: 'range', min, step, max };
+                }
+            }
+            return null;
+        }
+
+        // Single numeric value: [max] for number or [maxLen] for string
+        const singleNum = Number(inner);
+        if (Number.isFinite(singleNum) && singleNum > 0) {
+            if (valueType === 'string') {
+                return { kind: 'maxLength', maxLength: Math.floor(singleNum) };
+            }
+            if (valueType === 'number' || valueType === 'vector') {
+                return { kind: 'range', min: 0, max: singleNum, step: null };
+            }
+        }
+        return null;
+    }
+
+    function parseScadParameters(source) {
+        if (!source || typeof source !== 'string') {
+            return { groups: [], params: [] };
+        }
+        const lines = source.replace(/\r\n?/g, '\n').split('\n');
+        const params = [];
+        const seenNames = new Set();
+        let currentGroup = '参数';
+        let hidden = false;
+        let pendingComment = '';
+        let inBlockComment = false;
+        let braceDepth = 0;
+
+        for (let i = 0; i < lines.length; i++) {
+            const rawLine = lines[i];
+            const trimmed = rawLine.trim();
+
+            if (inBlockComment) {
+                const endIdx = trimmed.indexOf('*/');
+                if (endIdx >= 0) {
+                    inBlockComment = false;
+                }
+                continue;
+            }
+
+            if (!trimmed) {
+                pendingComment = '';
+                continue;
+            }
+
+            // Section header: /* [Tab Name] */ or /* [Hidden] */
+            const tabMatch = trimmed.match(/^\/\*\s*\[([^\]]+)\]\s*\*\/$/);
+            if (tabMatch) {
+                const tabName = tabMatch[1].trim();
+                if (tabName.toLowerCase() === 'hidden') {
+                    hidden = true;
+                } else {
+                    hidden = false;
+                    currentGroup = tabName || '参数';
+                }
+                pendingComment = '';
+                continue;
+            }
+
+            if (trimmed.startsWith('/*')) {
+                if (!trimmed.includes('*/')) {
+                    inBlockComment = true;
+                }
+                pendingComment = '';
+                continue;
+            }
+
+            if (trimmed.startsWith('//')) {
+                const text = trimmed.slice(2).trim();
+                if (text) {
+                    pendingComment = pendingComment ? (pendingComment + ' ' + text) : text;
+                }
+                continue;
+            }
+
+            // Stop scanning customizer parameters once top-level module/function begins
+            if (braceDepth === 0 && /^(module|function)\s+[A-Za-z_]/.test(trimmed)) {
+                break;
+            }
+
+            // Track brace depth for non-assignment blocks
+            const openBraces = (trimmed.match(/\{/g) || []).length;
+            const closeBraces = (trimmed.match(/\}/g) || []).length;
+
+            if (braceDepth === 0 && !hidden) {
+                const assignMatch = trimmed.match(/^([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.+?)\s*;\s*(?:\/\/\s*(.*))?$/);
+                if (assignMatch) {
+                    const name = assignMatch[1];
+                    const rawValue = assignMatch[2].trim();
+                    const inlineComment = (assignMatch[3] || '').trim();
+
+                    if (!seenNames.has(name)) {
+                        let param = null;
+                        if (rawValue === 'true' || rawValue === 'false') {
+                            param = {
+                                name,
+                                label: pendingComment || name.replace(/_/g, ' '),
+                                description: pendingComment || '',
+                                group: currentGroup,
+                                type: 'boolean',
+                                defaultValue: rawValue === 'true'
+                            };
+                        } else if (/^-?\d+(?:\.\d+)?$/.test(rawValue)) {
+                            const numVal = Number(rawValue);
+                            if (Number.isFinite(numVal)) {
+                                const ann = parseScadBracketAnnotation(inlineComment, 'number');
+                                param = {
+                                    name,
+                                    label: pendingComment || name.replace(/_/g, ' '),
+                                    description: pendingComment || '',
+                                    group: currentGroup,
+                                    type: 'number',
+                                    defaultValue: numVal,
+                                    min: ann && ann.kind === 'range' ? ann.min : null,
+                                    max: ann && ann.kind === 'range' ? ann.max : null,
+                                    step: ann && ann.kind === 'range'
+                                        ? (ann.step || inferNumericStep(ann.min, ann.max, numVal))
+                                        : inferNumericStep(null, null, numVal),
+                                    options: ann && ann.kind === 'enum' ? ann.options : null
+                                };
+                            }
+                        } else if (/^"(?:[^"\\]|\\.)*"$/.test(rawValue)) {
+                            let strVal = '';
+                            try {
+                                strVal = JSON.parse(rawValue);
+                            } catch (_) {
+                                strVal = rawValue.slice(1, -1);
+                            }
+                            const ann = parseScadBracketAnnotation(inlineComment, 'string');
+                            param = {
+                                name,
+                                label: pendingComment || name.replace(/_/g, ' '),
+                                description: pendingComment || '',
+                                group: currentGroup,
+                                type: 'string',
+                                defaultValue: strVal,
+                                maxLength: ann && ann.kind === 'maxLength' ? ann.maxLength : null,
+                                options: ann && ann.kind === 'enum' ? ann.options : null
+                            };
+                        } else {
+                            const vecMatch = rawValue.match(/^\[\s*(-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?){0,3})\s*\]$/);
+                            if (vecMatch) {
+                                const nums = vecMatch[1].split(',').map((s) => Number(s.trim()));
+                                if (nums.length > 0 && nums.every((n) => Number.isFinite(n))) {
+                                    const ann = parseScadBracketAnnotation(inlineComment, 'vector');
+                                    param = {
+                                        name,
+                                        label: pendingComment || name.replace(/_/g, ' '),
+                                        description: pendingComment || '',
+                                        group: currentGroup,
+                                        type: 'vector',
+                                        defaultValue: nums,
+                                        min: ann && ann.kind === 'range' ? ann.min : null,
+                                        max: ann && ann.kind === 'range' ? ann.max : null,
+                                        step: ann && ann.kind === 'range'
+                                            ? (ann.step || inferNumericStep(ann.min, ann.max, nums[0]))
+                                            : inferNumericStep(null, null, nums[0])
+                                    };
+                                }
+                            }
+                        }
+
+                        if (param) {
+                            seenNames.add(name);
+                            params.push(param);
+                        }
+                    }
+                    pendingComment = '';
+                } else {
+                    pendingComment = '';
+                }
+            } else {
+                pendingComment = '';
+            }
+
+            braceDepth = Math.max(0, braceDepth + openBraces - closeBraces);
+        }
+
+        const groupMap = new Map();
+        for (const p of params) {
+            if (!groupMap.has(p.group)) {
+                groupMap.set(p.group, { name: p.group, params: [] });
+            }
+            groupMap.get(p.group).params.push(p);
+        }
+        return {
+            groups: Array.from(groupMap.values()),
+            params
+        };
+    }
+
+    function buildScadOverrides(params, valuesMap) {
+        if (!Array.isArray(params) || !valuesMap) return [];
+        const overrides = [];
+        for (const p of params) {
+            if (!(p.name in valuesMap)) continue;
+            const val = valuesMap[p.name];
+            if (p.type === 'number') {
+                const n = Number(val);
+                if (Number.isFinite(n)) {
+                    overrides.push({ name: p.name, type: 'number', value: n });
+                }
+            } else if (p.type === 'boolean') {
+                overrides.push({ name: p.name, type: 'boolean', value: Boolean(val) });
+            } else if (p.type === 'string') {
+                overrides.push({ name: p.name, type: 'string', value: String(val ?? '') });
+            } else if (p.type === 'vector' && Array.isArray(val)) {
+                const nums = val.map((n) => Number(n));
+                if (nums.length > 0 && nums.every((n) => Number.isFinite(n))) {
+                    overrides.push({ name: p.name, type: 'vector', value: nums });
+                }
+            }
+        }
+        return overrides;
     }
 
     function ensureThreeBundle() {
@@ -130,6 +425,28 @@
         animPlayBtn.innerHTML = '<i class="fa-solid fa-pause" aria-hidden="true"></i>';
         animPlayBtn.style.display = 'none';
 
+        let customizeBtn = null;
+        if (config.format === 'scad' && config.customizable) {
+            customizeBtn = document.createElement('button');
+            customizeBtn.type = 'button';
+            customizeBtn.className = 'wb-model3d-btn';
+            customizeBtn.title = '展开 / 收起参数定制面板';
+            customizeBtn.setAttribute('aria-label', '展开或收起参数定制面板');
+            customizeBtn.setAttribute('aria-expanded', 'false');
+            customizeBtn.innerHTML = '<i class="fa-solid fa-sliders" aria-hidden="true"></i><span class="wb-model3d-btn-label">定制</span>';
+        }
+
+        let exportStlBtn = null;
+        if (config.format === 'scad') {
+            exportStlBtn = document.createElement('button');
+            exportStlBtn.type = 'button';
+            exportStlBtn.className = 'wb-model3d-btn';
+            exportStlBtn.title = '导出当前模型为 STL';
+            exportStlBtn.setAttribute('aria-label', '导出当前模型为 STL');
+            exportStlBtn.disabled = true;
+            exportStlBtn.innerHTML = '<i class="fa-solid fa-file-export" aria-hidden="true"></i><span class="wb-model3d-btn-label">STL</span>';
+        }
+
         const rotateBtn = document.createElement('button');
         rotateBtn.type = 'button';
         rotateBtn.className = 'wb-model3d-btn' + (config.autoRotate ? ' is-active' : '');
@@ -164,12 +481,14 @@
         downloadLink.target = '_blank';
         downloadLink.rel = 'noopener noreferrer';
         downloadLink.download = '';
-        downloadLink.title = '下载模型原文件';
-        downloadLink.setAttribute('aria-label', '下载模型原文件');
+        downloadLink.title = config.format === 'scad' ? '下载 SCAD 源码文件' : '下载模型原文件';
+        downloadLink.setAttribute('aria-label', downloadLink.title);
         downloadLink.innerHTML = '<i class="fa-solid fa-download" aria-hidden="true"></i>';
 
         actions.appendChild(animSelect);
         actions.appendChild(animPlayBtn);
+        if (customizeBtn) actions.appendChild(customizeBtn);
+        if (exportStlBtn) actions.appendChild(exportStlBtn);
         actions.appendChild(rotateBtn);
         actions.appendChild(wireframeBtn);
         actions.appendChild(resetBtn);
@@ -230,8 +549,54 @@
             : '3D 模型预览';
         stage.appendChild(hint);
 
+        const compilingBadge = document.createElement('div');
+        compilingBadge.className = 'wb-model3d-compiling is-hidden';
+        compilingBadge.innerHTML = '<span class="wb-model3d-mini-spinner" aria-hidden="true"></span><span>正在编译 SCAD...</span>';
+        stage.appendChild(compilingBadge);
+
         cardEl.appendChild(header);
         cardEl.appendChild(stage);
+
+        let customizerPanel = null;
+        let customizerStatus = null;
+        let customizerResetBtn = null;
+        let customizerBody = null;
+        if (config.format === 'scad' && config.customizable) {
+            customizerPanel = document.createElement('div');
+            customizerPanel.className = 'wb-scad-customizer is-collapsed';
+
+            const panelHeader = document.createElement('div');
+            panelHeader.className = 'wb-scad-customizer-header';
+
+            const panelTitle = document.createElement('div');
+            panelTitle.className = 'wb-scad-customizer-title';
+            panelTitle.innerHTML = '<i class="fa-solid fa-sliders" aria-hidden="true"></i><span>参数定制</span>';
+
+            customizerStatus = document.createElement('span');
+            customizerStatus.className = 'wb-scad-customizer-status';
+            customizerStatus.textContent = '';
+
+            const panelTitleWrap = document.createElement('div');
+            panelTitleWrap.className = 'wb-scad-customizer-title-wrap';
+            panelTitleWrap.appendChild(panelTitle);
+            panelTitleWrap.appendChild(customizerStatus);
+
+            customizerResetBtn = document.createElement('button');
+            customizerResetBtn.type = 'button';
+            customizerResetBtn.className = 'wb-model3d-btn';
+            customizerResetBtn.title = '恢复所有默认参数';
+            customizerResetBtn.textContent = '重置参数';
+
+            panelHeader.appendChild(panelTitleWrap);
+            panelHeader.appendChild(customizerResetBtn);
+
+            customizerBody = document.createElement('div');
+            customizerBody.className = 'wb-scad-customizer-body';
+
+            customizerPanel.appendChild(panelHeader);
+            customizerPanel.appendChild(customizerBody);
+            cardEl.appendChild(customizerPanel);
+        }
 
         return {
             header,
@@ -246,6 +611,13 @@
             posterEl,
             animSelect,
             animPlayBtn,
+            customizeBtn,
+            exportStlBtn,
+            compilingBadge,
+            customizerPanel,
+            customizerStatus,
+            customizerResetBtn,
+            customizerBody,
             rotateBtn,
             wireframeBtn,
             resetBtn,
@@ -612,6 +984,8 @@
                     onProgress,
                     onLoadError
                 );
+            } else if (fmt === 'scad') {
+                startScadLoader(state, STLLoader, THREE, onLoadSuccess, onLoadError);
             } else {
                 // Default to GLTFLoader (.glb / .gltf / extensionless URLs serving glTF)
                 const loader = new GLTFLoader();
@@ -642,8 +1016,468 @@
         animate();
     }
 
+    function setCustomizerOpen(state, open) {
+        if (!state.ui.customizerPanel || !state.ui.customizeBtn) return;
+        state.customizerOpen = Boolean(open);
+        state.ui.customizerPanel.classList.toggle('is-collapsed', !state.customizerOpen);
+        state.ui.customizeBtn.classList.toggle('is-active', state.customizerOpen);
+        state.ui.customizeBtn.setAttribute('aria-expanded', state.customizerOpen ? 'true' : 'false');
+    }
+
+    function setScadStatus(state, text, isError) {
+        if (!state.ui.customizerStatus) return;
+        state.ui.customizerStatus.textContent = text || '';
+        state.ui.customizerStatus.classList.toggle('is-error', Boolean(isError));
+    }
+
+    function ensureScadWorker(state) {
+        if (state.scadWorker) return state.scadWorker;
+        if (typeof Worker !== 'function') {
+            throw new Error('当前浏览器不支持 Web Worker，无法编译 SCAD 模型');
+        }
+        const worker = new Worker(OPENSCAD_WORKER_URL, { type: 'module' });
+        state.scadWorker = worker;
+        return worker;
+    }
+
+    function terminateScadWorker(state) {
+        if (state.scadTimeoutTimer) {
+            clearTimeout(state.scadTimeoutTimer);
+            state.scadTimeoutTimer = null;
+        }
+        if (state.scadWorker) {
+            try {
+                state.scadWorker.terminate();
+            } catch (_) {
+                // ignore
+            }
+            state.scadWorker = null;
+        }
+    }
+
+    function buildScadMeshGroup(stlBuffer, STLLoader, THREE) {
+        const loader = new STLLoader();
+        const geometry = loader.parse(stlBuffer);
+        geometry.computeVertexNormals();
+        const material = new THREE.MeshStandardMaterial({
+            color: 0x94a3b8,
+            roughness: 0.38,
+            metalness: 0.25
+        });
+        const mesh = new THREE.Mesh(geometry, material);
+        // OpenSCAD uses Z-up coordinates; rotate to match Three.js Y-up stage.
+        mesh.rotation.x = -Math.PI / 2;
+        const group = new THREE.Group();
+        group.add(mesh);
+        return group;
+    }
+
+    function replaceScadModelInScene(state, group) {
+        if (!state.scene || !state.three) {
+            disposeObject3D(group);
+            return;
+        }
+        const { THREE } = state.three;
+        if (state.modelRoot) {
+            state.scene.remove(state.modelRoot);
+            disposeObject3D(state.modelRoot);
+            state.modelRoot = null;
+        }
+        const box = new THREE.Box3().setFromObject(group);
+        if (!box.isEmpty()) {
+            const size = box.getSize(new THREE.Vector3());
+            const center = box.getCenter(new THREE.Vector3());
+            const maxDim = Math.max(size.x, size.y, size.z, 0.001);
+            const scaleFactor = 2.2 / maxDim;
+            group.scale.multiplyScalar(scaleFactor);
+            group.position.sub(center.multiplyScalar(scaleFactor));
+        }
+        state.modelRoot = group;
+        state.normalized = true;
+        state.scene.add(group);
+        applyWireframeToObject(group, state.wireframe);
+    }
+
+    function compileScadModel(state, isInitial) {
+        if (state.disposed || !state.scadSource) return;
+        const renderId = ++state.scadRenderId;
+        const overrides = state.config.customizable
+            ? buildScadOverrides(state.scadParams, state.scadValues)
+            : [];
+
+        if (isInitial) {
+            showLoading(state, '正在编译 OpenSCAD 模型...');
+        } else {
+            state.ui.compilingBadge.classList.remove('is-hidden');
+            setScadStatus(state, '正在重新编译...', false);
+        }
+
+        let worker;
+        try {
+            worker = ensureScadWorker(state);
+        } catch (err) {
+            state.ui.compilingBadge.classList.add('is-hidden');
+            if (isInitial && state.scadOnError) {
+                state.scadOnError(err);
+            } else {
+                setScadStatus(state, err && err.message ? err.message : '编译环境不可用', true);
+            }
+            return;
+        }
+
+        if (state.scadTimeoutTimer) {
+            clearTimeout(state.scadTimeoutTimer);
+        }
+        state.scadTimeoutTimer = setTimeout(() => {
+            if (state.disposed || renderId !== state.scadRenderId) return;
+            terminateScadWorker(state);
+            state.ui.compilingBadge.classList.add('is-hidden');
+            const msg = 'OpenSCAD 编译超时，请降低细分精度或简化参数后重试';
+            if (isInitial) {
+                showError(state, msg);
+            } else {
+                setScadStatus(state, msg, true);
+            }
+        }, SCAD_RENDER_TIMEOUT_MS);
+
+        worker.onmessage = (event) => {
+            const msg = event && event.data ? event.data : {};
+            if (state.disposed || msg.id !== state.scadRenderId) return;
+            if (state.scadTimeoutTimer) {
+                clearTimeout(state.scadTimeoutTimer);
+                state.scadTimeoutTimer = null;
+            }
+            state.ui.compilingBadge.classList.add('is-hidden');
+
+            if (!msg.ok || !msg.stlBuffer) {
+                const errText = msg.error || 'OpenSCAD 模型编译失败';
+                if (isInitial) {
+                    showError(state, errText);
+                } else {
+                    setScadStatus(state, errText, true);
+                }
+                return;
+            }
+
+            try {
+                state.lastScadStlBuffer = msg.stlBuffer;
+                if (state.ui.exportStlBtn) {
+                    state.ui.exportStlBtn.disabled = false;
+                }
+                const group = buildScadMeshGroup(msg.stlBuffer, state.scadSTLLoader, state.scadTHREE);
+                if (isInitial && state.scadOnSuccess) {
+                    state.scadOnSuccess(group, []);
+                } else {
+                    replaceScadModelInScene(state, group);
+                }
+                const ms = typeof msg.elapsedMs === 'number' ? msg.elapsedMs : 0;
+                setScadStatus(state, ms > 0 ? ('已更新 (' + ms + 'ms)') : '已更新', false);
+            } catch (parseErr) {
+                console.error('[model-3d-block] Failed to parse compiled SCAD STL:', parseErr);
+                if (isInitial) {
+                    showError(state, '无法解析编译后的 STL 模型');
+                } else {
+                    setScadStatus(state, 'STL 解析失败', true);
+                }
+            }
+        };
+
+        worker.onerror = (err) => {
+            if (state.disposed || renderId !== state.scadRenderId) return;
+            terminateScadWorker(state);
+            state.ui.compilingBadge.classList.add('is-hidden');
+            const errText = 'OpenSCAD 渲染引擎启动失败：' + (err && err.message ? err.message : 'Worker 错误');
+            if (isInitial) {
+                showError(state, errText);
+            } else {
+                setScadStatus(state, errText, true);
+            }
+        };
+
+        worker.postMessage({
+            id: renderId,
+            code: state.scadSource,
+            overrides
+        });
+    }
+
+    function scheduleScadRecompile(state) {
+        if (state.scadDebounceTimer) {
+            clearTimeout(state.scadDebounceTimer);
+        }
+        state.scadDebounceTimer = setTimeout(() => {
+            state.scadDebounceTimer = null;
+            compileScadModel(state, false);
+        }, SCAD_DEBOUNCE_MS);
+    }
+
+    function buildCustomizerControl(state, param) {
+        const field = document.createElement('div');
+        field.className = 'wb-scad-field';
+
+        const topRow = document.createElement('div');
+        topRow.className = 'wb-scad-field-top';
+
+        const labelEl = document.createElement('label');
+        labelEl.className = 'wb-scad-field-label';
+        labelEl.textContent = param.label;
+        labelEl.title = param.name + (param.description ? (' — ' + param.description) : '');
+        topRow.appendChild(labelEl);
+
+        const nameCode = document.createElement('code');
+        nameCode.className = 'wb-scad-field-var';
+        nameCode.textContent = param.name;
+        topRow.appendChild(nameCode);
+
+        field.appendChild(topRow);
+
+        const currentVal = state.scadValues[param.name];
+
+        if (param.type === 'boolean') {
+            const toggleWrap = document.createElement('label');
+            toggleWrap.className = 'wb-scad-toggle';
+            const input = document.createElement('input');
+            input.type = 'checkbox';
+            input.checked = Boolean(currentVal);
+            const statusSpan = document.createElement('span');
+            statusSpan.textContent = input.checked ? '开启 (true)' : '关闭 (false)';
+            input.addEventListener('change', () => {
+                state.scadValues[param.name] = input.checked;
+                statusSpan.textContent = input.checked ? '开启 (true)' : '关闭 (false)';
+                scheduleScadRecompile(state);
+            });
+            toggleWrap.appendChild(input);
+            toggleWrap.appendChild(statusSpan);
+            field.appendChild(toggleWrap);
+        } else if (param.options && param.options.length > 0) {
+            const select = document.createElement('select');
+            select.className = 'wb-scad-input';
+            param.options.forEach((opt) => {
+                const optEl = document.createElement('option');
+                optEl.value = String(opt.value);
+                optEl.textContent = opt.label;
+                if (String(opt.value) === String(currentVal)) {
+                    optEl.selected = true;
+                }
+                select.appendChild(optEl);
+            });
+            select.addEventListener('change', () => {
+                state.scadValues[param.name] = param.type === 'number' ? Number(select.value) : select.value;
+                scheduleScadRecompile(state);
+            });
+            field.appendChild(select);
+        } else if (param.type === 'number') {
+            const row = document.createElement('div');
+            row.className = 'wb-scad-number-row';
+
+            const numInput = document.createElement('input');
+            numInput.type = 'number';
+            numInput.className = 'wb-scad-input wb-scad-number-input';
+            numInput.value = String(currentVal);
+            if (param.step) numInput.step = String(param.step);
+            if (param.min !== null) numInput.min = String(param.min);
+            if (param.max !== null) numInput.max = String(param.max);
+
+            if (param.min !== null && param.max !== null) {
+                const rangeInput = document.createElement('input');
+                rangeInput.type = 'range';
+                rangeInput.className = 'wb-scad-range';
+                rangeInput.min = String(param.min);
+                rangeInput.max = String(param.max);
+                rangeInput.step = String(param.step || 1);
+                rangeInput.value = String(currentVal);
+
+                rangeInput.addEventListener('input', () => {
+                    const n = Number(rangeInput.value);
+                    if (Number.isFinite(n)) {
+                        numInput.value = String(n);
+                        state.scadValues[param.name] = n;
+                        scheduleScadRecompile(state);
+                    }
+                });
+                numInput.addEventListener('input', () => {
+                    const n = Number(numInput.value);
+                    if (Number.isFinite(n)) {
+                        rangeInput.value = String(Math.max(param.min, Math.min(param.max, n)));
+                        state.scadValues[param.name] = n;
+                        scheduleScadRecompile(state);
+                    }
+                });
+                row.appendChild(rangeInput);
+            } else {
+                numInput.addEventListener('input', () => {
+                    const n = Number(numInput.value);
+                    if (Number.isFinite(n)) {
+                        state.scadValues[param.name] = n;
+                        scheduleScadRecompile(state);
+                    }
+                });
+            }
+
+            row.appendChild(numInput);
+            field.appendChild(row);
+        } else if (param.type === 'string') {
+            const textInput = document.createElement('input');
+            textInput.type = 'text';
+            textInput.className = 'wb-scad-input';
+            textInput.value = String(currentVal ?? '');
+            if (param.maxLength) textInput.maxLength = param.maxLength;
+            textInput.addEventListener('input', () => {
+                state.scadValues[param.name] = textInput.value;
+                scheduleScadRecompile(state);
+            });
+            field.appendChild(textInput);
+        } else if (param.type === 'vector' && Array.isArray(currentVal)) {
+            const vecRow = document.createElement('div');
+            vecRow.className = 'wb-scad-vector-row';
+            const axisLabels = ['X', 'Y', 'Z', 'W'];
+            currentVal.forEach((v, idx) => {
+                const cell = document.createElement('div');
+                cell.className = 'wb-scad-vector-cell';
+                const axis = document.createElement('span');
+                axis.className = 'wb-scad-vector-axis';
+                axis.textContent = axisLabels[idx] || String(idx);
+                const input = document.createElement('input');
+                input.type = 'number';
+                input.className = 'wb-scad-input';
+                input.value = String(v);
+                if (param.step) input.step = String(param.step);
+                if (param.min !== null) input.min = String(param.min);
+                if (param.max !== null) input.max = String(param.max);
+                input.addEventListener('input', () => {
+                    const n = Number(input.value);
+                    if (Number.isFinite(n)) {
+                        const next = state.scadValues[param.name].slice();
+                        next[idx] = n;
+                        state.scadValues[param.name] = next;
+                        scheduleScadRecompile(state);
+                    }
+                });
+                cell.appendChild(axis);
+                cell.appendChild(input);
+                vecRow.appendChild(cell);
+            });
+            field.appendChild(vecRow);
+        }
+
+        return field;
+    }
+
+    function renderCustomizerPanel(state) {
+        if (!state.ui.customizerBody) return;
+        const body = state.ui.customizerBody;
+        body.innerHTML = '';
+
+        if (!state.scadGroups || state.scadGroups.length === 0 || state.scadParams.length === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'wb-scad-customizer-empty';
+            empty.textContent = '当前 SCAD 文件未声明顶层可定制参数。';
+            body.appendChild(empty);
+            return;
+        }
+
+        const showGroupHeaders = state.scadGroups.length > 1 || state.scadGroups[0].name !== '参数';
+        state.scadGroups.forEach((group) => {
+            const section = document.createElement('div');
+            section.className = 'wb-scad-group';
+            if (showGroupHeaders) {
+                const title = document.createElement('div');
+                title.className = 'wb-scad-group-title';
+                title.textContent = group.name;
+                section.appendChild(title);
+            }
+            const grid = document.createElement('div');
+            grid.className = 'wb-scad-grid';
+            group.params.forEach((param) => {
+                grid.appendChild(buildCustomizerControl(state, param));
+            });
+            section.appendChild(grid);
+            body.appendChild(section);
+        });
+    }
+
+    async function startScadLoader(state, STLLoader, THREE, onLoadSuccess, onLoadError) {
+        state.scadSTLLoader = STLLoader;
+        state.scadTHREE = THREE;
+        state.scadOnSuccess = onLoadSuccess;
+        state.scadOnError = onLoadError;
+
+        showLoading(state, '正在下载 SCAD 模型源码...');
+        try {
+            const resp = await fetch(state.config.src, { credentials: 'same-origin' });
+            if (!resp.ok) {
+                throw new Error('下载 SCAD 文件失败 (HTTP ' + resp.status + ')');
+            }
+            const sourceText = await resp.text();
+            if (state.disposed) return;
+            if (sourceText.length > SCAD_MAX_SOURCE_BYTES) {
+                throw new Error('SCAD 文件体积超过浏览器预览限制 (2 MB)');
+            }
+            state.scadSource = sourceText;
+
+            if (state.config.customizable) {
+                const parsed = parseScadParameters(sourceText);
+                state.scadGroups = parsed.groups;
+                state.scadParams = parsed.params;
+                state.scadValues = {};
+                parsed.params.forEach((p) => {
+                    state.scadValues[p.name] = Array.isArray(p.defaultValue) ? p.defaultValue.slice() : p.defaultValue;
+                });
+                renderCustomizerPanel(state);
+                if (parsed.params.length > 0) {
+                    setCustomizerOpen(state, true);
+                }
+            }
+
+            compileScadModel(state, true);
+        } catch (err) {
+            if (state.disposed) return;
+            showError(state, err && err.message ? err.message : 'SCAD 模型加载失败');
+        }
+    }
+
     function bindUiEvents(state) {
-        const { rotateBtn, wireframeBtn, resetBtn, fullscreenBtn, retryBtn, posterEl } = state.ui;
+        const {
+            rotateBtn, wireframeBtn, resetBtn, fullscreenBtn, retryBtn, posterEl,
+            customizeBtn, exportStlBtn, customizerResetBtn
+        } = state.ui;
+
+        if (customizeBtn) {
+            customizeBtn.addEventListener('click', () => {
+                setCustomizerOpen(state, !state.customizerOpen);
+            });
+        }
+
+        if (exportStlBtn) {
+            exportStlBtn.addEventListener('click', () => {
+                if (!state.lastScadStlBuffer) return;
+                const blob = new Blob([state.lastScadStlBuffer], { type: 'model/stl' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                const baseName = (state.config.title || 'model')
+                    .replace(/\.scad$/i, '')
+                    .replace(/[^a-zA-Z0-9\u4e00-\u9fa5._-]+/g, '_')
+                    .replace(/^_+|_+$/g, '') || 'model';
+                a.href = url;
+                a.download = baseName + '.stl';
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+            });
+        }
+
+        if (customizerResetBtn) {
+            customizerResetBtn.addEventListener('click', () => {
+                if (!state.scadParams || state.scadParams.length === 0) return;
+                state.scadValues = {};
+                state.scadParams.forEach((p) => {
+                    state.scadValues[p.name] = Array.isArray(p.defaultValue) ? p.defaultValue.slice() : p.defaultValue;
+                });
+                renderCustomizerPanel(state);
+                compileScadModel(state, false);
+            });
+        }
 
         rotateBtn.addEventListener('click', () => {
             state.autoRotate = !state.autoRotate;
@@ -702,6 +1536,12 @@
     }
 
     function disposeRendererResources(state) {
+        if (state.scadDebounceTimer) {
+            clearTimeout(state.scadDebounceTimer);
+            state.scadDebounceTimer = null;
+        }
+        terminateScadWorker(state);
+        state.lastScadStlBuffer = null;
         if (state.rafId) {
             cancelAnimationFrame(state.rafId);
             state.rafId = null;
@@ -792,7 +1632,21 @@
             windowResizeHandler: null,
             fullscreenChangeHandler: null,
             initialCameraPos: null,
-            initialTarget: null
+            initialTarget: null,
+            customizerOpen: false,
+            scadSource: null,
+            scadGroups: [],
+            scadParams: [],
+            scadValues: {},
+            scadWorker: null,
+            scadRenderId: 0,
+            scadDebounceTimer: null,
+            scadTimeoutTimer: null,
+            lastScadStlBuffer: null,
+            scadSTLLoader: null,
+            scadTHREE: null,
+            scadOnSuccess: null,
+            scadOnError: null
         };
         activeInstances.set(cardEl, state);
         bindUiEvents(state);

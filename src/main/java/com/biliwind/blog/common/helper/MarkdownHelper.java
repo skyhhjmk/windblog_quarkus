@@ -54,7 +54,7 @@ public final class MarkdownHelper {
                     "data-cols", "data-rows", "data-markers", "data-theme",
                     "data-video-player", "data-poster", "data-autoplay", "data-muted",
                     "data-model-3d", "data-height", "data-auto-rotate", "data-camera-controls",
-                    "data-wireframe", "data-background")
+                    "data-wireframe", "data-customizable", "data-background")
             .addAttributes("canvas", "class", "data-thumbhash")
             .addAttributes("img", "width", "height", "loading", "decoding", "class",
                     // CommonMark image titles (`![alt](src "title")`) are plain text

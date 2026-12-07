@@ -59,7 +59,9 @@ public class MdProtocolNodeRenderer implements NodeRenderer {
         if ("model-3d".equals(normalizedName)
                 || "3d-model".equals(normalizedName)
                 || "model3d".equals(normalizedName)
-                || "3d".equals(normalizedName)) {
+                || "3d".equals(normalizedName)
+                || "scad".equals(normalizedName)
+                || "openscad".equals(normalizedName)) {
             renderModel3dContainer(node, html, blockId);
             return;
         }
@@ -301,10 +303,10 @@ public class MdProtocolNodeRenderer implements NodeRenderer {
     }
 
     /**
-     * :::model-3d container — Interactive 3D model viewer (GLB/GLTF/OBJ/STL).
+     * :::model-3d / :::scad container — Interactive 3D model viewer (GLB/GLTF/OBJ/STL/3MF/SCAD).
      * Emits a placeholder card (data-model-3d="true") upgraded by model-3d-block.js
-     * using a self-hosted Three.js bundle. URLs and color/height parameters are
-     * validated server-side.
+     * using a self-hosted Three.js bundle (and on-demand OpenSCAD WASM for .scad files).
+     * URLs and color/height/customizable parameters are validated server-side.
      */
     private void renderModel3dContainer(MdNodes.CustomContainerBlock node, HtmlWriter html, String blockId) {
         java.util.Map<String, String> merged = new java.util.LinkedHashMap<>();
@@ -367,6 +369,15 @@ public class MdProtocolNodeRenderer implements NodeRenderer {
                 firstNonBlank(merged.get("cameracontrols"), merged.get("camera-controls"), merged.get("camera_controls")),
                 true);
         String wireframe = normalizeBooleanFlag(merged.get("wireframe"), false);
+        String customizable = normalizeBooleanFlag(
+                firstNonBlank(
+                        merged.get("customizable"),
+                        merged.get("customizer"),
+                        merged.get("customize"),
+                        merged.get("allow-customize"),
+                        merged.get("allow_customize"),
+                        merged.get("allowcustomize")),
+                false);
         String background = sanitizeModel3dBackground(firstNonBlank(merged.get("background"), merged.get("bg"), "auto"));
 
         html.attr("class", "model-3d-card not-prose")
@@ -378,6 +389,7 @@ public class MdProtocolNodeRenderer implements NodeRenderer {
                 .attr("data-auto-rotate", autoRotate)
                 .attr("data-camera-controls", cameraControls)
                 .attr("data-wireframe", wireframe)
+                .attr("data-customizable", customizable)
                 .attr("data-background", background);
         if (safeSrc != null) {
             html.attr("data-src", safeSrc);

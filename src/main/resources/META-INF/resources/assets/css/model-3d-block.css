@@ -295,6 +295,234 @@
     opacity: 0;
 }
 
+.wb-model3d-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
+/* Non-blocking SCAD compiling indicator */
+.wb-model3d-compiling {
+    position: absolute;
+    right: 0.75rem;
+    top: 0.65rem;
+    z-index: 3;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 4px 10px;
+    border-radius: 9999px;
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: var(--text-main);
+    background: color-mix(in srgb, var(--card-bg) 88%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+    backdrop-filter: blur(6px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+}
+
+.wb-model3d-compiling.is-hidden {
+    display: none;
+}
+
+.wb-model3d-mini-spinner {
+    width: 12px;
+    height: 12px;
+    border-radius: 9999px;
+    border: 2px solid color-mix(in srgb, var(--accent) 25%, transparent);
+    border-top-color: var(--accent);
+    animation: wbModel3dSpin 0.75s linear infinite;
+}
+
+/* OpenSCAD Parameter Customizer Panel */
+.wb-scad-customizer {
+    border-top: 1px solid var(--border);
+    background: color-mix(in srgb, var(--inset-bg) 55%, var(--card-bg));
+}
+
+.wb-scad-customizer.is-collapsed {
+    display: none;
+}
+
+.wb-scad-customizer-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.6rem 1rem;
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+}
+
+.wb-scad-customizer-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    min-width: 0;
+    flex-wrap: wrap;
+}
+
+.wb-scad-customizer-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text-main);
+}
+
+.wb-scad-customizer-status {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--text-muted);
+}
+
+.wb-scad-customizer-status.is-error {
+    color: #ef4444;
+}
+
+.wb-scad-customizer-body {
+    padding: 0.85rem 1rem 1rem;
+    max-height: 360px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+}
+
+.wb-scad-customizer-empty {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    padding: 0.25rem 0;
+}
+
+.wb-scad-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+}
+
+.wb-scad-group-title {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+    padding-bottom: 0.25rem;
+    border-bottom: 1px dashed var(--border);
+}
+
+.wb-scad-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 0.75rem;
+}
+
+.wb-scad-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    padding: 0.55rem 0.65rem;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--card-bg);
+}
+
+.wb-scad-field-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.45rem;
+}
+
+.wb-scad-field-label {
+    font-size: 0.78rem;
+    font-weight: 500;
+    color: var(--text-main);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wb-scad-field-var {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    color: var(--text-muted);
+    flex-shrink: 0;
+}
+
+.wb-scad-number-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.wb-scad-range {
+    flex: 1 1 auto;
+    min-width: 0;
+    accent-color: var(--accent);
+    cursor: pointer;
+}
+
+.wb-scad-input {
+    height: 30px;
+    padding: 0 0.5rem;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--inset-bg);
+    color: var(--text-main);
+    font-size: 0.78rem;
+    font-family: var(--font-mono);
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.wb-scad-input:focus {
+    outline: none;
+    border-color: var(--accent);
+}
+
+.wb-scad-number-input {
+    width: 78px;
+    flex-shrink: 0;
+}
+
+.wb-scad-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.78rem;
+    color: var(--text-main);
+    cursor: pointer;
+    height: 30px;
+}
+
+.wb-scad-toggle input[type="checkbox"] {
+    width: 15px;
+    height: 15px;
+    accent-color: var(--accent);
+    cursor: pointer;
+}
+
+.wb-scad-vector-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(56px, 1fr));
+    gap: 0.35rem;
+}
+
+.wb-scad-vector-cell {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.wb-scad-vector-axis {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    color: var(--text-muted);
+    flex-shrink: 0;
+}
+
 /* Fallback states */
 .model-3d-fallback-link,
 .model-3d-fallback-empty {

@@ -398,6 +398,44 @@ class MarkdownHelperTest {
         assertEquals("", unsafeCard.attr("data-poster"));
     }
 
+    @Test
+    void shouldRenderScadBlockWithOptionalCustomizableToggle() {
+        String customizableScad = """
+                ::: scad {src="/uploads/enclosure.scad", title="参数化外壳", customizable=true, height=480}
+                [参数化外壳](/uploads/enclosure.scad)
+                ::: /scad
+                """;
+        var doc = org.jsoup.Jsoup.parseBodyFragment(MarkdownHelper.toHtml(customizableScad));
+        var card = doc.selectFirst(".model-3d-card");
+        assertTrue(card != null);
+        assertEquals("true", card.attr("data-model-3d"));
+        assertEquals("/uploads/enclosure.scad", card.attr("data-src"));
+        assertEquals("参数化外壳", card.attr("data-title"));
+        assertEquals("480", card.attr("data-height"));
+        assertEquals("true", card.attr("data-customizable"));
+
+        String readonlyScad = """
+                ::: openscad
+                [bracket.scad](/uploads/bracket.scad)
+                ::: /openscad
+                """;
+        var readonlyCard = org.jsoup.Jsoup.parseBodyFragment(MarkdownHelper.toHtml(readonlyScad))
+                .selectFirst(".model-3d-card");
+        assertTrue(readonlyCard != null);
+        assertEquals("/uploads/bracket.scad", readonlyCard.attr("data-src"));
+        assertEquals("false", readonlyCard.attr("data-customizable"));
+
+        String model3dWithCustomizerAlias = """
+                ::: model-3d {src="/uploads/gear.scad", customizer=on}
+                ::: /model-3d
+                """;
+        var aliasCard = org.jsoup.Jsoup.parseBodyFragment(MarkdownHelper.toHtml(model3dWithCustomizerAlias))
+                .selectFirst(".model-3d-card");
+        assertTrue(aliasCard != null);
+        assertEquals("/uploads/gear.scad", aliasCard.attr("data-src"));
+        assertEquals("true", aliasCard.attr("data-customizable"));
+    }
+
     /*
      * Inline extensions (==highlight==, [[key]], [% n %], [!! status | label]).
      *
