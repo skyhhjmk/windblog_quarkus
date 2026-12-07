@@ -294,7 +294,8 @@ class ToolsControllerTest {
                 .statusCode(200)
                 .contentType("text/html;charset=UTF-8")
                 .body(containsString("data-tool-id=\"video-cover\""))
-                .body(containsString("爆款视频封面生成器"))
+                .body(containsString("封面生成器"))
+                .body(org.hamcrest.Matchers.not(containsString("爆款视频封面生成器")))
                 .extract().asString();
 
         int igIndex = indexHtml.indexOf("data-tool-id=\"image-generator\"");
@@ -311,6 +312,9 @@ class ToolsControllerTest {
                 .then()
                 .statusCode(200)
                 .contentType("text/html;charset=UTF-8")
+                .body(org.hamcrest.Matchers.not(containsString("爆款视频封面生成器")))
+                .body(containsString("FAQPage"))
+                .body(containsString("DesignApplication"))
                 .body(containsString("videoCoverToolApp"))
                 .body(containsString("vcStyleSwitcher"))
                 .body(containsString("vcFormRibbon"))
@@ -323,11 +327,28 @@ class ToolsControllerTest {
                 .body(containsString("pjax-lifecycle.js"));
 
         given()
+                .when().get("/zh-cn/tools/video-cover")
+                .then()
+                .statusCode(200)
+                .contentType("text/html;charset=UTF-8")
+                .body(containsString("封面生成器"))
+                .body(org.hamcrest.Matchers.not(containsString("爆款视频封面生成器")))
+                .body(containsString("封面生成器在线免费"))
+                .body(containsString("封面设计在线制作"))
+                .body(containsString("小红书封面制作"))
+                .body(containsString("抖音封面制作"))
+                .body(containsString("FAQPage"))
+                .body(containsString("DesignApplication"))
+                .body(containsString("主流平台封面尺寸与比例规范速查表"));
+
+        given()
                 .when().get("/en-us/tools/video-cover")
                 .then()
                 .statusCode(200)
                 .contentType("text/html;charset=UTF-8")
-                .body(containsString("Video Cover &amp; Thumbnail Generator"));
+                .body(containsString("Free Online Cover Generator"))
+                .body(containsString("free online cover generator"))
+                .body(containsString("FAQPage"));
 
         given()
                 .when().get("/assets/js/video-cover.js")

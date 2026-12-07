@@ -84,8 +84,8 @@ public class ToolsController {
             ),
             new ToolItem(
                     "video-cover",
-                    "爆款视频封面生成器 (B站 / YouTube 实时预览)",
-                    "纯前端零上传的爆款视频封面制作工具。支持上传/粘贴底图、左侧渐变暗角与代码纹理、倾斜高亮标签块与三行粗描边吸睛大字排版，实时填表预览并一键导出高清 PNG/JPG。",
+                    "封面生成器",
+                    "免费在线封面生成器与缩略图制作工具，纯前端零上传无水印。内置多种高点击率封面模板，一键生成 B站、抖音、小红书、YouTube、公众号与视频号等多尺寸封面，实时预览并免费导出高清 PNG/JPG。",
                     "fa-solid fa-clapperboard",
                     "/tools/video-cover",
                     "图像视觉",
@@ -270,11 +270,11 @@ public class ToolsController {
                 ? "Developer Toolbox - Privacy-First Online Utilities for Engineers"
                 : "实用在线工具箱 - 开发者与网工高效工具集合";
         String desc = en
-                ? "WindBlog privacy-first online developer toolbox: subnet calculator, Unix timestamp, log formatter, JWT decoder, YAML/JSON/Properties converter, cURL converter, JSONL to Table, AI token estimator, and serverless P2P file transfer."
-                : "WindBlog 实用在线工具箱，提供智能子网掩码、Unix 时间戳、日志清洗、JWT 验证、YAML/JSON/Properties 互转、cURL 转换、JSONL 转表格、AI Token 估算与免服务器 P2P 快传等纯前端隐私安全工具。";
+                ? "WindBlog privacy-first online developer toolbox: free online cover generator, image converter, subnet calculator, Unix timestamp, log formatter, JWT decoder, YAML/JSON/Properties converter, cURL converter, JSONL to Table, AI token estimator, and serverless P2P file transfer."
+                : "WindBlog 实用在线工具箱，提供免费在线封面生成器、图片格式转换器、智能子网掩码、Unix 时间戳、日志清洗、JWT 验证、YAML/JSON/Properties 互转、cURL 转换、JSONL 转表格、AI Token 估算与免服务器 P2P 快传等纯前端隐私安全工具。";
         String keywords = en
-                ? "developer tools,subnet calculator,timestamp converter,jwt decoder,yaml json converter,curl converter,jsonl to table,ai token calculator,cron generator,regex tester"
-                : "在线工具,子网掩码计算器,时间戳转换,日志格式化,JWT解析,YAML转JSON,cURL转换,JSONL转表格,AI Token计算,Cron表达式,正则测试";
+                ? "developer tools,cover generator,free online cover maker,image converter,subnet calculator,timestamp converter,jwt decoder,yaml json converter,curl converter,jsonl to table,ai token calculator,cron generator,regex tester"
+                : "在线工具,封面生成器,免费在线封面制作,图片格式转换器,子网掩码计算器,时间戳转换,日志格式化,JWT解析,YAML转JSON,cURL转换,JSONL转表格,AI Token计算,Cron表达式,正则测试";
         String jsonLd = structuredDataService.collection(
                 i18n.t("tools.title"), "/tools", lang,
                 List.of(new StructuredDataService.Breadcrumb(i18n.t("tools.title"), "/tools")));
@@ -429,13 +429,66 @@ public class ToolsController {
     @Path("/video-cover")
     @Produces(MediaType.TEXT_HTML)
     public TemplateInstance videoCover(@Context HttpHeaders headers) {
-        return renderTool(headers, PageView.TOOLS_VIDEO_COVER, "/tools/video-cover",
-                "爆款视频封面生成器 - B站 / YouTube 实时预览在线制作",
-                "纯浏览器本地零上传的视频封面生成器。通过简洁填表与实时预览，快速制作 B站 / YouTube 风格爆款封面：支持底图拖拽粘贴、渐变暗角遮罩、倾斜强调标签、粗描边渐变大字与高清 PNG/JPG 一键导出。",
-                "视频封面生成器,B站封面制作,YouTube缩略图生成,在线封面制作,视频缩略图,爆款封面",
-                "Video Cover & Thumbnail Generator - Live Preview for Bilibili & YouTube",
-                "Zero-upload browser-native video cover and thumbnail generator. Fill simple form fields with real-time Canvas preview: background photo positioning, dark gradient overlay, tilted accent badge, bold outlined typography, and HD PNG/JPG export.",
-                "video cover generator,youtube thumbnail maker,bilibili cover maker,online thumbnail generator");
+        String lang = languageContext.getLang();
+        boolean en = isEnglish(lang);
+        String zhTitle = "封面生成器 - 免费在线封面制作工具（B站/抖音/小红书/YouTube/公众号/视频号一键生成无水印）";
+        String zhDesc = "100% 免费、免下载、零上传无水印的在线封面生成器与封面制作工具。支持一键生成 B站封面、抖音竖屏封面、小红书封面、YouTube 缩略图、微信公众号封面、视频号及博客文章封面；内置多款吸睛封面模板，支持底图拖拽粘贴、自定义文字排版与多比例实时预览，高清 PNG/JPG 免费下载。";
+        String zhKeywords = "封面生成器,在线封面生成器,免费封面生成器,封面制作,在线封面制作,免费封面制作,封面设计在线制作,封面制作软件免费,封面生成器在线免费,在线免费做封面,封面一键生成,高清无水印封面,封面模板免费下载,免下载封面制作工具,自媒体封面制作,视频封面生成器,视频封面制作,短视频封面制作,B站封面制作,B站封面生成器,抖音封面制作,小红书封面制作,小红书封面生成器,YouTube缩略图制作,公众号封面制作,微信视频号封面,博客封面生成器,图文封面制作,缩略图生成器,封面图在线制作";
+        String enTitle = "Free Online Cover Generator - Video, Thumbnail & Social Media Cover Maker (No Watermark)";
+        String enDesc = "100% free, no-signup, zero-upload online cover generator and cover design tool. Instantly create high-CTR covers and thumbnails for YouTube, Bilibili, TikTok, Shorts, Xiaohongshu, podcasts and blogs across 16:9, 16:10, 1:1, 3:4 and 9:16 ratios, with HD PNG/JPG export and no watermark.";
+        String enKeywords = "cover generator,free online cover generator,cover maker,online cover maker,free cover maker,cover design tool,thumbnail generator,youtube thumbnail maker,bilibili cover maker,tiktok cover maker,shorts cover generator,xiaohongshu cover maker,social media cover creator,video cover maker,blog cover generator,free cover templates,no watermark cover maker,online thumbnail editor";
+
+        String title = en ? enTitle : zhTitle;
+        String desc = en ? enDesc : zhDesc;
+        String keywords = en ? enKeywords : zhKeywords;
+        List<String> features = en
+                ? List.of(
+                        "Free online cover generator with zero server uploads and no watermark",
+                        "Multi-ratio export: 16:10, 16:9, 1:1, 3:4, and 9:16 covers in HD PNG/JPG",
+                        "Built-in cover templates: bold 3-line headline, ribbon unboxing, split brand, and multi-column comparison",
+                        "Real-time Canvas preview with clipboard paste (Ctrl+V) and custom typography")
+                : List.of(
+                        "100% 免费在线封面生成器，纯前端本地运行，零上传无水印",
+                        "一键同步导出 16:10 B站、16:9 YouTube、1:1 视频号、3:4 小红书、9:16 抖音多比例高清 PNG/JPG",
+                        "内置三行大字、极客白条开箱、品牌撞色双栏、多栏对比横评等高点击率封面模板",
+                        "支持剪贴板直接粘贴底图 (Ctrl+V)、渐变暗角遮罩、倾斜强调标签与实时预览");
+        List<StructuredDataService.FaqItem> faqs = en
+                ? List.of(
+                        new StructuredDataService.FaqItem(
+                                "Is this online cover generator free and watermark-free?",
+                                "Yes. It is 100% free with no login or subscription required, and every exported PNG/JPG cover is completely watermark-free."),
+                        new StructuredDataService.FaqItem(
+                                "Will my photos or cover designs be uploaded to a server?",
+                                "No. All image compositing and Canvas rendering run locally in your browser memory with zero network uploads."),
+                        new StructuredDataService.FaqItem(
+                                "Which social media and video cover sizes are supported?",
+                                "It exports 16:10 (1600x1000 for Bilibili), 16:9 (1280x720 for YouTube and blogs), 1:1 (1080x1080 for square feeds and podcasts), 3:4 (900x1200 for Xiaohongshu), and 9:16 (1080x1920 for TikTok, Reels, and YouTube Shorts)."),
+                        new StructuredDataService.FaqItem(
+                                "Can I make covers without design skills or Photoshop?",
+                                "Yes. Simply pick a built-in template, fill in the text fields, paste or drop a background image, and download your HD cover in seconds."))
+                : List.of(
+                        new StructuredDataService.FaqItem(
+                                "这款在线封面生成器是免费的吗？导出的封面会有水印吗？",
+                                "完全免费，无需注册登录，也没有次数限制。所有导出的高清 PNG 与 JPG 封面均 100% 无水印，可直接用于个人或商业自媒体发布。"),
+                        new StructuredDataService.FaqItem(
+                                "使用封面生成器制作封面时，本地图片会上传到服务器吗？",
+                                "不会。本工具基于浏览器原生 HTML5 Canvas 在您本机内存中完成实时渲染与图片合成，全程零服务器上传，保护素材隐私且导出极快。"),
+                        new StructuredDataService.FaqItem(
+                                "支持哪些平台的封面尺寸？可以同时做横屏和竖屏封面吗？",
+                                "支持一键同步生成并下载全平台常见比例：16:10 B站推荐封面（1600×1000）、16:9 YouTube/西瓜/博客封面（1280×720）、1:1 微信视频号/播客方形封面（1080×1080）、3:4 小红书竖版图文封面（900×1200）以及 9:16 抖音/快手/Shorts 竖屏封面（1080×1920）。"),
+                        new StructuredDataService.FaqItem(
+                                "不懂 PS 也能做出高点击率的自媒体封面吗？",
+                                "完全可以。内置三行大字、极客白条开箱、品牌撞色双栏、多栏对比横评 4 套高点击率封面模板，只需像填表一样输入标题文案并拖入或 Ctrl+V 粘贴底图，即可实时预览并一键出图。"));
+
+        String jsonLd = structuredDataService.toolApplication(
+                title, desc, "/tools/video-cover", lang, i18n.t("tools.title"),
+                "DesignApplication", keywords, features, faqs);
+        ToolItem tool = findToolByPath("/tools/video-cover");
+        String ogImageUrl = tool == null
+                ? null
+                : canonicalUrlService.buildLocalizedPath("/og/tool/" + tool.id() + ".png", lang);
+        return pageRenderer.render(PageView.TOOLS_VIDEO_COVER, headers,
+                toolModel(headers, title, desc, keywords, jsonLd, ogImageUrl));
     }
 
     @GET

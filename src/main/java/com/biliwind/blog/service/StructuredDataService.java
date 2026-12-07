@@ -34,6 +34,8 @@ public class StructuredDataService {
 
     public record Breadcrumb(String name, String path) {}
 
+    public record FaqItem(String question, String answer) {}
+
     public String home(int page, String language) {
         String home = canonicalUrlService.buildPath(localizePath("/"));
         if (page > 1) {
@@ -90,16 +92,36 @@ public class StructuredDataService {
 
     public String toolApplication(String name, String description, String path,
                                   String language, String toolsIndexLabel) {
+        return toolApplication(name, description, path, language, toolsIndexLabel,
+                "DeveloperApplication", null, List.of(), List.of());
+    }
+
+    public String toolApplication(String name, String description, String path,
+                                  String language, String toolsIndexLabel,
+                                  String applicationCategory, String keywords,
+                                  List<String> featureList, List<FaqItem> faqs) {
         String url = canonicalUrlService.buildPath(localizePath(path));
         ObjectNode app = node("WebApplication", url + "#webapp");
         app.put("url", url);
         app.put("name", name);
         app.put("description", description == null ? "" : description);
         app.put("inLanguage", language);
-        app.put("applicationCategory", "DeveloperApplication");
+        app.put("applicationCategory",
+                (applicationCategory == null || applicationCategory.isBlank()) ? "DeveloperApplication" : applicationCategory);
         app.put("operatingSystem", "All");
         app.put("browserRequirements", "Requires JavaScript. Modern HTML5 browser.");
         app.put("isAccessibleForFree", true);
+        if (keywords != null && !keywords.isBlank()) {
+            app.put("keywords", keywords);
+        }
+        if (featureList != null && !featureList.isEmpty()) {
+            ArrayNode features = app.putArray("featureList");
+            for (String feature : featureList) {
+                if (feature != null && !feature.isBlank()) {
+                    features.add(feature);
+                }
+            }
+        }
         ObjectNode offers = app.putObject("offers");
         offers.put("@type", "Offer");
         offers.put("price", "0");
@@ -111,7 +133,33 @@ public class StructuredDataService {
                 new Breadcrumb(toolsIndexLabel, "/tools"),
                 new Breadcrumb(name, path)
         );
-        return graph(List.of(app, pub, breadcrumb(url, trail)));
+        List<ObjectNode> nodes = new ArrayList<>();
+        nodes.add(app);
+        nodes.add(pub);
+        nodes.add(breadcrumb(url, trail));
+        if (faqs != null && !faqs.isEmpty()) {
+            ObjectNode faqPage = node("FAQPage", url + "#faq");
+            faqPage.put("url", url);
+            faqPage.put("inLanguage", language);
+            ArrayNode mainEntity = faqPage.putArray("mainEntity");
+            for (FaqItem item : faqs) {
+                if (item == null || item.question() == null || item.question().isBlank()
+                        || item.answer() == null || item.answer().isBlank()) {
+                    continue;
+                }
+                ObjectNode question = mapper.createObjectNode();
+                question.put("@type", "Question");
+                question.put("name", item.question());
+                ObjectNode answer = question.putObject("acceptedAnswer");
+                answer.put("@type", "Answer");
+                answer.put("text", item.answer());
+                mainEntity.add(question);
+            }
+            if (!mainEntity.isEmpty()) {
+                nodes.add(faqPage);
+            }
+        }
+        return graph(nodes);
     }
 
     public String article(PublicCacheRefreshService.PublicPostSnapshot snapshot, String title,
