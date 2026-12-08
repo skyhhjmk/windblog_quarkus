@@ -369,6 +369,24 @@
         {/if}
     </div>
     {/if}
+    {#if prevPost.or(null) || nextPost.or(null)}
+    <nav aria-label="{i18n.t('post.navigation')}" class="mt-8 grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {#if prevPost.or(null)}
+        <a href="{prevPost.url}" rel="prev" class="card p-4 rounded-xl border border-border hover:border-accent/40 transition-colors flex flex-col gap-1">
+            <span class="text-xs font-mono text-meta">← {i18n.t('post.prev_post')}</span>
+            <span class="text-sm font-semibold text-main line-clamp-2">{prevPost.title}</span>
+        </a>
+        {#else}
+        <div class="hidden sm:block"></div>
+        {/if}
+        {#if nextPost.or(null)}
+        <a href="{nextPost.url}" rel="next" class="card p-4 rounded-xl border border-border hover:border-accent/40 transition-colors flex flex-col gap-1 sm:text-right">
+            <span class="text-xs font-mono text-meta">{i18n.t('post.next_post')} →</span>
+            <span class="text-sm font-semibold text-main line-clamp-2">{nextPost.title}</span>
+        </a>
+        {/if}
+    </nav>
+    {/if}
     {#if relatedArticles && !relatedArticles.isEmpty}
     <aside aria-label="{i18n.t('post.related_articles')}" class="mt-8 p-4">
         <h2 class="text-lg font-bold">{i18n.t('post.related_articles')}</h2>

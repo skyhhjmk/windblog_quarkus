@@ -138,6 +138,8 @@
                             </article>
                         {/for}
                     </div>
+
+                    {#include blog/pagination.html /}
                 {#else}
                     <div class="card p-12 text-center border-dashed">
                         <p class="text-gray-500 italic text-sm">{i18n.t('category.empty_posts')}</p>

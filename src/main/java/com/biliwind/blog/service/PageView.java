@@ -11,6 +11,7 @@ public enum PageView {
     POST("blog/post.html", "blog/post.content.html"),
     CATEGORY("blog/category.html", "blog/category.content.html"),
     TAG("blog/tag.html", "blog/tag.content.html"),
+    ARCHIVE("blog/archive.html", "blog/archive.content.html"),
     SEARCH("blog/search.html", "blog/search.content.html"),
     TOOLS("tools/index.html", "tools/index.content.html"),
     TOOLS_SUBNET("tools/subnet.html", "tools/subnet.content.html"),

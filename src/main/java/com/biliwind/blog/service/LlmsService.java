@@ -162,6 +162,7 @@ public class LlmsService {
 
         sb.append("## Core Navigation\n");
         sb.append("- [Home](").append(canonicalUrlService.buildLocalizedPath("/", lang)).append("): Latest articles and updates\n");
+        sb.append("- [Archives](").append(canonicalUrlService.buildLocalizedPath("/archives", lang)).append("): Complete chronological index of published articles\n");
         sb.append("- [Online Tools](").append(canonicalUrlService.buildLocalizedPath("/tools", lang)).append("): Privacy-first browser developer utilities\n");
         sb.append("- [Search](").append(canonicalUrlService.buildLocalizedPath("/search", lang)).append("): Full-text site search\n");
         sb.append("- [RSS Feed](").append(baseUrl).append("/rss.xml): XML feed of published articles\n");

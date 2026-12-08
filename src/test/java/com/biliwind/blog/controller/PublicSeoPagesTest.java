@@ -294,9 +294,21 @@ class PublicSeoPagesTest {
     @Test
     void robotsBlocksQuarkusManagementEndpoints() {
         given().get("/robots.txt").then().statusCode(200)
-                .body(containsString("Disallow: /q/"));
+                .body(containsString("Disallow: /q/"))
+                .body(containsString("User-agent: ia_archiver"))
+                .body(containsString("/sitemap-posts-1.xml"));
         given().get("/q/health/live").then()
                 .header("X-Robots-Tag", "noindex");
+    }
+
+    @Test
+    void archivesListsPublicPostsWithCanonicalLanguageLinks() {
+        given().get("/archives").then().statusCode(200)
+                .body(containsString("/post/" + bilingualSlug))
+                .body(containsString("/zh-cn/post/" + chineseOnlySlug))
+                .body(containsString("<link rel=\"sitemap\" type=\"application/xml\""));
+        given().header("X-PJAX", "true").get("/archives").then().statusCode(200)
+                .body(containsString("id=\"pjax-content-root\""));
     }
 
     @Test
@@ -317,6 +329,7 @@ class PublicSeoPagesTest {
     void documentAndFragmentHeadMetadataAreIdentical() {
         for (String path : java.util.List.of(
                 "/",
+                "/archives",
                 "/post/" + bilingualSlug,
                 "/category/" + categorySlug,
                 "/tag/" + tagSlug,
@@ -373,6 +386,7 @@ class PublicSeoPagesTest {
     void sitemapListsEveryPageLanguageAndAlternates() {
         given().get("/sitemap-pages.xml").then().statusCode(200)
                 .header("Cache-Control", containsString("max-age=3600"))
+                .body(containsString("<loc>" + SITE + "/archives</loc>"))
                 .body(containsString("<loc>" + SITE + "/tools</loc>"))
                 .body(containsString("<loc>" + SITE + "/zh-cn/tools</loc>"))
                 .body(containsString("<xhtml:link rel=\"alternate\" hreflang=\"zh-cn\""));

@@ -469,6 +469,8 @@ public class PostController {
                 .put("attachmentLoginUrl", buildAttachmentLoginUrl(slug, resolvedLang))
                 .put("relatedStoreItems", snapshot.relatedStoreItems())
                 .put("relatedArticles", seoAuditService.related(postEntity, resolvedLang))
+                .put("prevPost", resolveAdjacentPost(postEntity, false, resolvedLang, regionContext.getCurrentRegion()))
+                .put("nextPost", resolveAdjacentPost(postEntity, true, resolvedLang, regionContext.getCurrentRegion()))
                 .put("repostPolicyCode", repostPolicy.code())
                 .put("repostPolicyName", repostPolicy.nameFor(resolvedLang))
                 .put("repostPolicySummary", repostPolicy.summaryFor(resolvedLang))
@@ -923,6 +925,54 @@ public class PostController {
                 userTokenVerifier.verify(cookie.getValue());
         return verified == null ? null : verified.uid();
     }
+
+    private AdjacentPostItem resolveAdjacentPost(Post current, boolean newer, String lang, BlogRegion region) {
+        if (current == null || current.visibility != 0 || current.id == null) {
+            return null;
+        }
+        java.time.OffsetDateTime anchor = current.publishedAt != null ? current.publishedAt : current.createdAt;
+        if (anchor == null) {
+            return null;
+        }
+        com.biliwind.blog.common.helper.RegionVisibility.NamedFilter regionFilter =
+                com.biliwind.blog.common.helper.RegionVisibility.jpqlFilter(region);
+        java.util.Map<String, Object> params = new java.util.HashMap<>(regionFilter.parameters());
+        params.put("status", PostStatus.PUBLISHED);
+        params.put("anchor", anchor);
+        params.put("currentId", current.id);
+
+        String comparison = newer
+                ? "(coalesce(publishedAt, createdAt) > :anchor or (coalesce(publishedAt, createdAt) = :anchor and id > :currentId))"
+                : "(coalesce(publishedAt, createdAt) < :anchor or (coalesce(publishedAt, createdAt) = :anchor and id < :currentId))";
+        String order = newer
+                ? "order by coalesce(publishedAt, createdAt) asc, id asc"
+                : "order by coalesce(publishedAt, createdAt) desc, id desc";
+
+        Post adjacent = Post.find(
+                        "status = :status and deletedAt is null and visibility = 0 and publishedRevision is not null "
+                                + "and id not in (select policy.postId from SeoPostPolicy policy where policy.noindex = true) "
+                                + "and " + regionFilter.fragment() + " and " + comparison + " " + order,
+                        params)
+                .page(io.quarkus.panache.common.Page.ofSize(1))
+                .firstResult();
+        if (adjacent == null || adjacent.publishedRevision == null || adjacent.slug == null || adjacent.slug.isBlank()) {
+            return null;
+        }
+        String title = LanguageHelper.resolveLocalizedValue(adjacent.publishedRevision.title, lang);
+        if (title == null || title.isBlank()) {
+            title = adjacent.slug;
+        }
+        String contentLang = LanguageHelper.resolveLocalizedLanguage(adjacent.publishedRevision.title, lang);
+        String encodedSlug = java.net.URLEncoder.encode(adjacent.slug, java.nio.charset.StandardCharsets.UTF_8)
+                .replace("+", "%20");
+        String url = LanguageHelper.localizedPath("/post/" + encodedSlug, contentLang,
+                canonicalUrlService.getDefaultLanguage());
+        return new AdjacentPostItem(title, url);
+    }
+
+    @io.quarkus.qute.TemplateData
+    @RegisterForReflection
+    public record AdjacentPostItem(String title, String url) {}
 
     private record PostBodyView(String body, boolean html, PostRenderType renderType) {}
 

@@ -217,7 +217,7 @@ public class StaticHtmlCacheService {
     }
 
     static boolean isCacheableRoute(String path) {
-        if ("/".equals(path) || path.matches("^/page/[0-9]+$")) {
+        if ("/".equals(path) || "/archives".equals(path) || path.matches("^/page/[0-9]+$")) {
             return true;
         }
         if (path.startsWith("/post/") && path.indexOf('/', 6) < 0) {

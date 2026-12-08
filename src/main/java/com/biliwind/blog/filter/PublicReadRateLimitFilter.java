@@ -89,7 +89,7 @@ public class PublicReadRateLimitFilter implements ContainerRequestFilter {
         if (path.startsWith("/post/") || path.matches("/[a-zA-Z]{2,8}/post/.*")) {
             return ReadRoute.POST;
         }
-        if (path.startsWith("/category/") || path.startsWith("/tag/")) {
+        if (path.startsWith("/category/") || path.startsWith("/tag/") || "/archives".equals(path)) {
             return ReadRoute.BROWSE;
         }
         return ReadRoute.NONE;

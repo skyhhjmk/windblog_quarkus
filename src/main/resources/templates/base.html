@@ -42,6 +42,7 @@
         <link rel="icon" type="image/svg+xml" href="/favicon.svg"/>
     {/if}
     <link rel="alternate" type="application/rss+xml" title="{config:siteTitle}" href="{languagePrefix}/feed"/>
+    <link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml"/>
     <link rel="search" type="application/opensearchdescription+xml" title="{config:siteTitle}" href="{languagePrefix}/opensearch.xml"/>
 
     {#if config:googleSiteVerification}
@@ -693,6 +694,7 @@
                 <a href="{languagePrefix}/link" class="px-2.5 xl:px-3 py-1.5 rounded-lg text-sm font-medium text-body hover:text-main hover:bg-hover-surface transition-all whitespace-nowrap shrink-0">{i18n.t('common.links')}</a>
                 <a href="{languagePrefix}/tag" class="px-2.5 xl:px-3 py-1.5 rounded-lg text-sm font-medium text-body hover:text-main hover:bg-hover-surface transition-all whitespace-nowrap shrink-0">{i18n.t('common.tags')}</a>
                 <a href="{languagePrefix}/category" class="px-2.5 xl:px-3 py-1.5 rounded-lg text-sm font-medium text-body hover:text-main hover:bg-hover-surface transition-all whitespace-nowrap shrink-0">{i18n.t('common.categories')}</a>
+                <a href="{languagePrefix}/archives" class="px-2.5 xl:px-3 py-1.5 rounded-lg text-sm font-medium text-body hover:text-main hover:bg-hover-surface transition-all whitespace-nowrap shrink-0">{i18n.t('common.archives')}</a>
             </div>
 
             <div class="h-4 w-[1px] bg-border shrink-0"></div>
@@ -852,6 +854,10 @@
                     <svg class="w-4 h-4 opacity-70 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
                     <span>{i18n.t('common.categories')}</span>
                 </a>
+                <a href="{languagePrefix}/archives" class="flex items-center gap-3 text-sm py-2.5 px-3 rounded-xl text-body hover:text-main hover:bg-hover-surface transition-colors font-medium">
+                    <svg class="w-4 h-4 opacity-70 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/></svg>
+                    <span>{i18n.t('common.archives')}</span>
+                </a>
             </div>
         </div>
 
@@ -959,6 +965,7 @@
         <div class="flex gap-6 items-center">
             <a href="https://github.com/skyhhjmk/windblog_quarkus" target="_blank" rel="noopener noreferrer"
                class="meta-mono hover:text-accent transition-colors">GitHub</a>
+            <a href="{languagePrefix}/archives" class="meta-mono hover:text-accent transition-colors">{i18n.t('common.archives')}</a>
             <a href="/feed" target="_blank" rel="noopener noreferrer" class="meta-mono hover:text-accent transition-colors">{i18n.t('footer.rss')}</a>
             <a href="/sitemap.xml" target="_blank" rel="noopener noreferrer" class="meta-mono hover:text-accent transition-colors">{i18n.t('common.sitemap')}</a>
             {#if config:analyticsTrackingPrivacyPreferencesEnabled}

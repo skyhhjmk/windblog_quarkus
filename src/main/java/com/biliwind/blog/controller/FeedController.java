@@ -261,12 +261,25 @@ public class FeedController {
     @Path("/robots.txt")
     @Produces(MediaType.TEXT_PLAIN)
     public String robots() {
-        return "User-agent: *\n"
-                + "Content-Signal: ai-train=yes, search=yes, ai-input=yes\n"
-                + "Allow: /\n"
-                + "Disallow: /admin\n"
-                + "Disallow: /api/\n"
-                + "Disallow: /q/\n"
-                + "Sitemap: " + feedService.getBaseUrl() + "/sitemap.xml\n";
+        String baseUrl = feedService.getBaseUrl();
+        StringBuilder sb = new StringBuilder();
+        sb.append("User-agent: *\n")
+                .append("Content-Signal: ai-train=yes, search=yes, ai-input=yes\n")
+                .append("Allow: /\n")
+                .append("Disallow: /admin\n")
+                .append("Disallow: /api/\n")
+                .append("Disallow: /q/\n")
+                .append("\n")
+                .append("User-agent: ia_archiver\n")
+                .append("Allow: /\n")
+                .append("Disallow: /admin\n")
+                .append("Disallow: /api/\n")
+                .append("Disallow: /q/\n")
+                .append("\n")
+                .append("Sitemap: ").append(baseUrl).append("/sitemap.xml\n");
+        for (Integer page : feedService.getPostSitemapPages()) {
+            sb.append("Sitemap: ").append(baseUrl).append("/sitemap-posts-").append(page).append(".xml\n");
+        }
+        return sb.toString();
     }
 }

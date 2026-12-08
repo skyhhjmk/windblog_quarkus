@@ -2,6 +2,12 @@
 <meta name="robots" content="{seoRobots}" data-pjax-managed="true"/>
 <meta name="keywords" content="{pageKeywords ?: config:siteKeywords}" data-pjax-managed="true"/>
 <link rel="canonical" href="{canonicalUrl}" data-pjax-managed="true"/>
+{#if hasPrevPage.or(false) && prevPageUrl.or(null)}
+<link rel="prev" href="{prevPageUrl}" data-pjax-managed="true"/>
+{/if}
+{#if hasNextPage.or(false) && nextPageUrl.or(null)}
+<link rel="next" href="{nextPageUrl}" data-pjax-managed="true"/>
+{/if}
 {#for alternate in seoAlternates}
 <link rel="alternate" hreflang="{alternate.language}" href="{alternate.url}" data-pjax-managed="true"/>
 {/for}

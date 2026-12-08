@@ -1,0 +1,59 @@
+<div id="pjax-content-root" data-seeray-layout-version="windblog-pjax-v1" data-page-title="{pageTitle ?: i18n.t('archive.title')}">
+{#if pjaxRequest}
+<template id="pjax-head-metadata">
+{#include fragments/head-metadata.html /}
+</template>
+{/if}
+    <div id="pjax-nav-path" class="hidden">{#if navPath}{navPath}{#else}{config:siteNavRoot} / archives{/if}</div>
+    {#if pjaxRequest}
+        <div id="pjax-sidebar-html" class="hidden">
+            {#include sidebar/area.html area='archive' /}
+        </div>
+    {/if}
+
+    <section class="space-y-10 md:space-y-12">
+        <header class="space-y-4 border-b border-border/60 pb-6">
+            <div class="flex items-center gap-3">
+                <span class="meta-mono text-accent">{i18n.t('archive.subtitle')}</span>
+                <span class="w-8 h-[1px] bg-accent/30"></span>
+            </div>
+            <div class="flex flex-wrap items-baseline justify-between gap-4">
+                <h1 class="text-3xl md:text-4xl font-extrabold text-main tracking-tight">{i18n.t('archive.title')}</h1>
+                <span class="text-xs font-mono px-3 py-1 rounded-lg bg-card border border-border text-meta">{i18n.format('archive.total_posts', totalPosts ?: 0)}</span>
+            </div>
+            <p class="text-sm text-body max-w-2xl">{i18n.t('archive.description')}</p>
+        </header>
+
+        {#if yearGroups && !yearGroups.isEmpty}
+            <div class="space-y-10">
+                {#for group in yearGroups}
+                    <section class="space-y-4" aria-labelledby="archive-year-{group.year}">
+                        <div class="flex items-center justify-between border-b border-border/50 pb-2">
+                            <h2 id="archive-year-{group.year}" class="text-xl font-bold font-mono text-main">{group.year}</h2>
+                            <span class="text-xs font-mono text-meta">{i18n.format('archive.year_count', group.count)}</span>
+                        </div>
+                        <ul class="divide-y divide-border/40">
+                            {#for post in group.posts}
+                                <li class="py-3 flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1.5 sm:gap-4 group">
+                                    <div class="flex items-baseline gap-3 min-w-0">
+                                        {#if post.dateIso}
+                                            <time datetime="{post.dateIso}" class="text-xs font-mono text-meta shrink-0">{post.dateIso}</time>
+                                        {/if}
+                                        <a href="{post.url}" class="text-sm sm:text-base font-medium text-main group-hover:text-accent transition-colors truncate">{post.title}</a>
+                                    </div>
+                                    {#if post.categoryName && post.categoryUrl}
+                                        <a href="{post.categoryUrl}" class="text-xs font-mono text-meta hover:text-accent transition-colors shrink-0">{post.categoryName}</a>
+                                    {/if}
+                                </li>
+                            {/for}
+                        </ul>
+                    </section>
+                {/for}
+            </div>
+        {#else}
+            <div class="card p-12 text-center rounded-2xl border border-dashed border-border">
+                <p class="text-meta italic text-sm">{i18n.t('index.empty')}</p>
+            </div>
+        {/if}
+    </section>
+</div>

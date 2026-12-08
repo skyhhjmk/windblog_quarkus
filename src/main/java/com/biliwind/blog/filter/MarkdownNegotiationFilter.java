@@ -36,7 +36,7 @@ public class MarkdownNegotiationFilter implements ContainerRequestFilter {
 
     static boolean isPublicPage(String path) {
         String normalized = path == null ? "" : path.replaceFirst("^/", "");
-        return normalized.matches("(?:|page/[0-9]+|(?:[^/]+/)?(?:amp/)?post/[^/]+|(?:category|tag)(?:/[^/]+)?|search|link(?:/(?:apply|[0-9]+|go/[^/]+))?|terms|privacy)");
+        return normalized.matches("(?:|archives|page/[0-9]+|(?:[^/]+/)?(?:amp/)?post/[^/]+|(?:category|tag)(?:/[^/]+)?|search|link(?:/(?:apply|[0-9]+|go/[^/]+))?|terms|privacy)");
     }
 
     static boolean prefersMarkdown(String accept) {

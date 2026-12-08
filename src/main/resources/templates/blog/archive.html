@@ -1,0 +1,17 @@
+{#include "base.html"}
+{#title}
+{pageTitle ?: i18n.t('archive.title')}
+{/title}
+
+{#navPath}
+{#if navPath}{navPath}{#else}{config:siteNavRoot} / archives{/if}
+{/navPath}
+
+{#content}
+{#include "blog/archive.content.html"}{/include}
+{/content}
+
+{#sidebar}
+    {#include sidebar/area.html area='archive' /}
+{/sidebar}
+{/include}
