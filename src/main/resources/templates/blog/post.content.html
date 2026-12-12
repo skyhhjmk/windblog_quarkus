@@ -218,6 +218,8 @@
 
 
 
+            <div data-wb-ad-placement="post_top"></div>
+
             <!-- 付费内容安全加载：初始只显示预览内容 -->
             <section class="prose max-w-none{#if postPrice > 0} zibll-paid-card post-paywall{/if}" id="post-content-section"
                      data-post-ref="{postSlug}"
@@ -247,6 +249,8 @@
                 {/if}
             </section>
 
+            <div data-wb-ad-placement="post_bottom"></div>
+
             {#include blog/post.resource.download.html /}
 
             <!-- 附件区域容器（动态更新） -->
@@ -274,6 +278,8 @@
 
         </article>
     </div>
+
+    <div data-wb-ad-placement="comments_top"></div>
 
     {#if !isPreviewMode.or(false)}
     <div class="card card-static p-8 md:p-12 mt-16">

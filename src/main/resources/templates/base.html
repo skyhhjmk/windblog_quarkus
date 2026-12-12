@@ -911,7 +911,8 @@
 </div>
 
 <!-- Main Content -->
-<main data-wb-ads-config="{config:adsenseConfig}" class="wb-layout-container flex-grow mx-auto w-full px-4 py-8 md:px-6 md:py-12">
+<main data-wb-ads-config="{config:adsenseConfig}" data-wb-site-ads="{config:siteAdsConfig}" class="wb-layout-container flex-grow mx-auto w-full px-4 py-8 md:px-6 md:py-12">
+    <div data-wb-ad-placement="header_banner"></div>
     <nav aria-label="{i18n.t('common.breadcrumb')}" class="relative z-40 mb-8 text-xs text-meta font-mono flex items-center">
         <span id="nav-path-text" class="px-2.5 py-1 rounded-md bg-card/60 border border-border/60 text-meta max-w-full truncate inline-block">{#insert navPath}{config:siteNavRoot}{/insert}</span>
     </nav>
@@ -932,13 +933,18 @@
              that widget box-shadows are not clipped by the sidebar's own
              scrollport. -->
         <aside id="sidebar-container" class="w-full md:w-[344px] shrink-0 md:sticky md:top-20 md:self-start custom-scrollbar">
-            <div data-wb-ad-placement="sidebar"></div>
+            <div data-wb-ad-placement="sidebar_top" data-wb-ad-alias="sidebar"></div>
             {#insert sidebar}
                 {#include sidebar/area.html area='default' /}
             {/insert}
+            <div data-wb-ad-placement="sidebar_bottom"></div>
         </aside>
     </div>
 </main>
+
+<div class="wb-layout-container mx-auto w-full px-4 md:px-6">
+    <div data-wb-ad-placement="footer_top"></div>
+</div>
 
 <!-- Footer -->
 <footer class="border-t border-border py-10 md:py-12 mt-20 md:mt-32">
@@ -1011,8 +1017,233 @@
 
 <style nonce="{cspNonce}">
 .wb-ad-block { margin: 1.5rem 0; }
-@media (max-width: 767px) { .wb-ad-desktop { display: none; } }
-@media (min-width: 768px) { .wb-ad-mobile { display: none; } }
+@media (max-width: 767px) { .wb-ad-desktop { display: none !important; } }
+@media (min-width: 768px) { .wb-ad-mobile { display: none !important; } }
+
+.wb-ad-slot-wrap { margin: 1.25rem 0; position: relative; }
+.wb-ad-slot-wrap.wb-ad-slot-header_banner { margin: 0 0 1.25rem 0; }
+.wb-ad-slot-wrap.wb-ad-slot-sidebar_top,
+.wb-ad-slot-wrap.wb-ad-slot-sidebar_mid,
+.wb-ad-slot-wrap.wb-ad-slot-sidebar_bottom { margin: 0 0 1.5rem 0; }
+.wb-ad-slot-wrap.wb-ad-slot-footer_top { margin: 1.5rem 0 0 0; }
+.wb-ad-slot-wrap.wb-ad-slot-feed_in_stream { margin: 1.25rem 0; }
+
+.wb-ad-carousel {
+    position: relative;
+    overflow: hidden;
+    border-radius: 1rem;
+    border: 1px solid rgb(var(--border-channels) / var(--border-alpha, 0.2));
+    background: rgb(var(--card-bg-channels) / 0.85);
+    box-shadow: 0 4px 20px -6px rgba(0, 0, 0, 0.08);
+}
+.wb-ad-track { position: relative; width: 100%; }
+.wb-ad-slide { display: none; width: 100%; animation: wbAdFadeIn 0.35s ease; }
+.wb-ad-slide.is-active { display: block; }
+@keyframes wbAdFadeIn { from { opacity: 0.35; } to { opacity: 1; } }
+
+.wb-ad-stack { display: flex; flex-direction: column; gap: 0.9rem; }
+.wb-ad-stack .wb-ad-slide { display: block; border-radius: 1rem; overflow: hidden; border: 1px solid rgb(var(--border-channels) / var(--border-alpha, 0.2)); background: rgb(var(--card-bg-channels) / 0.85); }
+
+.wb-ad-link { display: block; text-decoration: none; color: inherit; position: relative; }
+.wb-ad-badge {
+    position: absolute;
+    top: 0.6rem;
+    right: 0.6rem;
+    z-index: 3;
+    font-size: 10px;
+    line-height: 1;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    padding: 0.25rem 0.5rem;
+    border-radius: 9999px;
+    background: rgba(15, 23, 42, 0.68);
+    color: #f8fafc;
+    backdrop-filter: blur(6px);
+    letter-spacing: 0.04em;
+    pointer-events: none;
+}
+
+.wb-ad-image-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    overflow: hidden;
+    background: rgb(var(--bg-channels) / 0.5);
+}
+.wb-ad-image-wrap img {
+    width: 100%;
+    height: auto;
+    display: block;
+    object-fit: cover;
+    transition: transform 0.4s ease;
+}
+.wb-ad-link:hover .wb-ad-image-wrap img { transform: scale(1.015); }
+
+.wb-ad-card-body {
+    padding: 1.1rem 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+}
+.wb-ad-card-hybrid {
+    display: flex;
+    flex-direction: column;
+}
+@media (min-width: 640px) {
+    .wb-ad-card-hybrid.wb-ad-wide {
+        flex-direction: row;
+        align-items: stretch;
+    }
+    .wb-ad-card-hybrid.wb-ad-wide .wb-ad-image-wrap {
+        width: 38%;
+        max-width: 280px;
+        flex-shrink: 0;
+    }
+    .wb-ad-card-hybrid.wb-ad-wide .wb-ad-image-wrap img {
+        height: 100%;
+    }
+}
+.wb-ad-card-header {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding-right: 3rem;
+}
+.wb-ad-card-title {
+    font-size: 1rem;
+    font-weight: 700;
+    color: rgb(var(--text-main-channels));
+    line-height: 1.35;
+    margin: 0;
+}
+.wb-ad-link:hover .wb-ad-card-title { color: rgb(var(--accent-channels)); }
+.wb-ad-card-desc {
+    font-size: 0.85rem;
+    color: rgb(var(--text-body-channels));
+    line-height: 1.55;
+    margin: 0;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+.wb-ad-card-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-top: 0.25rem;
+}
+.wb-ad-card-domain {
+    font-size: 0.72rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    color: rgb(var(--text-meta-channels));
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.wb-ad-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 0.3rem 0.75rem;
+    border-radius: 9999px;
+    background: rgb(var(--accent-channels) / 0.14);
+    color: rgb(var(--accent-channels));
+    border: 1px solid rgb(var(--accent-channels) / 0.28);
+    flex-shrink: 0;
+    transition: background 0.2s ease, transform 0.2s ease;
+}
+.wb-ad-link:hover .wb-ad-cta {
+    background: rgb(var(--accent-channels) / 0.24);
+    transform: translateX(2px);
+}
+
+.wb-ad-nav-btn {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 4;
+    width: 28px;
+    height: 28px;
+    border-radius: 9999px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background: rgba(15, 23, 42, 0.52);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.2s ease, background 0.2s ease;
+    font-size: 14px;
+    line-height: 1;
+}
+.wb-ad-carousel:hover .wb-ad-nav-btn,
+.wb-ad-carousel:focus-within .wb-ad-nav-btn { opacity: 1; }
+.wb-ad-nav-btn:hover { background: rgba(15, 23, 42, 0.8); }
+.wb-ad-nav-prev { left: 0.5rem; }
+.wb-ad-nav-next { right: 0.5rem; }
+
+.wb-ad-dots {
+    position: absolute;
+    left: 50%;
+    bottom: 0.5rem;
+    transform: translateX(-50%);
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.2rem 0.45rem;
+    border-radius: 9999px;
+    background: rgba(15, 23, 42, 0.45);
+    backdrop-filter: blur(4px);
+}
+.wb-ad-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 9999px;
+    border: 0;
+    padding: 0;
+    background: rgba(255, 255, 255, 0.48);
+    cursor: pointer;
+    transition: width 0.2s ease, background 0.2s ease;
+}
+.wb-ad-dot.is-active {
+    width: 16px;
+    background: #ffffff;
+}
+
+.wb-ad-floating {
+    position: fixed;
+    right: 1.25rem;
+    bottom: 1.25rem;
+    z-index: 55;
+    width: 300px;
+    max-width: calc(100vw - 2rem);
+}
+.wb-ad-floating-close {
+    position: absolute;
+    top: -10px;
+    right: -10px;
+    z-index: 6;
+    width: 24px;
+    height: 24px;
+    border-radius: 9999px;
+    border: 1px solid rgb(var(--border-channels) / 0.35);
+    background: rgb(var(--card-bg-channels));
+    color: rgb(var(--text-meta-channels));
+    font-size: 13px;
+    line-height: 1;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.18);
+}
+.wb-ad-floating-close:hover { color: rgb(var(--text-main-channels)); }
 </style>
 
 <!-- JS Scripts -->

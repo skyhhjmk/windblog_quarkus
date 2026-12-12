@@ -75,6 +75,7 @@ public class CsrfFilter implements ContainerRequestFilter, ContainerResponseFilt
                 || normalizedPath.equals("/api/public/mcp")
                 || normalizedPath.startsWith("/api/public/posts/")
                 || normalizedPath.startsWith("/api/public/tools/")
+                || normalizedPath.startsWith("/api/public/ads/")
                 || normalizedPath.startsWith("/api/webhooks/mofh/")) {
             return false;
         }

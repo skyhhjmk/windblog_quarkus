@@ -927,7 +927,7 @@ public final class SettingCatalogue {
         fields.addObject().put("key", "rootMargin").put("label", "进入视口前预加载距离（像素，0–2000）").put("widget", "number");
         fields.addObject().put("key", "collapseUnfilled").put("label", "折叠未填充广告").put("widget", "switch");
         fields.addObject().put("key", "blocks").put("label", "广告块 JSON 数组").put("widget", "textarea")
-                .put("hint", "示例：[{\"slot\":\"1234567890\",\"placement\":\"sidebar\",\"format\":\"auto\",\"responsive\":true,\"minHeight\":250,\"device\":\"all\"}]。位置：content_top、content_bottom、sidebar；device：all、mobile、desktop；固定尺寸使用 format=fixed、width、height；fluid 支持 layout、layoutKey。");
+                .put("hint", "Google AdSense 手动广告块已移至「运营管理 → 广告管理」可视化配置。支持位置：header_banner、content_top、feed_in_stream、post_top、post_mid、post_bottom、comments_top、content_bottom、sidebar_top（兼容 sidebar）、sidebar_mid、sidebar_bottom、footer_top。");
         ObjectNode value = MAPPER.createObjectNode();
         value.put("enabled", false);
         value.put("clientId", "ca-pub-4006222603298393");
@@ -936,7 +936,7 @@ public final class SettingCatalogue {
         value.put("rootMargin", 300);
         value.put("collapseUnfilled", true);
         value.put("blocks", "[]");
-        return definition(SettingKey.GOOGLE_ADSENSE, value, "advertising", schema, "Google AdSense 广告、懒加载与广告块设置");
+        return definition(SettingKey.GOOGLE_ADSENSE, value, "advertising", schema, "Google AdSense 发布商与全局基础设置（投放与广告块请在「运营管理 → 广告管理」配置）");
     }
 
     private static SettingDefinition mofhHosting() {

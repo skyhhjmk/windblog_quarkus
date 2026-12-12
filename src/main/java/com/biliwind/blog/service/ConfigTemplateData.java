@@ -273,6 +273,17 @@ public class ConfigTemplateData {
         return clientId.matches("ca-pub-\\d{16}") ? clientId : "";
     }
 
+    public static String siteAdsConfig() {
+        try {
+            AdManagementService service = Arc.container().instance(AdManagementService.class).get();
+            if (service != null) {
+                return service.getPublicAdPayloadJson();
+            }
+        } catch (Exception ignored) {
+        }
+        return "{\"placements\":{}}";
+    }
+
     public static String logoUrl() {
         return settings().text(SettingKey.APPEARANCE, "logo_url");
     }
