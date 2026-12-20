@@ -357,4 +357,87 @@ class ToolsControllerTest {
                 .body(containsString("WindBlogVideoCover"))
                 .body(containsString("renderCanvas"));
     }
+
+    @Test
+    void shouldReturnElvSimulatorPageAndAssets() {
+        given()
+                .when().get("/zh-cn/tools/elv-simulator")
+                .then()
+                .statusCode(200)
+                .contentType("text/html;charset=UTF-8")
+                .body(containsString("弱电工程操作仿真器"))
+                .body(containsString("id=\"elvSimulatorApp\""))
+                .body(containsString("data-tool-app=\"elv-simulator\""))
+                .body(containsString("八个实训模块"))
+                .body(containsString("断零"))
+                .body(containsString("EducationalApplication"))
+                .body(containsString("FAQPage"))
+                .body(containsString("pjax-lifecycle.js"));
+
+        given()
+                .when().get("/en-us/tools/elv-simulator")
+                .then()
+                .statusCode(200)
+                .contentType("text/html;charset=UTF-8")
+                .body(containsString("Low-Voltage Operations Simulator"))
+                .body(containsString("UPS battery runtime"))
+                .body(containsString("/og/tool/elv-simulator.png"));
+
+        given()
+                .header("X-PJAX", "true")
+                .when().get("/zh-cn/tools/elv-simulator")
+                .then()
+                .statusCode(200)
+                .contentType("text/html;charset=UTF-8")
+                .body(containsString("pjax-head-metadata"))
+                .body(containsString("id=\"elvSimulatorApp\""))
+                .body(org.hamcrest.Matchers.not(containsString("<html")));
+
+        String indexHtml = given()
+                .when().get("/zh-cn/tools")
+                .then()
+                .statusCode(200)
+                .contentType("text/html;charset=UTF-8")
+                .extract().asString();
+        org.junit.jupiter.api.Assertions.assertTrue(indexHtml.contains("data-tool-id=\"elv-simulator\"")
+                        && indexHtml.contains("/tools/elv-simulator"),
+                "tools index should list the ELV simulator card");
+
+        given().when().get("/assets/js/elv-core.js").then().statusCode(200)
+                .body(containsString("WindBlogElvCore"));
+        given().when().get("/assets/js/elv-wasm.js").then().statusCode(200)
+                .body(containsString("elv_sim_core.wasm"));
+        given().when().get("/assets/js/elv-lab.js").then().statusCode(200)
+                .body(containsString("registerModule"));
+        given().when().get("/assets/js/elv-sim.js").then().statusCode(200)
+                .body(containsString("tool-elv-simulator"));
+        given().when().get("/assets/js/elv-modules-net.js").then().statusCode(200)
+                .body(containsString("Lab.registerModule"))
+                .body(containsString("analyzeCable"));
+        given().when().get("/assets/js/elv-module-lv.js").then().statusCode(200)
+                .body(containsString("id: 'lv'"));
+        given().when().get("/assets/js/elv-module-dcac.js").then().statusCode(200)
+                .body(containsString("id: 'dcac'"));
+        given().when().get("/assets/js/elv-module-three.js").then().statusCode(200)
+                .body(containsString("id: 'three'"));
+        given().when().get("/assets/js/elv-module-rack.js").then().statusCode(200)
+                .body(containsString("id: 'rack'"));
+        given().when().get("/assets/js/elv-module-pdu.js").then().statusCode(200)
+                .body(containsString("id: 'pdu'"));
+        given().when().get("/assets/js/elv-module-ups.js").then().statusCode(200)
+                .body(containsString("id: 'ups'"));
+        given().when().get("/assets/css/elv-lab.css").then().statusCode(200)
+                .body(containsString("elv-bench"));
+        given().when().get("/assets/css/elv-module-lv.css").then().statusCode(200);
+        given().when().get("/assets/css/elv-module-dcac.css").then().statusCode(200);
+        given().when().get("/assets/css/elv-module-three.css").then().statusCode(200);
+        given().when().get("/assets/css/elv-module-rack.css").then().statusCode(200);
+        given().when().get("/assets/css/elv-module-pdu.css").then().statusCode(200);
+        given().when().get("/assets/css/elv-module-ups.css").then().statusCode(200);
+        given().when().get("/assets/vendor/elv-sim-wasm/elv_sim_core.wasm").then().statusCode(200);
+
+        given().when().get("/og/tool/elv-simulator.png").then()
+                .statusCode(200)
+                .contentType("image/png");
+    }
 }

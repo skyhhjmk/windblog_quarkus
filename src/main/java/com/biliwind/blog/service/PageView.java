@@ -33,6 +33,7 @@ public enum PageView {
     TOOLS_CURL_CONVERTER("tools/curl-converter.html", "tools/curl-converter.content.html"),
     TOOLS_ID_GENERATOR("tools/id-generator.html", "tools/id-generator.content.html"),
     TOOLS_JSONL_TABLE("tools/jsonl-to-table.html", "tools/jsonl-to-table.content.html"),
+    TOOLS_ELV_SIMULATOR("tools/elv-simulator.html", "tools/elv-simulator.content.html"),
     LEGAL_TERMS("legal/terms.html", "legal/terms.content.html"),
     LEGAL_PRIVACY("legal/privacy.html", "legal/privacy.content.html"),
     LINK("blog/link.html", "blog/link.content.html"),

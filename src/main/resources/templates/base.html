@@ -674,17 +674,26 @@
 <!-- Header -->
 <header class="sticky top-0 z-50 bg-bg/85 backdrop-blur-md border-b border-border transition-colors">
     <div class="wb-layout-container wb-header-inner mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-        <!-- Logo / Brand -->
-        <a href="{languagePrefix}/" class="flex items-center gap-3 group shrink-0 min-w-0" data-article-return-link>
-            <div class="w-8 h-8 bg-accent text-[var(--accent-foreground)] rounded-lg flex items-center justify-center font-black text-base shadow-sm group-hover:scale-105 group-hover:shadow-[0_0_12px_rgba(var(--accent-rgb),0.35)] transition-all duration-300 shrink-0">
-                <span class="brand-initial">{config:siteTitleInitial}</span>
-            </div>
-            <span class="brand-title text-main font-bold tracking-tight text-base group-hover:text-accent transition-colors whitespace-nowrap truncate max-w-[140px] sm:max-w-xs md:max-w-sm lg:max-w-[200px] xl:max-w-none">{config:siteTitle}</span>
-        </a>
+        <!-- Logo / Brand (focus mode groups the home shortcut beside the logo) -->
+        <div class="wb-header-brand-group flex items-center gap-3 shrink-0 min-w-0">
+            <a href="{languagePrefix}/" class="wb-site-logo flex items-center gap-3 group shrink-0 min-w-0" data-article-return-link>
+                <div class="w-8 h-8 bg-accent text-[var(--accent-foreground)] rounded-lg flex items-center justify-center font-black text-base shadow-sm group-hover:scale-105 group-hover:shadow-[0_0_12px_rgba(var(--accent-rgb),0.35)] transition-all duration-300 shrink-0">
+                    <span class="brand-initial">{config:siteTitleInitial}</span>
+                </div>
+                <span class="brand-title text-main font-bold tracking-tight text-base group-hover:text-accent transition-colors whitespace-nowrap truncate max-w-[140px] sm:max-w-xs md:max-w-sm lg:max-w-[200px] xl:max-w-none">{config:siteTitle}</span>
+            </a>
+            <a href="{languagePrefix}/" class="wb-header-focus-home hidden" aria-label="{i18n.t('common.home')}" title="{i18n.t('common.home')}">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 10.5 12 3l9 7.5M5 9.5V21h5v-6h4v6h5V9.5"/></svg>
+                <span>{i18n.t('common.home')}</span>
+            </a>
+        </div>
+
+        <!-- Focus-mode toolbox slot (filled by /tools/elv-simulator) -->
+        <div id="wbHeaderToolSlot" class="wb-header-tool-slot" hidden></div>
 
         <!-- Desktop Navigation (shown on lg: >= 1024px) -->
         <nav class="wb-desktop-nav hidden lg:flex items-center gap-3 xl:gap-6 shrink-0">
-            <div class="flex items-center gap-1 xl:gap-1.5 shrink-0">
+            <div class="wb-nav-links flex items-center gap-1 xl:gap-1.5 shrink-0">
                 <a href="{languagePrefix}/" class="px-2.5 xl:px-3 py-1.5 rounded-lg text-sm font-medium text-body hover:text-main hover:bg-hover-surface transition-all whitespace-nowrap shrink-0">{i18n.t('common.home')}</a>
                 <a href="{languagePrefix}/tools" class="px-2.5 xl:px-3 py-1.5 rounded-lg text-sm font-medium text-body hover:text-main hover:bg-hover-surface transition-all whitespace-nowrap shrink-0">{i18n.t('common.tools')}</a>
                 <a href="{languagePrefix}/nav" class="px-2.5 xl:px-3 py-1.5 rounded-lg text-sm font-medium text-body hover:text-main hover:bg-hover-surface transition-all whitespace-nowrap shrink-0">{i18n.t('common.nav')}</a>
@@ -697,10 +706,10 @@
                 <a href="{languagePrefix}/archives" class="px-2.5 xl:px-3 py-1.5 rounded-lg text-sm font-medium text-body hover:text-main hover:bg-hover-surface transition-all whitespace-nowrap shrink-0">{i18n.t('common.archives')}</a>
             </div>
 
-            <div class="h-4 w-[1px] bg-border shrink-0"></div>
+            <div class="wb-nav-divider h-4 w-[1px] bg-border shrink-0"></div>
 
             <!-- Search -->
-            <form action="{languagePrefix}/search" method="get" class="relative group shrink-0" data-shortcut-form="search">
+            <form action="{languagePrefix}/search" method="get" class="wb-nav-search relative group shrink-0" data-shortcut-form="search">
                 <input
                         type="text"
                         name="q"
@@ -713,10 +722,10 @@
                 <kbd class="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 px-1.5 py-0.5 text-[10px] font-mono bg-card border border-border/80 rounded text-meta">/</kbd>
             </form>
 
-            <div class="h-4 w-[1px] bg-border shrink-0"></div>
+            <div class="wb-nav-divider h-4 w-[1px] bg-border shrink-0"></div>
 
             <!-- Language -->
-            <div class="relative shrink-0" id="languageMenuContainer">
+            <div class="wb-nav-lang relative shrink-0" id="languageMenuContainer">
                 <button type="button" id="languageMenuBtn" aria-expanded="false" aria-haspopup="menu"
                         title="{i18n.t('language.switch')}" aria-label="{i18n.t('language.switch')}"
                         class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold hover:bg-hover-surface transition-colors border border-border/60 hover:border-border text-body hover:text-main whitespace-nowrap shrink-0">
@@ -736,7 +745,7 @@
 
             <!-- Theme Toggle -->
             {#if config:showHeaderThemeToggle}
-            <button type="button" class="theme-toggle w-9 h-9 rounded-lg hover:bg-hover-surface transition-colors border border-border/60 hover:border-border text-meta hover:text-main flex items-center justify-center shrink-0"
+            <button type="button" class="wb-nav-theme theme-toggle w-9 h-9 rounded-lg hover:bg-hover-surface transition-colors border border-border/60 hover:border-border text-meta hover:text-main flex items-center justify-center shrink-0"
                     title="{i18n.t('common.theme_toggle')}" aria-label="{i18n.t('common.theme_toggle')}">
                 <svg class="theme-icon-dark w-4 h-4 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
                 <svg class="theme-icon-light w-4 h-4 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364-6.364l-.707.707M6.343 17.657l-.707.707m12.728 0l-.707-.707M6.343 6.343l-.707-.707M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
@@ -744,7 +753,7 @@
             {/if}
 
             <!-- User -->
-            <div class="relative shrink-0" id="userMenuContainer">
+            <div class="wb-nav-user relative shrink-0" id="userMenuContainer">
                 <button type="button" id="userMenuBtn" aria-expanded="false" aria-haspopup="menu"
                         class="zibll-login-indicator">
                     <span id="zibll-login-avatar" class="indicator-avatar hidden">
@@ -772,9 +781,9 @@
         </nav>
 
         <!-- Mobile Controls (shown on < lg) -->
-        <div class="flex items-center gap-2 lg:hidden shrink-0">
+        <div class="wb-header-mobile-controls flex items-center gap-2 lg:hidden shrink-0">
             {#if config:showHeaderThemeToggle}
-            <button type="button" class="theme-toggle w-9 h-9 rounded-lg hover:bg-hover-surface transition-colors border border-border/60 hover:border-border text-meta hover:text-main flex items-center justify-center shrink-0"
+            <button type="button" class="wb-nav-theme theme-toggle w-9 h-9 rounded-lg hover:bg-hover-surface transition-colors border border-border/60 hover:border-border text-meta hover:text-main flex items-center justify-center shrink-0"
                     title="{i18n.t('common.theme_toggle')}" aria-label="{i18n.t('common.theme_toggle')}">
                 <svg class="theme-icon-dark w-4 h-4 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
                 <svg class="theme-icon-light w-4 h-4 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364-6.364l-.707.707M6.343 17.657l-.707.707m12.728 0l-.707-.707M6.343 6.343l-.707-.707M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
@@ -1249,7 +1258,7 @@
 <!-- JS Scripts -->
 <script src="/assets/js/theme-manager{assetMinSuffix}.js?v={assetVersion}" defer></script>
 <script src="/assets/js/perf-tier{assetMinSuffix}.js?v={assetVersion}" defer></script>
-<script src="/assets/js/pjax-lifecycle{assetMinSuffix}.js?v={assetVersion}" data-asset-min="{assetMinSuffix}" data-asset-version="{assetVersion}" defer></script>
+<script src="/assets/js/pjax-lifecycle{assetMinSuffix}.js?v={assetVersion}-elv2" data-asset-min="{assetMinSuffix}" data-asset-version="{assetVersion}" defer></script>
 {#if config:activeTheme == 'terminal'}
 <script src="/assets/js/terminal-depth{assetMinSuffix}.js?v={assetVersion}" defer></script>
 {/if}

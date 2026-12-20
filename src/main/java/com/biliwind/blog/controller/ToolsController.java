@@ -65,6 +65,15 @@ public class ToolsController {
 
     private static final List<ToolItem> ALL_TOOLS = List.of(
             new ToolItem(
+                    "elv-simulator",
+                    "弱电工程操作仿真器",
+                    "浏览器内的低压电工、网工、机柜、PDU、UPS 电池组与交直流/三相电操作仿真台。支持配电箱安全操作与 LOTO、T568B 打线与 PoE 预算、42U 机柜规划、三相负载均衡与断零故障、UPS 续航与旁路换电演练，核心物理计算由 Rust WASM 驱动。",
+                    "fa-solid fa-bolt",
+                    "/tools/elv-simulator",
+                    "弱电仿真",
+                    "amber"
+            ),
+            new ToolItem(
                     "file-transfer",
                     "免服务器 P2P 文件快传",
                     "基于 WebRTC DataChannel 与零服务器手动/二维码信令的点对点文件与文本快传。支持 ECDH+AES-GCM 防监听加密、Rust WASM Reed-Solomon 纠错、大文件流式落盘与 SHA-256 校验。",
@@ -270,11 +279,11 @@ public class ToolsController {
                 ? "Developer Toolbox - Privacy-First Online Utilities for Engineers"
                 : "实用在线工具箱 - 开发者与网工高效工具集合";
         String desc = en
-                ? "WindBlog privacy-first online developer toolbox: free online cover generator, image converter, subnet calculator, Unix timestamp, log formatter, JWT decoder, YAML/JSON/Properties converter, cURL converter, JSONL to Table, AI token estimator, and serverless P2P file transfer."
-                : "WindBlog 实用在线工具箱，提供免费在线封面生成器、图片格式转换器、智能子网掩码、Unix 时间戳、日志清洗、JWT 验证、YAML/JSON/Properties 互转、cURL 转换、JSONL 转表格、AI Token 估算与免服务器 P2P 快传等纯前端隐私安全工具。";
+                ? "WindBlog privacy-first online developer toolbox: free online cover generator, image converter, subnet calculator, Unix timestamp, log formatter, JWT decoder, YAML/JSON/Properties converter, cURL converter, JSONL to Table, AI token estimator, serverless P2P file transfer, and an interactive ELV / low-voltage engineering simulator."
+                : "WindBlog 实用在线工具箱，提供免费在线封面生成器、图片格式转换器、智能子网掩码、Unix 时间戳、日志清洗、JWT 验证、YAML/JSON/Properties 互转、cURL 转换、JSONL 转表格、AI Token 估算、免服务器 P2P 快传与弱电工程操作仿真器等纯前端隐私安全工具。";
         String keywords = en
-                ? "developer tools,cover generator,free online cover maker,image converter,subnet calculator,timestamp converter,jwt decoder,yaml json converter,curl converter,jsonl to table,ai token calculator,cron generator,regex tester"
-                : "在线工具,封面生成器,免费在线封面制作,图片格式转换器,子网掩码计算器,时间戳转换,日志格式化,JWT解析,YAML转JSON,cURL转换,JSONL转表格,AI Token计算,Cron表达式,正则测试";
+                ? "developer tools,cover generator,free online cover maker,image converter,subnet calculator,timestamp converter,jwt decoder,yaml json converter,curl converter,jsonl to table,ai token calculator,cron generator,regex tester,low voltage simulator,elv simulator"
+                : "在线工具,封面生成器,免费在线封面制作,图片格式转换器,子网掩码计算器,时间戳转换,日志格式化,JWT解析,YAML转JSON,cURL转换,JSONL转表格,AI Token计算,Cron表达式,正则测试,弱电仿真器,低压电工仿真,三相电仿真,UPS续航计算";
         String jsonLd = structuredDataService.collection(
                 i18n.t("tools.title"), "/tools", lang,
                 List.of(new StructuredDataService.Breadcrumb(i18n.t("tools.title"), "/tools")));
@@ -580,6 +589,77 @@ public class ToolsController {
                 "JSONL (NDJSON) to Table Viewer & CSV / Markdown Exporter",
                 "Parse JSONL / NDJSON files into an interactive sortable and filterable table locally, flatten nested fields and export to CSV, Markdown or JSON.",
                 "jsonl to table,ndjson viewer,jsonl to csv,jsonl to markdown,json lines");
+    }
+
+    @GET
+    @Path("/elv-simulator")
+    @Produces(MediaType.TEXT_HTML)
+    public TemplateInstance elvSimulator(@Context HttpHeaders headers) {
+        String lang = languageContext.getLang();
+        boolean en = isEnglish(lang);
+        String path = "/tools/elv-simulator";
+        String zhTitle = "弱电工程操作仿真器 - 低压电工/网工/机柜/PDU/UPS电池组/三相电在线模拟";
+        String zhDesc = "纯浏览器本地运行的弱电与低压供配电操作仿真器。内置低压配电箱安全操作与 LOTO 验电、交直流电路与整流波形、三相不平衡/断零/缺相、T568B 水晶头打线与 PoE 预算、42U 机柜规划、单/三相 PDU 负载均衡、UPS 选型与电池组续航及旁路换电演练；核心物理计算由 Rust WASM 引擎完成。";
+        String zhKeywords = "弱电仿真,弱电仿真器,低压电工模拟,电工仿真软件,网工仿真,机柜规划,42U机柜,PDU负载计算,UPS续航计算,电池组仿真,三相电仿真,交流电直流电,三相负载均衡,PoE预算,T568B水晶头,配电箱仿真,三相不平衡,断零,缺相,验电,LOTO上锁挂牌";
+        String enTitle = "ELV & Low-Voltage Operations Simulator - Electrician, Network, Rack, PDU, UPS Battery & Three-Phase Lab";
+        String enDesc = "A privacy-first, browser-only operations simulator for low-voltage and extra-low-voltage engineering: distribution-board safety with LOTO, AC/DC circuits and rectifier waveforms, unbalanced three-phase and neutral-loss faults, T568B termination and PoE budgets, 42U rack planning, single/three-phase PDU load balancing, and UPS battery runtime / bypass swap drills, powered by a Rust WASM physics core.";
+        String enKeywords = "low voltage simulator,electrical simulator,three phase simulator,ups battery runtime calculator,pdu load calculator,rack planner,poe budget calculator,t568b wiring trainer,rcd test simulator,neutral loss simulation,low voltage electrician training,network engineer simulator";
+        String title = en ? enTitle : zhTitle;
+        String desc = en ? enDesc : zhDesc;
+        String keywords = en ? enKeywords : zhKeywords;
+
+        List<String> features = en
+                ? List.of(
+                        "Low-voltage distribution board with breaker/RCD simulation, lockout-tagout (LOTO) checklist, live-dead verification and TT/TN fault-loop analysis",
+                        "Solved 24 V DC distribution bench (MNA circuit solver, fuse blowing, cable drop, reverse polarity) plus AC oscilloscope, power factor, rectifier and capacitor-filter waveforms",
+                        "Three-phase 380/220 V phasor lab with unbalanced loads, broken-neutral hazard, phase loss, phase sequence, neutral-current vector and load balancing",
+                        "Network engineer drills: interactive T568A/T568B termination with wiremap tester, 802.3af/at/bt PoE budget and cable voltage-drop checks",
+                        "42U rack planner with U-slot placement, weight/centre-of-gravity, power and heat/CFM budgets, plus single- and three-phase PDU load balancing",
+                        "UPS sizing and battery string lab with series/parallel blocks, Peukert/DoD/temperature/aging runtime curve, outage load-shedding and safe bypass battery-swap drills")
+                : List.of(
+                        "低压配电箱操作台：断路器/RCD 动作、LOTO 挂牌上锁、验电、接触电压与 TN/TT 故障回路分析",
+                        "24V 直流配电 MNA 求解（线损、保险丝熔断、极性反接）与交流示波器、功率因数、整流滤波波形",
+                        "三相 380/220V 相量实验台：不平衡负载、断零过压、缺相、相序、中性线电流与负载均衡",
+                        "网工实训：T568A/T568B 水晶头交互打线与线序测试、802.3af/at/bt PoE 预算与线缆压降",
+                        "42U 机柜规划：U 位摆放、承重与重心、功耗与散热 CFM 预算，以及单/三相 PDU 负载均衡",
+                        "UPS 选型与电池组串并联实验：Peukert/DoD/温度/老化续航曲线、市电中断削峰与旁路换电演练");
+        List<StructuredDataService.FaqItem> faqs = en
+                ? List.of(
+                        new StructuredDataService.FaqItem(
+                                "Is the ELV simulator free and does it upload my data?",
+                                "Yes. Every calculation, mission score and layout runs locally in your browser; no account, upload or server-side simulation is required."),
+                        new StructuredDataService.FaqItem(
+                                "Is this a substitute for licensed electrical work or a certified design tool?",
+                                "No. It is an educational operations simulator with simplified steady-state models and disclosed assumptions. Always follow local codes, project specifications and licensed safe-work procedures."),
+                        new StructuredDataService.FaqItem(
+                                "Which domains are covered?",
+                                "Low-voltage electrician safety, network cabling and PoE, 42U rack planning, PDU loading, UPS and battery packs, AC/DC circuits, and three-phase systems."),
+                        new StructuredDataService.FaqItem(
+                                "Do I need a powerful computer?",
+                                "No. The Rust WASM physics core is only ~32 KB and falls back to JavaScript automatically; low-end devices can pause animations and still use every instrument."))
+                : List.of(
+                        new StructuredDataService.FaqItem(
+                                "这个弱电仿真器收费吗？会上传我的操作数据吗？",
+                                "完全免费，无需登录。所有电路求解、续航积分、机柜布局与任务评分都在浏览器本机完成，不会上传到服务器。"),
+                        new StructuredDataService.FaqItem(
+                                "仿真结果能直接用于真实配电设计或带电作业吗？",
+                                "不能。本工具是教学与演练用途的简化稳态模型，界面中明确列出了模型假设；实际工程必须遵循现行 GB/IEC 规范、项目图纸与持证安全操作规程。"),
+                        new StructuredDataService.FaqItem(
+                                "支持哪些弱电与低压仿真内容？",
+                                "覆盖低压电工配电箱与 LOTO 验电、交直流电路与整流滤波、三相电不平衡/断零/缺相、T568 打线与 PoE、42U 机柜规划、单/三相 PDU，以及 UPS 与电池组续航和换电演练。"),
+                        new StructuredDataService.FaqItem(
+                                "Rust WASM 引擎加载失败还能用吗？",
+                                "可以。核心计算会自动回退到同公式的 JavaScript 实现；WASM 仅约 32KB，用于线性方程、三相相量与电池放电积分等数值计算。"))
+                ;
+        String jsonLd = structuredDataService.toolApplication(
+                title, desc, path, lang, i18n.t("tools.title"),
+                "EducationalApplication", keywords, features, faqs);
+        ToolItem tool = findToolByPath(path);
+        String ogImageUrl = tool == null
+                ? null
+                : canonicalUrlService.buildLocalizedPath("/og/tool/" + tool.id() + ".png", lang);
+        return pageRenderer.render(PageView.TOOLS_ELV_SIMULATOR, headers,
+                toolModel(headers, title, desc, keywords, jsonLd, ogImageUrl));
     }
 
     private TemplateInstance renderTool(HttpHeaders headers, PageView view, String path,

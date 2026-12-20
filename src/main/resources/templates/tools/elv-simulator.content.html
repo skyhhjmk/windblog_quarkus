@@ -1,0 +1,226 @@
+<div id="pjax-content-root" data-seeray-layout-version="windblog-pjax-v1"
+     data-page-title="{pageTitle}">
+{#if pjaxRequest}
+<template id="pjax-head-metadata">
+{#include fragments/head-metadata.html /}
+</template>
+{/if}
+    <div id="pjax-nav-path" class="hidden">{config:siteNavRoot} / <a href="{languagePrefix}/tools" class="hover:text-accent transition-colors">tools</a> / elv-simulator</div>
+
+    <section id="elvSimulatorApp" data-tool-app="elv-simulator" class="elv-app">
+        <header class="elv-header" id="elvHeaderSource" hidden>
+            <div class="elv-header-main">
+                <div class="elv-header-kicker">
+                    <a href="{languagePrefix}/tools" class="elv-back-link" aria-label="返回工具箱">
+                        <i class="fa-solid fa-chevron-left text-[10px]"></i>
+                        <span>返回工具箱</span>
+                    </a>
+                    <span class="elv-sep">/</span>
+                    <h1 class="elv-title">弱电工程操作仿真器</h1>
+                </div>
+            </div>
+            <div class="elv-header-meta">
+                <span id="elvEngineBadge" class="elv-pill elv-pill-meta" data-tone="loading">
+                    <i class="fa-solid fa-microchip"></i><span>物理引擎加载中…</span>
+                </span>
+                <button type="button" id="elvIntroBtn" class="elv-btn elv-btn-ghost elv-intro-btn"
+                        title="弱电仿真器介绍与模型说明" aria-label="弱电仿真器介绍"
+                        aria-haspopup="dialog" aria-controls="elvIntroDialog">
+                    <i class="fa-regular fa-circle-question"></i><span class="elv-btn-label">介绍</span>
+                </button>
+            </div>
+        </header>
+
+        <div class="elv-bench" id="elvBench">
+            <div class="elv-bench-top">
+                <div id="elvModuleTabs" class="elv-module-tabs" role="tablist" aria-label="仿真模块"></div>
+                <div class="elv-transport">
+                    <span id="elvStatusBadge" class="elv-status" data-tone="idle" aria-live="polite">
+                        <span class="elv-status-dot"></span><span id="elvStatusText">待机</span>
+                    </span>
+                    <button type="button" id="elvFilesBtn" class="elv-btn elv-btn-ghost" aria-haspopup="dialog" title="保存或打开本地实验">
+                        <i class="fa-regular fa-folder-open"></i><span>存档</span>
+                    </button>
+                    <button type="button" id="elvShareBtn" class="elv-btn elv-btn-ghost" aria-haspopup="dialog" title="分享当前实验">
+                        <i class="fa-solid fa-link"></i><span>分享</span>
+                    </button>
+                    <button type="button" id="elvHelpBtn" class="elv-btn elv-btn-ghost" title="模型假设与说明">
+                        <i class="fa-regular fa-circle-question"></i><span class="elv-btn-label">模型说明</span>
+                    </button>
+                    <button type="button" id="elvResetBtn" class="elv-btn elv-btn-ghost" title="重置当前模块">
+                        <i class="fa-solid fa-rotate-left"></i><span class="elv-btn-label">重置</span>
+                    </button>
+                </div>
+            </div>
+
+            <div id="elvMissionBar" class="elv-mission-bar" aria-live="polite">
+                <span class="elv-mission-placeholder">选择上方模块开始操作仿真</span>
+            </div>
+
+            <div class="elv-bench-body">
+                <div class="elv-stage-col" id="elvStage" tabindex="-1">
+                    <div class="elv-stage-head">
+                        <div class="elv-stage-head-main">
+                            <h2 id="elvStageTitle" class="elv-stage-title">仿真台</h2>
+                            <p id="elvStageSubtitle" class="elv-stage-sub">加载模块中…</p>
+                        </div>
+                        <div id="elvStageBadges" class="elv-stage-badges"></div>
+                    </div>
+                    <div id="elvStageHost" class="elv-stage-host">
+                        <div class="elv-loading">
+                            <i class="fa-solid fa-circle-notch fa-spin"></i>
+                            <span>正在装载弱电仿真引擎…</span>
+                        </div>
+                    </div>
+                </div>
+
+                <aside class="elv-side" aria-label="仪表与任务面板">
+                    <div id="elvSideTabs" class="elv-side-tabs" role="tablist" aria-label="侧边面板">
+                        <button type="button" class="elv-side-tab" data-elv-side-tab="meters" role="tab" aria-selected="true" data-active="true">
+                            <i class="fa-solid fa-gauge-high"></i><span>仪表</span>
+                        </button>
+                        <button type="button" class="elv-side-tab" data-elv-side-tab="mission" role="tab" aria-selected="false">
+                            <i class="fa-solid fa-list-check"></i><span>任务</span>
+                        </button>
+                        <button type="button" class="elv-side-tab" data-elv-side-tab="log" role="tab" aria-selected="false">
+                            <i class="fa-solid fa-terminal"></i><span>日志</span>
+                        </button>
+                        <button type="button" class="elv-side-tab" data-elv-side-tab="notes" role="tab" aria-selected="false">
+                            <i class="fa-solid fa-book-open"></i><span>说明</span>
+                        </button>
+                    </div>
+                    <div class="elv-side-body">
+                        <div id="elvPanelMeters" class="elv-panel" data-elv-panel="meters" role="tabpanel"></div>
+                        <div id="elvPanelMission" class="elv-panel elv-hidden" data-elv-panel="mission" role="tabpanel"></div>
+                        <div id="elvPanelLog" class="elv-panel elv-hidden" data-elv-panel="log" role="tabpanel"></div>
+                        <div id="elvPanelNotes" class="elv-panel elv-hidden" data-elv-panel="notes" role="tabpanel"></div>
+                    </div>
+                    <button type="button" class="elv-btn elv-return" id="elvReturnBtn">返回操作台 ↑</button>
+                </aside>
+            </div>
+        </div>
+
+        <noscript>
+            <div class="elv-noscript">弱电仿真器需要启用 JavaScript 才能运行全部交互与求解。</div>
+        </noscript>
+
+    </section>
+
+        <dialog id="elvIntroDialog" class="elv-intro-dialog" aria-labelledby="elvIntroTitle">
+            <div class="elv-intro-shell">
+                <div class="elv-intro-top">
+                    <div class="elv-intro-heading">
+                        <h2 id="elvIntroTitle">弱电仿真器使用说明</h2>
+                        <p>从上方八个实训模块中选择一项。打开「任务」查看步骤，或选「自由搭建」放置元件、连接电路。切换模块会暂存当前操作。用「存档」保存到本机，或点「分享」生成包含参数和进度的实验链接。</p>
+                    </div>
+                    <button type="button" id="elvIntroClose" class="elv-intro-close" aria-label="关闭介绍">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+                <div class="elv-intro-body">
+        <section class="elv-info-section" aria-label="模块与安全说明">
+            <div class="elv-info-grid">
+                <article class="elv-info-card">
+                    <div class="elv-info-icon" data-tone="amber"><i class="fa-solid fa-shield-halved"></i></div>
+                    <h3>低压电工 · 配电箱安全操作</h3>
+                    <p>模拟 220V 配电箱的断路器、30mA 漏电保护器（RCD）、接地系统与插座回路。演练“断电 → 验电 → 挂牌上锁 → 更换 → 复电 → RCD 试验”的完整安全闭环，并观察漏电、短路、过载、反接与断零的后果。</p>
+                </article>
+                <article class="elv-info-card">
+                    <div class="elv-info-icon" data-tone="cyan"><i class="fa-solid fa-wave-square"></i></div>
+                    <h3>交直流电路 · 示波器与整流</h3>
+                    <p>在 24V 直流配电台上用 MNA 矩阵求解多支路电压降、保险丝熔断与极性反接；在交流台中观察电压/电流相位差、功率因数，以及半波/全波整流和电容滤波后的纹波。</p>
+                </article>
+                <article class="elv-info-card">
+                    <div class="elv-info-icon" data-tone="amber"><i class="fa-solid fa-bolt"></i></div>
+                    <h3>三相电 · 相量与故障</h3>
+                    <p>调节 A/B/C 三相负载，实时查看相电流、中性线电流、相量图与波形；注入断零、缺相、相序反转，理解中性点漂移导致轻载相过压的危险，并完成三相负载均衡任务。</p>
+                </article>
+                <article class="elv-info-card">
+                    <div class="elv-info-icon" data-tone="emerald"><i class="fa-solid fa-network-wired"></i></div>
+                    <h3>网工 · T568B 打线与 PoE</h3>
+                    <p>按 T568B 线序逐针压接水晶头，用虚拟测线仪检查开路、错线、线对反接与 A/B 交叉；计算 802.3af/at/bt 的 PoE 总预算、100m 信道限制与线缆压降。</p>
+                </article>
+                <article class="elv-info-card">
+                    <div class="elv-info-icon" data-tone="violet"><i class="fa-solid fa-server"></i></div>
+                    <h3>机柜 · 上架与风热模拟</h3>
+                    <p>按型号上架设备，调整负载、风机、门板与冷热通道条件，查看各 U 位的风向、温度和回流。布局评分另行检查承重、供电和扩展空间。</p>
+                </article>
+                <article class="elv-info-card">
+                    <div class="elv-info-icon" data-tone="rose"><i class="fa-solid fa-plug"></i></div>
+                    <h3>PDU · 单相与三相负载</h3>
+                    <p>在 16A/32A 单相与 32A 三相 PDU 上逐口开关设备，实时查看每相电流、负载率与中性线电流；体验 80% 连续负载约束、C13 10A 出口限制、过载跳闸与相平衡调整。</p>
+                </article>
+                <article class="elv-info-card">
+                    <div class="elv-info-icon" data-tone="blue"><i class="fa-solid fa-battery-full"></i></div>
+                    <h3>UPS 与电池组 · 续航与换电</h3>
+                    <p>配置 12V/12.8V 电池块的串联与并联，结合 Peukert 系数、放电深度、温度与老化估算续航并绘制放电曲线；完成续航达标、市电中断负载削减与旁路安全换电演练。</p>
+                </article>
+                <article class="elv-info-card">
+                    <div class="elv-info-icon" data-tone="cyan"><i class="fa-solid fa-diagram-project"></i></div>
+                    <h3>自由搭建 · 拖放元件与连线</h3>
+                    <p>在画布上手动放置直流/交流电源、电阻、灯泡、开关、保险丝、电感、电容与电压/电流表，从端子拖出导线任意连接；矩阵求解实时更新每个节点的电压、电流与功率，保险丝过流自动熔断，支持预设电路与一键清空。</p>
+                </article>
+                <article class="elv-info-card elv-info-card-safety">
+                    <div class="elv-info-icon" data-tone="red"><i class="fa-solid fa-triangle-exclamation"></i></div>
+                    <h3>安全操作闭环与模型边界</h3>
+                    <p>真实作业必须遵循“停电 → 验电 → 挂牌上锁 → 作业 → 复电 → 测试”。本工具采用简化物理模型（见各模块“说明”与下方假设），仅用于学习、演练与方案预演，不能替代现行规范、持证作业与正式设计计算。</p>
+                </article>
+            </div>
+        </section>
+
+        <section class="elv-info-section elv-info-two-col" aria-label="操作流程与模型假设">
+            <div class="elv-info-panel">
+                <h2><i class="fa-solid fa-shield-halved"></i>通用安全操作顺序</h2>
+                <ol class="elv-steps-list">
+                    <li><strong>识别与隔离</strong>：确认回路与负载，断开上级电源；必要时切换至旁路或备用回路。</li>
+                    <li><strong>挂牌上锁（LOTO）</strong>：锁定隔离开关并悬挂“禁止合闸”标识，防止他人误送电。</li>
+                    <li><strong>验电</strong>：用合格验电器/万用表在作业点验证 L-N、L-PE 均无电压；必要时放电并接地。</li>
+                    <li><strong>作业与复核</strong>：使用绝缘工具与 PPE，按规范接线、核对极性与相序，清理现场。</li>
+                    <li><strong>恢复送电与测试</strong>：拆除 LOTO，逐级合闸；按 RCD 试验按钮、带载测试并记录结果。</li>
+                </ol>
+            </div>
+            <div class="elv-info-panel">
+                <h2><i class="fa-solid fa-book-open"></i>模型假设与简化说明</h2>
+                <ul class="elv-assumption-list">
+                    <li>电路采用稳态集总参数与相量模型，不包含电弧、瞬态、谐波耦合、EMI 与接触电阻分布；导线电阻按 20℃ 铜/铝电阻率及温度系数计算。</li>
+                    <li>断路器按 B/C/D 脱扣带与近似热脱扣曲线建模；RCD 按额定剩余动作电流阈值与简化动作时间建模，不体现波形类型与老化。</li>
+                    <li>接地故障按单一回路/接地电阻估算接触电压；TT 系统必须依赖 RCD 切断故障，实际设计需按现行规范校验 <code>RA × IΔn ≤ 50V</code> 与回路阻抗。</li>
+                    <li>PDU 与机柜的 80% 连续负载规则属于常见工程/厂商标配，并非所有规范的强制条款；C13 插座额定 10A，需同时校核。</li>
+                    <li>电池续航采用 Peukert 修正与恒定功率负载逐步积分，等效串联内阻、温度与老化衰减；未模拟电芯不一致、BMS 动作与真实恒功率瓦时表。</li>
+                    <li>PoE 线损按 53V PSE、24/23AWG 铜导体电阻与 100m 信道估算；设备 Class 功率取标准上限，实际以设备与交换机规格书为准。</li>
+                </ul>
+            </div>
+        </section>
+
+        <section class="elv-info-section" aria-label="常见问题">
+            <div class="elv-info-head">
+                <span class="elv-pill elv-pill-accent"><i class="fa-regular fa-circle-question"></i>常见问题</span>
+                <h2>关于弱电仿真器的使用与准确性</h2>
+            </div>
+            <div class="elv-faq-grid">
+                <details class="elv-faq" open>
+                    <summary>这个弱电仿真器收费吗？会上传我的数据吗？</summary>
+                    <p>完全免费，无需登录。所有电路求解、续航积分、机柜布局与任务评分都在浏览器本机完成，不会上传到服务器；模型通过 Rust WASM 在本地运行，加载失败时自动回退到 JavaScript。</p>
+                </details>
+                <details class="elv-faq">
+                    <summary>仿真结果能直接用于真实配电设计或带电作业吗？</summary>
+                    <p>不能。它面向学习和操作演练，对保护器、电池、热流与线损做了简化。真实工程必须依据现行 GB/IEC 规范、项目图纸、设备规格书及持证安全操作规程。</p>
+                </details>
+                <details class="elv-faq">
+                    <summary>支持哪些弱电与低压仿真内容？</summary>
+                    <p>覆盖低压电工配电箱与 LOTO 验电、交直流电路与整流滤波、三相电不平衡/断零/缺相、T568 打线与 PoE、42U 机柜规划、单/三相 PDU、UPS 与电池组续航换电，以及可手动放置元件与导线的自由搭建模式。</p>
+                </details>
+                <details class="elv-faq">
+                    <summary>为什么断零会让轻载相电压升高？</summary>
+                    <p>星形负载的中性线一旦断开，中性点电位由三相负载阻抗分压决定；负载越轻的一相压降越小、承受电压越高，极端情况下可接近 380V 线电压，烧毁 220V 设备。你可以在“三相电”模块中亲手复现。</p>
+                </details>
+                <details class="elv-faq">
+                    <summary>自由模式怎么放置元件和添加连线？</summary>
+                    <p>切换到“自由搭建”模块并选择直流或交流模式：点击或拖动左侧元件卡片放入画布；在元件两端的端子圆点上按住并拖到另一端子即可添加导线，拖动元件可移动位置，选中后可修改参数、更换保险丝或删除。电压表、电流表、灯泡亮度与熔断状态会随矩阵求解实时更新。</p>
+                </details>
+            </div>
+        </section>
+                </div>
+            </div>
+        </dialog>
+</div>

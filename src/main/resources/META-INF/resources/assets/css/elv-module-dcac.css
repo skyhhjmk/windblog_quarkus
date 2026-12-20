@@ -1,0 +1,462 @@
+/*
+ * ELV Lab — AC/DC module styles (交直流 · 直流配电、示波器与整流滤波).
+ * Scoped to .elv-dcac-root; every custom class is prefixed elv-dcac-.
+ * Schematic and oscilloscope surfaces always use the dark bench palette (#050b16).
+ */
+.elv-dcac-root {
+    --elv-dcac-live: #f59e0b;
+    --elv-dcac-dead: #64748b;
+    --elv-dcac-danger: #ef4444;
+    --elv-dcac-warn: #f59e0b;
+    --elv-dcac-ok: #10b981;
+    --elv-dcac-v: #38bdf8;
+    --elv-dcac-i: #f59e0b;
+    --elv-dcac-out: #f59e0b;
+    --elv-dcac-in: #64748b;
+    --elv-dcac-line: var(--border, #334155);
+    --elv-dcac-card: var(--card-bg, #111827);
+    --elv-dcac-input: var(--input-bg, #0f172a);
+    --elv-dcac-main: var(--text-main, #f8fafc);
+    --elv-dcac-body: var(--text-body, #cbd5e1);
+    --elv-dcac-meta: var(--text-meta, #94a3b8);
+    --elv-dcac-accent: var(--accent, #38bdf8);
+    --elv-dcac-accent-fg: var(--accent-foreground, #0b1220);
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    min-width: 0;
+}
+/* ---------------------------------------------------------------------- */
+/* Layout                                                                  */
+/* ---------------------------------------------------------------------- */
+.elv-dcac-top-left {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    min-width: 0;
+}
+.elv-dcac-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.6rem;
+    align-items: start;
+    min-width: 0;
+}
+@media (min-width: 1280px) {
+    .elv-dcac-grid {
+        grid-template-columns: minmax(0, 1fr) calc((var(--elv-ctl-w, 300px) + 20px) / var(--elv-zoom, 1));
+    }
+}
+.elv-dcac-stage,
+.elv-dcac-side {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    min-width: 0;
+}
+.elv-dcac-svg-wrap {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    border-radius: 12px;
+    background: #050b16;
+}
+.elv-dcac-scope-host {
+    min-width: 0;
+}
+.elv-dcac-readout,
+.elv-dcac-warnings {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    min-width: 0;
+}
+.elv-dcac-warnings .elv-btn {
+    align-self: flex-start;
+}
+.elv-dcac-kv-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 0 0.9rem;
+}
+.elv-dcac-kv-grid .elv-kv {
+    padding: 0.28rem 0;
+}
+/* ---------------------------------------------------------------------- */
+/* DC branch controls & table                                              */
+/* ---------------------------------------------------------------------- */
+.elv-dcac-len {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.4rem;
+    min-width: 0;
+}
+.elv-dcac-len > .elv-field {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+.elv-dcac-len-num {
+    display: flex;
+    align-items: center;
+    gap: 0.2rem;
+    flex: 0 0 auto;
+    font-family: var(--elv-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+    font-size: 0.62rem;
+    color: var(--elv-dcac-meta);
+}
+.elv-input.elv-dcac-num {
+    width: 4rem;
+    padding: 0.32rem 0.3rem;
+    text-align: center;
+    font-size: 0.66rem;
+    font-variant-numeric: tabular-nums;
+}
+.elv-dcac-table-host {
+    min-width: 0;
+}
+.elv-dcac-table {
+    min-width: 680px;
+}
+.elv-dcac-branch-name {
+    display: inline-flex;
+    flex-direction: column;
+    gap: 0.08rem;
+    white-space: nowrap;
+    color: var(--elv-dcac-main);
+    font-weight: 600;
+}
+.elv-dcac-branch-name small {
+    color: var(--elv-dcac-meta);
+    font-size: 0.56rem;
+    font-weight: 400;
+}
+.elv-dcac-table td {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+/* ---------------------------------------------------------------------- */
+/* Schematic legend                                                        */
+/* ---------------------------------------------------------------------- */
+.elv-dcac-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.85rem;
+    font-family: var(--elv-mono, ui-monospace, monospace);
+    font-size: 0.62rem;
+    color: var(--elv-dcac-meta);
+}
+.elv-dcac-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.32rem;
+}
+.elv-dcac-swatch {
+    display: inline-block;
+    width: 1.1rem;
+    height: 0;
+    border-top: 2px solid var(--elv-dcac-live);
+    border-radius: 2px;
+}
+.elv-dcac-swatch[data-kind="dead"] {
+    border-top-color: var(--elv-dcac-dead);
+    border-top-style: dashed;
+}
+.elv-dcac-swatch[data-kind="danger"] {
+    border-top-color: var(--elv-dcac-danger);
+}
+/* ---------------------------------------------------------------------- */
+/* Dark schematic SVG (#050b16)                                            */
+/* ---------------------------------------------------------------------- */
+.elv-dcac-schematic {
+    display: block;
+    width: 100%;
+    min-width: 680px;
+    height: auto;
+    font-family: var(--elv-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+    user-select: none;
+    -webkit-user-select: none;
+}
+.elv-dcac-sheet {
+    fill: #050b16;
+    stroke: rgba(148, 163, 184, 0.16);
+    stroke-width: 1;
+}
+.elv-dcac-source,
+.elv-dcac-load {
+    fill: #0b1526;
+    stroke: #334155;
+    stroke-width: 1.5;
+}
+.elv-dcac-source[data-polarity="reverse"] {
+    stroke: var(--elv-dcac-danger);
+    fill: rgba(239, 68, 68, 0.08);
+}
+.elv-dcac-load[data-state="live"] {
+    stroke: var(--elv-dcac-live);
+}
+.elv-dcac-load[data-state="danger"] {
+    stroke: var(--elv-dcac-danger);
+    fill: rgba(239, 68, 68, 0.08);
+}
+.elv-dcac-load[data-state="blown"] {
+    stroke: var(--elv-dcac-danger);
+    stroke-dasharray: 4 3;
+    fill: rgba(239, 68, 68, 0.1);
+}
+.elv-dcac-load[data-state="dead"] {
+    stroke: #475569;
+}
+.elv-dcac-wire {
+    fill: none;
+    stroke: var(--elv-dcac-dead);
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.elv-dcac-wire[data-state="live"] {
+    stroke: var(--elv-dcac-live);
+}
+.elv-dcac-wire[data-state="danger"] {
+    stroke: var(--elv-dcac-danger);
+}
+.elv-dcac-wire[data-state="dead"] {
+    stroke: var(--elv-dcac-dead);
+    stroke-dasharray: 5 4;
+    opacity: 0.8;
+}
+.elv-dcac-rail {
+    stroke-width: 2.8;
+}
+.elv-dcac-contact {
+    fill: #050b16;
+    stroke: var(--elv-dcac-dead);
+    stroke-width: 1.6;
+}
+.elv-dcac-contact[data-state="live"] {
+    stroke: var(--elv-dcac-live);
+}
+.elv-dcac-contact[data-state="danger"] {
+    stroke: var(--elv-dcac-danger);
+}
+.elv-dcac-fuse {
+    fill: #050b16;
+    stroke: var(--elv-dcac-dead);
+    stroke-width: 1.8;
+}
+.elv-dcac-fuse[data-state="live"] {
+    stroke: var(--elv-dcac-live);
+}
+.elv-dcac-fuse[data-state="danger"],
+.elv-dcac-fuse[data-state="blown"] {
+    stroke: var(--elv-dcac-danger);
+    fill: rgba(239, 68, 68, 0.16);
+}
+.elv-dcac-fuse-x {
+    stroke: var(--elv-dcac-danger);
+    stroke-width: 2.4;
+    stroke-linecap: round;
+}
+.elv-dcac-lamp {
+    fill: #475569;
+    stroke: none;
+}
+.elv-dcac-lamp[data-state="ok"] { fill: var(--elv-dcac-ok); }
+.elv-dcac-lamp[data-state="warn"] { fill: var(--elv-dcac-warn); }
+.elv-dcac-lamp[data-state="danger"] { fill: var(--elv-dcac-danger); }
+.elv-dcac-lamp[data-state="off"] { fill: #475569; }
+.elv-dcac-wire-label {
+    paint-order: stroke;
+    stroke: #050b16;
+    stroke-width: 3px;
+    stroke-linejoin: round;
+}
+/* Fixed light-on-dark text palette for schematic & scope */
+.elv-dcac-t-main { fill: #e2e8f0; }
+.elv-dcac-t-body { fill: #cbd5e1; }
+.elv-dcac-t-meta { fill: #94a3b8; }
+.elv-dcac-t-live { fill: #fbbf24; }
+.elv-dcac-t-v { fill: var(--elv-dcac-v); }
+.elv-dcac-t-i { fill: var(--elv-dcac-i); }
+.elv-dcac-t-danger { fill: #f87171; }
+.elv-dcac-t-warn { fill: #fbbf24; }
+.elv-dcac-t-ok { fill: #34d399; }
+/* ---------------------------------------------------------------------- */
+/* Oscilloscope (.elv-scope overrides)                                     */
+/* ---------------------------------------------------------------------- */
+.elv-dcac-scope {
+    background: #050b16;
+    border-color: rgba(148, 163, 184, 0.24);
+    box-shadow: inset 0 0 44px rgba(245, 158, 11, 0.05);
+}
+.elv-dcac-scope .elv-scope-head {
+    color: #94a3b8;
+}
+.elv-dcac-scope .elv-scope-title {
+    color: #e2e8f0;
+}
+.elv-dcac-scope .elv-scope-foot {
+    justify-content: flex-start;
+    gap: 0.3rem 0.85rem;
+    color: #94a3b8;
+}
+.elv-dcac-scope .elv-scope-foot strong {
+    color: #e2e8f0;
+}
+.elv-dcac-scope-meta {
+    font-size: 0.62rem;
+    color: #94a3b8;
+    font-variant-numeric: tabular-nums;
+}
+.elv-dcac-scope-body {
+    overflow-x: auto;
+    scrollbar-width: thin;
+    background: #050b16;
+}
+.elv-dcac-scope-svg {
+    display: block;
+    width: 100%;
+    min-width: 560px;
+    height: auto;
+    background: #050b16;
+    font-family: var(--elv-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+    user-select: none;
+    -webkit-user-select: none;
+}
+.elv-dcac-scope-frame {
+    fill: #07111f;
+    stroke: #1e3a52;
+    stroke-width: 1;
+}
+.elv-dcac-scope-grid {
+    stroke: #16283e;
+    stroke-width: 1;
+}
+.elv-dcac-zero {
+    stroke: #334b66;
+    stroke-width: 1.3;
+}
+.elv-dcac-trace {
+    fill: none;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.elv-dcac-trace-v { stroke: var(--elv-dcac-v); }
+.elv-dcac-trace-i { stroke: var(--elv-dcac-i); }
+.elv-dcac-trace-in {
+    stroke: var(--elv-dcac-in);
+    stroke-width: 1.5;
+    stroke-dasharray: 5 3;
+    opacity: 0.85;
+}
+.elv-dcac-trace-out {
+    stroke: var(--elv-dcac-out);
+    stroke-width: 2.2;
+}
+.elv-dcac-scope-foot .elv-scope-legend {
+    gap: 0.3rem;
+}
+.elv-dcac-swatch-line {
+    display: inline-block;
+    width: 1.1rem;
+    height: 0;
+    border-top: 2.5px solid var(--elv-dcac-v);
+    border-radius: 2px;
+    vertical-align: middle;
+}
+.elv-dcac-swatch-line[data-ch="i"],
+.elv-dcac-swatch-line[data-ch="out"] {
+    border-top-color: var(--elv-dcac-out);
+}
+.elv-dcac-swatch-line[data-ch="in"] {
+    border-top-color: var(--elv-dcac-in);
+    border-top-style: dashed;
+}
+/* ---------------------------------------------------------------------- */
+/* Responsive (390px phones)                                               */
+/* ---------------------------------------------------------------------- */
+@media (max-width: 520px) {
+    .elv-dcac-top-left {
+        width: 100%;
+    }
+    .elv-dcac-top-left .elv-seg {
+        width: 100%;
+    }
+    .elv-dcac-top-left .elv-seg-btn {
+        flex: 1 1 auto;
+        justify-content: center;
+        padding-left: 0.45rem;
+        padding-right: 0.45rem;
+    }
+    .elv-dcac-kv-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .elv-dcac-legend {
+        gap: 0.3rem 0.6rem;
+        font-size: 0.58rem;
+    }
+    .elv-dcac-scope .elv-scope-foot {
+        gap: 0.28rem 0.6rem;
+    }
+}
+
+/* Interactive schematic hotspots */
+.elv-dcac-svg-hit {
+    fill: transparent;
+    cursor: pointer;
+    outline: none;
+}
+
+.elv-dcac-svg-hit:hover {
+    fill: rgba(56, 189, 248, 0.08);
+    stroke: rgba(56, 189, 248, 0.55);
+    stroke-width: 1.2;
+}
+
+.elv-dcac-svg-hit:focus-visible {
+    fill: rgba(56, 189, 248, 0.12);
+    stroke: #38bdf8;
+    stroke-width: 1.6;
+}
+
+/* Interactive oscilloscope cursor */
+.elv-dcac-scope-interactive {
+    cursor: crosshair;
+    outline: none;
+}
+
+.elv-dcac-scope-interactive:focus-visible {
+    stroke: #38bdf8;
+    stroke-width: 1.5;
+}
+
+.elv-dcac-scope-cursor-line {
+    stroke: rgba(226, 232, 240, 0.55);
+    stroke-width: 1;
+    stroke-dasharray: 3 3;
+}
+
+.elv-dcac-scope-cursor-dot {
+    stroke: #050b16;
+    stroke-width: 1.4;
+}
+
+.elv-dcac-scope-cursor-dot[data-ch="v"] { fill: #fbbf24; }
+.elv-dcac-scope-cursor-dot[data-ch="i"] { fill: #38bdf8; }
+.elv-dcac-scope-cursor-dot[data-ch="in"] { fill: #94a3b8; }
+.elv-dcac-scope-cursor-dot[data-ch="out"] { fill: #34d399; }
+
+.elv-dcac-scope-tip-bg {
+    fill: rgba(8, 15, 30, 0.92);
+    stroke: rgba(56, 189, 248, 0.45);
+    stroke-width: 1;
+}
+
+.elv-dcac-scope-tip-text {
+    fill: #f1f5f9;
+    font-size: 9px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}

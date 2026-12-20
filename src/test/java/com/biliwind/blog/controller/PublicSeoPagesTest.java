@@ -344,6 +344,7 @@ class PublicSeoPagesTest {
                 "/tools/hash",
                 "/tools/json-diff",
                 "/tools/serial",
+                "/tools/elv-simulator",
                 "/zh-cn/terms",
                 "/zh-cn/privacy",
                 "/link",

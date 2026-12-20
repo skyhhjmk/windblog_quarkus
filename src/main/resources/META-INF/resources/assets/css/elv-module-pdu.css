@@ -1,0 +1,823 @@
+/*
+ * ELV Lab — PDU module styles.
+ * All custom classes are prefixed with `elv-pdu-`; shared tokens come from
+ * the page theme (var(--card-bg), var(--border), var(--text-main), ...).
+ */
+
+.elv-pdu-root {
+    --pdu-card: var(--card-bg, var(--elv-card, #111827));
+    --pdu-text: var(--text-main, var(--elv-main, #f8fafc));
+    --pdu-body: var(--text-body, var(--elv-body, #cbd5e1));
+    --pdu-meta: var(--text-meta, var(--elv-meta, #94a3b8));
+    --pdu-input: var(--input-bg, var(--elv-input, #0f172a));
+    --pdu-border: var(--border, var(--elv-border, rgba(148, 163, 184, 0.25)));
+    --pdu-accent: var(--accent, var(--elv-accent, #38bdf8));
+    --pdu-accent-fg: var(--accent-foreground, var(--elv-accent-fg, #ffffff));
+    --pdu-mono: var(--font-mono, var(--elv-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace));
+    --elv-pdu-l1: #f59e0b;
+    --elv-pdu-l2: #22d3ee;
+    --elv-pdu-l3: #a78bfa;
+    --elv-pdu-single: #94a3b8;
+    --elv-pdu-l1-soft: rgba(245, 158, 11, 0.14);
+    --elv-pdu-l2-soft: rgba(34, 211, 238, 0.12);
+    --elv-pdu-l3-soft: rgba(167, 139, 250, 0.14);
+    --elv-pdu-single-soft: rgba(148, 163, 184, 0.12);
+    --elv-pdu-l1-line: rgba(245, 158, 11, 0.48);
+    --elv-pdu-l2-line: rgba(34, 211, 238, 0.42);
+    --elv-pdu-l3-line: rgba(167, 139, 250, 0.46);
+    --elv-pdu-single-line: rgba(148, 163, 184, 0.4);
+    --elv-pdu-l1-text: #fbbf24;
+    --elv-pdu-l2-text: #67e8f9;
+    --elv-pdu-l3-text: #c4b5fd;
+    --elv-pdu-single-text: #cbd5e1;
+    --elv-pdu-ok: #10b981;
+    --elv-pdu-ok-soft: rgba(16, 185, 129, 0.14);
+    --elv-pdu-ok-line: rgba(16, 185, 129, 0.42);
+    --elv-pdu-ok-text: #6ee7b7;
+    --elv-pdu-warn: #f59e0b;
+    --elv-pdu-warn-soft: rgba(245, 158, 11, 0.14);
+    --elv-pdu-warn-line: rgba(245, 158, 11, 0.42);
+    --elv-pdu-warn-text: #fbbf24;
+    --elv-pdu-danger: #ef4444;
+    --elv-pdu-danger-soft: rgba(239, 68, 68, 0.14);
+    --elv-pdu-danger-line: rgba(239, 68, 68, 0.42);
+    --elv-pdu-danger-text: #fca5a5;
+    min-width: 0;
+}
+
+html.light .elv-pdu-root {
+    --elv-pdu-l1: #b45309;
+    --elv-pdu-l2: #0e7490;
+    --elv-pdu-l3: #6d28d9;
+    --elv-pdu-single: #64748b;
+    --elv-pdu-l1-soft: rgba(180, 83, 9, 0.1);
+    --elv-pdu-l2-soft: rgba(14, 116, 144, 0.1);
+    --elv-pdu-l3-soft: rgba(109, 40, 217, 0.1);
+    --elv-pdu-single-soft: rgba(100, 116, 139, 0.1);
+    --elv-pdu-l1-line: rgba(180, 83, 9, 0.42);
+    --elv-pdu-l2-line: rgba(14, 116, 144, 0.42);
+    --elv-pdu-l3-line: rgba(109, 40, 217, 0.42);
+    --elv-pdu-single-line: rgba(100, 116, 139, 0.42);
+    --elv-pdu-l1-text: #92400e;
+    --elv-pdu-l2-text: #0e7490;
+    --elv-pdu-l3-text: #5b21b6;
+    --elv-pdu-single-text: #475569;
+    --elv-pdu-ok-text: #047857;
+    --elv-pdu-warn-text: #b45309;
+    --elv-pdu-danger-text: #b91c1c;
+}
+
+.elv-pdu-root [data-phase="0"] {
+    --pdu-phase: var(--elv-pdu-l1);
+    --pdu-phase-soft: var(--elv-pdu-l1-soft);
+    --pdu-phase-line: var(--elv-pdu-l1-line);
+    --pdu-phase-text: var(--elv-pdu-l1-text);
+}
+
+.elv-pdu-root [data-phase="1"] {
+    --pdu-phase: var(--elv-pdu-l2);
+    --pdu-phase-soft: var(--elv-pdu-l2-soft);
+    --pdu-phase-line: var(--elv-pdu-l2-line);
+    --pdu-phase-text: var(--elv-pdu-l2-text);
+}
+
+.elv-pdu-root [data-phase="2"] {
+    --pdu-phase: var(--elv-pdu-l3);
+    --pdu-phase-soft: var(--elv-pdu-l3-soft);
+    --pdu-phase-line: var(--elv-pdu-l3-line);
+    --pdu-phase-text: var(--elv-pdu-l3-text);
+}
+
+.elv-pdu-root [data-phase="single"] {
+    --pdu-phase: var(--elv-pdu-single);
+    --pdu-phase-soft: var(--elv-pdu-single-soft);
+    --pdu-phase-line: var(--elv-pdu-single-line);
+    --pdu-phase-text: var(--elv-pdu-single-text);
+}
+
+/* ---------------------------------------------------------------------- */
+/* Head / toolbar                                                          */
+/* ---------------------------------------------------------------------- */
+
+.elv-pdu-head {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    min-width: 0;
+}
+
+.elv-pdu-top {
+    align-items: center;
+    gap: 0.45rem;
+    min-width: 0;
+}
+
+.elv-pdu-top-actions {
+    margin-left: auto;
+    justify-content: flex-end;
+}
+
+.elv-pdu-tip {
+    min-width: 0;
+}
+
+.elv-pdu-tip .elv-callout {
+    font-size: 0.68rem;
+    line-height: 1.5;
+}
+
+.elv-pdu-tip .elv-callout > div {
+    min-width: 0;
+}
+
+/* ---------------------------------------------------------------------- */
+/* Phase load summary                                                      */
+/* ---------------------------------------------------------------------- */
+
+.elv-pdu-summary {
+    gap: 0.55rem;
+    min-width: 0;
+}
+
+.elv-pdu-phase-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-width: 0;
+}
+
+.elv-pdu-phase-row {
+    border: 1px solid var(--pdu-border);
+    border-left: 3px solid var(--pdu-phase, var(--pdu-meta));
+    border-radius: 10px;
+    padding: 0.45rem 0.55rem 0.4rem;
+    background: color-mix(in srgb, var(--pdu-input) 42%, transparent);
+    display: flex;
+    flex-direction: column;
+    gap: 0.32rem;
+    min-width: 0;
+}
+
+.elv-pdu-phase-row[data-tone="warn"] {
+    background: color-mix(in srgb, var(--elv-pdu-warn-soft) 55%, color-mix(in srgb, var(--pdu-input) 36%, transparent));
+}
+
+.elv-pdu-phase-row[data-tone="danger"] {
+    background: color-mix(in srgb, var(--elv-pdu-danger-soft) 60%, color-mix(in srgb, var(--pdu-input) 32%, transparent));
+    border-color: var(--elv-pdu-danger-line);
+}
+
+.elv-pdu-phase-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.5rem;
+    min-width: 0;
+}
+
+.elv-pdu-phase-tag {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.1rem;
+    padding: 0.12rem 0.38rem;
+    border-radius: 6px;
+    border: 1px solid var(--pdu-phase-line, var(--pdu-border));
+    background: var(--pdu-phase-soft, transparent);
+    color: var(--pdu-phase-text, var(--pdu-text));
+    font-family: var(--pdu-mono);
+    font-size: 0.64rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    line-height: 1.35;
+    white-space: nowrap;
+    flex: 0 0 auto;
+}
+
+.elv-pdu-phase-read {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.12rem 0.4rem;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.elv-pdu-phase-amps {
+    font-family: var(--pdu-mono);
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--pdu-text);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.elv-pdu-phase-watts {
+    font-family: var(--pdu-mono);
+    font-size: 0.58rem;
+    color: var(--pdu-meta);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.elv-pdu-phase-pct {
+    font-family: var(--pdu-mono);
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--pdu-text);
+    font-variant-numeric: tabular-nums;
+    min-width: 3.2rem;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.elv-pdu-phase-row[data-tone="warn"] .elv-pdu-phase-pct {
+    color: var(--elv-pdu-warn-text);
+}
+
+.elv-pdu-phase-row[data-tone="danger"] .elv-pdu-phase-pct {
+    color: var(--elv-pdu-danger-text);
+}
+
+.elv-pdu-bar-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    min-width: 0;
+}
+
+.elv-pdu-bar {
+    position: relative;
+    height: 11px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--pdu-meta) 20%, transparent);
+    margin-top: 3px;
+}
+
+.elv-pdu-bar-fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    border-radius: 999px;
+    background: var(--elv-pdu-ok);
+    transition: width 0.2s ease;
+}
+
+.elv-pdu-bar-fill[data-tone="warn"] {
+    background: var(--elv-pdu-warn);
+}
+
+.elv-pdu-bar-fill[data-tone="danger"] {
+    background: var(--elv-pdu-danger);
+}
+
+.elv-pdu-bar-mark {
+    position: absolute;
+    top: -3px;
+    bottom: -3px;
+    width: 2px;
+    pointer-events: none;
+}
+
+.elv-pdu-bar-mark[data-at="80"] {
+    left: 80%;
+    background: repeating-linear-gradient(180deg, var(--pdu-text) 0 3px, transparent 3px 5px);
+    opacity: 0.75;
+}
+
+.elv-pdu-bar-mark[data-at="100"] {
+    right: 0;
+    background: var(--pdu-text);
+    opacity: 0.55;
+    border-radius: 1px;
+}
+
+.elv-pdu-bar-axis {
+    position: relative;
+    height: 0.9rem;
+    font-family: var(--pdu-mono);
+    font-size: 0.52rem;
+    color: var(--pdu-meta);
+    font-variant-numeric: tabular-nums;
+}
+
+.elv-pdu-bar-axis span {
+    position: absolute;
+    top: 0;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.elv-pdu-bar-axis span:first-child {
+    left: 0;
+}
+
+.elv-pdu-scale-80 {
+    left: 80%;
+    transform: translateX(-50%);
+}
+
+.elv-pdu-scale-100 {
+    right: 0;
+}
+
+.elv-pdu-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+    gap: 0.35rem;
+    min-width: 0;
+}
+
+.elv-pdu-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 0.12rem;
+    padding: 0.38rem 0.45rem;
+    border: 1px solid var(--pdu-border);
+    border-radius: 9px;
+    background: color-mix(in srgb, var(--pdu-input) 38%, transparent);
+    min-width: 0;
+}
+
+.elv-pdu-stat-label {
+    font-family: var(--pdu-mono);
+    font-size: 0.56rem;
+    color: var(--pdu-meta);
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.elv-pdu-stat-value {
+    font-family: var(--pdu-mono);
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: var(--pdu-text);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.elv-pdu-stat[data-tone="warn"] {
+    border-color: var(--elv-pdu-warn-line);
+    background: var(--elv-pdu-warn-soft);
+}
+
+.elv-pdu-stat[data-tone="warn"] .elv-pdu-stat-value {
+    color: var(--elv-pdu-warn-text);
+}
+
+/* ---------------------------------------------------------------------- */
+/* Warnings / violations                                                   */
+/* ---------------------------------------------------------------------- */
+
+.elv-pdu-warnings {
+    gap: 0.45rem;
+    min-width: 0;
+}
+
+.elv-pdu-warnings .elv-callout {
+    font-size: 0.68rem;
+    line-height: 1.5;
+}
+
+.elv-pdu-warnings .elv-callout > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.elv-pdu-warnings .elv-callout strong {
+    font-family: var(--pdu-mono);
+    font-size: 0.62rem;
+    letter-spacing: 0.01em;
+}
+
+.elv-pdu-violation-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.elv-pdu-violation-body strong {
+    color: var(--elv-pdu-danger-text);
+    font-family: var(--pdu-mono);
+    font-size: 0.7rem;
+}
+
+.elv-pdu-violation-body p {
+    margin: 0;
+    font-size: 0.68rem;
+    line-height: 1.5;
+    color: var(--pdu-body);
+    overflow-wrap: anywhere;
+}
+
+.elv-pdu-violation-body .elv-btn {
+    align-self: flex-start;
+    margin-top: 0.15rem;
+}
+
+/* ---------------------------------------------------------------------- */
+/* PDU strip / outlet cards                                                */
+/* ---------------------------------------------------------------------- */
+
+.elv-pdu-strip {
+    gap: 0.45rem;
+    min-width: 0;
+}
+
+.elv-pdu-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem 0.6rem;
+    font-family: var(--pdu-mono);
+    font-size: 0.6rem;
+    color: var(--pdu-meta);
+    line-height: 1.4;
+}
+
+.elv-pdu-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.28rem;
+    color: var(--pdu-phase-text, var(--pdu-body));
+    font-weight: 700;
+}
+
+.elv-pdu-legend-dot {
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 3px;
+    background: var(--pdu-phase, var(--pdu-meta));
+    flex: 0 0 auto;
+}
+
+.elv-pdu-legend-note {
+    color: var(--pdu-meta);
+}
+
+.elv-pdu-outlets {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(142px, 1fr));
+    gap: 0.45rem;
+    min-width: 0;
+}
+
+.elv-pdu-outlet {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.36rem;
+    padding: 0.45rem 0.45rem 0.42rem;
+    border: 1px solid var(--pdu-border);
+    border-top: 3px solid var(--pdu-phase, var(--pdu-border));
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--pdu-input) 48%, var(--pdu-card));
+    min-width: 0;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.elv-pdu-outlet[data-state="on"] {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pdu-phase, var(--pdu-accent)) 14%, transparent);
+}
+
+.elv-pdu-outlet[data-state="off"] {
+    background: color-mix(in srgb, var(--pdu-input) 30%, transparent);
+    border-top-color: color-mix(in srgb, var(--pdu-meta) 45%, transparent);
+}
+
+.elv-pdu-outlet[data-state="off"] .elv-pdu-device-name,
+.elv-pdu-outlet[data-state="off"] .elv-pdu-device-sub,
+.elv-pdu-outlet[data-state="off"] .elv-pdu-outlet-amps,
+.elv-pdu-outlet[data-state="off"] .elv-pdu-outlet-va {
+    color: var(--pdu-meta);
+}
+
+.elv-pdu-outlet[data-state="off"] .elv-pdu-socket-face {
+    color: var(--pdu-meta);
+    opacity: 0.55;
+    background: transparent;
+}
+
+.elv-pdu-outlet[data-warn="true"] {
+    border-color: var(--elv-pdu-danger);
+    border-top-color: var(--elv-pdu-danger);
+    box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.35);
+}
+
+.elv-pdu-outlet-top {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-width: 0;
+}
+
+.elv-pdu-outlet-id {
+    font-family: var(--pdu-mono);
+    font-size: 0.62rem;
+    font-weight: 700;
+    color: var(--pdu-meta);
+    letter-spacing: 0.02em;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.elv-pdu-outlet[data-state="on"] .elv-pdu-outlet-id {
+    color: var(--pdu-phase-text, var(--pdu-text));
+}
+
+.elv-pdu-socket-face {
+    position: relative;
+    width: 26px;
+    height: 22px;
+    flex: 0 0 auto;
+    border-radius: 6px;
+    border: 1px solid currentColor;
+    color: var(--pdu-phase, var(--pdu-meta));
+    background: var(--pdu-phase-soft, transparent);
+}
+
+.elv-pdu-socket-face::before {
+    content: '';
+    position: absolute;
+    top: 5px;
+    left: 7px;
+    width: 3px;
+    height: 6px;
+    border-radius: 1px;
+    background: currentColor;
+    box-shadow: 8px 0 0 currentColor;
+}
+
+.elv-pdu-socket-face::after {
+    content: '';
+    position: absolute;
+    bottom: 3px;
+    left: 50%;
+    width: 5px;
+    height: 3px;
+    border-radius: 0 0 3px 3px;
+    transform: translateX(-50%);
+    background: currentColor;
+    opacity: 0.85;
+}
+
+.elv-pdu-power {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.28rem;
+    margin-left: auto;
+    padding: 0.22rem 0.42rem;
+    border-radius: 7px;
+    border: 1px solid var(--pdu-border);
+    background: color-mix(in srgb, var(--pdu-input) 70%, transparent);
+    color: var(--pdu-meta);
+    font-family: var(--pdu-mono);
+    font-size: 0.6rem;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+}
+
+.elv-pdu-power[data-on="true"] {
+    color: var(--elv-pdu-ok-text);
+    border-color: var(--elv-pdu-ok-line);
+    background: var(--elv-pdu-ok-soft);
+}
+
+.elv-pdu-power:hover:not(:disabled) {
+    border-color: var(--pdu-accent);
+    color: var(--pdu-accent);
+}
+
+.elv-pdu-power[data-on="true"]:hover:not(:disabled) {
+    border-color: var(--elv-pdu-ok);
+    color: var(--elv-pdu-ok-text);
+}
+
+.elv-pdu-power:disabled {
+    cursor: not-allowed;
+}
+
+#elvSimulatorApp .elv-pdu-root .elv-pdu-power[data-locked="true"][data-on="true"] {
+    opacity: 0.92;
+}
+
+#elvSimulatorApp .elv-pdu-root .elv-pdu-power[data-locked="true"][data-on="false"] {
+    opacity: 0.45;
+}
+
+.elv-pdu-device {
+    display: flex;
+    flex-direction: column;
+    gap: 0.18rem;
+    min-width: 0;
+}
+
+.elv-pdu-device-static {
+    min-height: 2.2rem;
+}
+
+.elv-pdu-device-name-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.28rem;
+    min-width: 0;
+}
+
+.elv-pdu-device-name {
+    font-family: var(--pdu-mono);
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--pdu-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.elv-pdu-device-sub {
+    font-family: var(--pdu-mono);
+    font-size: 0.54rem;
+    color: var(--pdu-meta);
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.elv-pdu-device-select {
+    width: 100%;
+    min-width: 0;
+    padding: 0.26rem 0.32rem;
+    font-size: 0.62rem;
+    border-radius: 7px;
+    text-overflow: ellipsis;
+}
+
+.elv-pdu-role {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.04rem 0.3rem;
+    border-radius: 999px;
+    border: 1px solid var(--pdu-border);
+    font-family: var(--pdu-mono);
+    font-size: 0.52rem;
+    line-height: 1.35;
+    white-space: nowrap;
+    flex: 0 0 auto;
+}
+
+.elv-pdu-role[data-role="critical"] {
+    color: var(--elv-pdu-warn-text);
+    border-color: var(--elv-pdu-warn-line);
+    background: var(--elv-pdu-warn-soft);
+}
+
+.elv-pdu-role[data-role="noncritical"] {
+    color: var(--pdu-meta);
+    background: color-mix(in srgb, var(--pdu-input) 55%, transparent);
+}
+
+.elv-pdu-outlet-read {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.3rem;
+    min-width: 0;
+    padding-top: 0.28rem;
+    border-top: 1px dashed color-mix(in srgb, var(--pdu-border) 72%, transparent);
+}
+
+.elv-pdu-outlet-amps {
+    font-family: var(--pdu-mono);
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: var(--pdu-text);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.15;
+    white-space: nowrap;
+}
+
+.elv-pdu-outlet-amps small {
+    font-size: 0.56rem;
+    font-weight: 600;
+    color: var(--pdu-meta);
+    margin-left: 0.08rem;
+}
+
+.elv-pdu-outlet-va {
+    font-family: var(--pdu-mono);
+    font-size: 0.55rem;
+    color: var(--pdu-meta);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.elv-pdu-outlet-foot {
+    display: flex;
+    align-items: center;
+    gap: 0.32rem;
+    min-width: 0;
+}
+
+.elv-pdu-outlet-foot-label {
+    font-family: var(--pdu-mono);
+    font-size: 0.56rem;
+    color: var(--pdu-meta);
+    flex: 0 0 auto;
+}
+
+.elv-pdu-root .elv-pdu-phase-select {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+    padding: 0.2rem 0.28rem;
+    font-size: 0.6rem;
+    font-weight: 700;
+    border-radius: 6px;
+    border-color: var(--pdu-phase-line, var(--pdu-border));
+    color: var(--pdu-phase-text, var(--pdu-text));
+    background: var(--pdu-phase-soft, var(--pdu-input));
+}
+
+.elv-pdu-root .elv-pdu-phase-select:hover:not(:disabled) {
+    border-color: var(--pdu-phase, var(--pdu-accent));
+}
+
+.elv-pdu-root .elv-pdu-phase-select:focus {
+    border-color: var(--pdu-phase, var(--pdu-accent));
+}
+
+.elv-pdu-phase-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.16rem 0.45rem;
+    border-radius: 6px;
+    border: 1px solid var(--pdu-phase-line, var(--pdu-border));
+    background: var(--pdu-phase-soft, transparent);
+    color: var(--pdu-phase-text, var(--pdu-body));
+    font-family: var(--pdu-mono);
+    font-size: 0.6rem;
+    font-weight: 700;
+    line-height: 1.3;
+    white-space: nowrap;
+}
+
+.elv-pdu-outlet-warn {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem;
+    font-family: var(--pdu-mono);
+    font-size: 0.56rem;
+    color: var(--elv-pdu-danger-text);
+}
+
+/* ---------------------------------------------------------------------- */
+/* Responsive                                                              */
+/* ---------------------------------------------------------------------- */
+
+@media (max-width: 480px) {
+    .elv-pdu-top-actions {
+        margin-left: 0;
+        justify-content: flex-start;
+    }
+
+    .elv-pdu-outlets {
+        grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+        gap: 0.4rem;
+    }
+
+    .elv-pdu-outlet {
+        padding: 0.42rem 0.4rem;
+    }
+
+    .elv-pdu-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .elv-pdu-phase-head {
+        gap: 0.28rem 0.4rem;
+    }
+
+    .elv-pdu-phase-tag {
+        min-width: 1.9rem;
+    }
+
+    .elv-pdu-warnings .elv-callout {
+        font-size: 0.64rem;
+    }
+}

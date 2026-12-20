@@ -46,7 +46,8 @@
             return entry.raw;
         }
         const suffix = assetConfig.minSuffix || '';
-        const version = assetConfig.version ? ('?v=' + encodeURIComponent(assetConfig.version)) : '';
+        const revision = entry.base.startsWith('/assets/js/elv-') || entry.base.startsWith('/assets/css/elv-') ? '-elv2' : '';
+        const version = assetConfig.version ? ('?v=' + encodeURIComponent(assetConfig.version + revision)) : '';
         return entry.base + suffix + entry.ext + version;
     }
 
@@ -185,6 +186,40 @@
             },
             styles: [{base: '/assets/css/tools', ext: '.css'}],
             scripts: [{base: '/assets/js/tools', ext: '.js'}]
+        },
+        {
+            // ELV / low-voltage operations simulator. Its own stylesheet and
+            // plain scripts are loaded sequentially only when the app root is
+            // present, so language-prefixed /tools/elv-simulator URLs match via
+            // the DOM selector too. The last script registers the lifecycle
+            // feature after every module script has executed.
+            name: 'elv-lab',
+            match: (root) => Boolean(root.querySelector('#elvSimulatorApp')),
+            styles: [
+                {base: '/assets/css/elv-lab', ext: '.css'},
+                {base: '/assets/css/elv-module-lv', ext: '.css'},
+                {base: '/assets/css/elv-module-dcac', ext: '.css'},
+                {base: '/assets/css/elv-module-three', ext: '.css'},
+                {base: '/assets/css/elv-module-rack', ext: '.css'},
+                {base: '/assets/css/elv-module-pdu', ext: '.css'},
+                {base: '/assets/css/elv-module-ups', ext: '.css'},
+                {base: '/assets/css/elv-module-free', ext: '.css'}
+            ],
+            scripts: [
+                {base: '/assets/js/elv-core', ext: '.js'},
+                {base: '/assets/js/elv-wasm', ext: '.js'},
+                {base: '/assets/js/elv-experiments', ext: '.js'},
+                {base: '/assets/js/elv-lab', ext: '.js'},
+                {base: '/assets/js/elv-module-lv', ext: '.js'},
+                {base: '/assets/js/elv-modules-net', ext: '.js'},
+                {base: '/assets/js/elv-module-rack', ext: '.js'},
+                {base: '/assets/js/elv-module-pdu', ext: '.js'},
+                {base: '/assets/js/elv-module-ups', ext: '.js'},
+                {base: '/assets/js/elv-module-dcac', ext: '.js'},
+                {base: '/assets/js/elv-module-three', ext: '.js'},
+                {base: '/assets/js/elv-module-free', ext: '.js'},
+                {base: '/assets/js/elv-sim', ext: '.js'}
+            ]
         },
         {
             name: 'mofh-hosting',

@@ -67,6 +67,7 @@ public class StaticHtmlWarmupService {
             "/tools/curl-converter",
             "/tools/id-generator",
             "/tools/jsonl-to-table",
+            "/tools/elv-simulator",
             "/terms",
             "/privacy"
     );

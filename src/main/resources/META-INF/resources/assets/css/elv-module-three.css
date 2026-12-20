@@ -1,0 +1,681 @@
+/*
+ * ELV Lab — Three-phase module styles (三相电 · 相量、断零与负载均衡).
+ * Scoped under .elv-three-root; loaded only on the simulator page.
+ * Every custom class is prefixed elv-three-.
+ */
+
+.elv-three-root {
+    --elv-three-l1: #d97706;
+    --elv-three-l2: #64748b;
+    --elv-three-l3: #94a3b8;
+    --elv-three-n: #3b82f6;
+    --elv-three-pe: #22c55e;
+    --elv-three-dead: #64748b;
+    --elv-three-ok: #10b981;
+    --elv-three-warn: #f59e0b;
+    --elv-three-danger: #ef4444;
+    --elv-three-guide: #475569;
+    --elv-three-panel: var(--card-bg, #111827);
+    --elv-three-line: var(--border, #334155);
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    min-width: 0;
+}
+
+html.light .elv-three-root {
+    --elv-three-l1: #b45309;
+    --elv-three-l2: #334155;
+    --elv-three-l3: #64748b;
+    --elv-three-dead: #94a3b8;
+    --elv-three-guide: #cbd5e1;
+}
+
+/* ---------------------------------------------------------------------- */
+/* Layout                                                                  */
+/* ---------------------------------------------------------------------- */
+
+.elv-three-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.6rem;
+    align-items: start;
+}
+
+@media (min-width: 1280px) {
+    .elv-three-grid {
+        grid-template-columns: minmax(0, 1fr) calc(var(--elv-ctl-w, 300px) / var(--elv-zoom, 1));
+    }
+}
+
+.elv-three-stage,
+.elv-three-side {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    min-width: 0;
+}
+
+.elv-three-charts {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.6rem;
+    align-items: start;
+}
+
+@media (min-width: 900px) and (max-width: 1099px) {
+    .elv-three-charts {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (min-width: 1280px) {
+    .elv-three-charts {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.elv-three-svg-wrap {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: thin;
+}
+
+.elv-three-svg-host {
+    display: block;
+    min-width: 0;
+}
+
+/* ---------------------------------------------------------------------- */
+/* SVG shared                                                              */
+/* ---------------------------------------------------------------------- */
+
+.elv-three-svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    font-family: var(--elv-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.elv-three-diagram-svg {
+    min-width: 620px;
+}
+
+.elv-three-phasor-svg {
+    min-width: 320px;
+}
+
+.elv-three-t-main { fill: var(--text-main, #f8fafc); }
+.elv-three-t-body { fill: var(--text-body, #cbd5e1); }
+.elv-three-t-meta { fill: var(--text-meta, #94a3b8); }
+.elv-three-t-ok { fill: var(--elv-three-ok); }
+.elv-three-t-warn { fill: var(--elv-three-warn); }
+.elv-three-t-danger { fill: var(--elv-three-danger); }
+.elv-three-t-l1 { fill: var(--elv-three-l1); }
+.elv-three-t-l2 { fill: var(--elv-three-l2); }
+.elv-three-t-l3 { fill: var(--elv-three-l3); }
+.elv-three-t-n { fill: var(--elv-three-n); }
+
+.elv-three-c-l1 { color: var(--elv-three-l1); }
+.elv-three-c-l2 { color: var(--elv-three-l2); }
+.elv-three-c-l3 { color: var(--elv-three-l3); }
+.elv-three-c-n { color: var(--elv-three-n); }
+.elv-three-c-pe { color: var(--elv-three-pe); }
+.elv-three-c-danger { color: var(--elv-three-danger); }
+.elv-three-c-warn { color: var(--elv-three-warn); }
+.elv-three-c-meta { color: var(--elv-three-dead); }
+
+.elv-three-wire {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.elv-three-wire-dead {
+    color: var(--elv-three-dead);
+    stroke-dasharray: 4 4;
+    opacity: 0.6;
+}
+
+.elv-three-wire-thin {
+    stroke-width: 1.6;
+}
+
+.elv-three-wire-float {
+    stroke-dasharray: 5 4;
+}
+
+.elv-three-vec-line {
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+}
+
+.elv-three-vec-head {
+    fill: currentColor;
+    stroke: none;
+}
+
+.elv-three-vec-dot {
+    fill: currentColor;
+    stroke: none;
+}
+
+.elv-three-guide {
+    fill: none;
+    stroke: var(--elv-three-guide);
+    stroke-width: 1;
+    opacity: 0.85;
+}
+
+.elv-three-guide-dash {
+    stroke-dasharray: 3 4;
+}
+
+.elv-three-axis {
+    fill: none;
+    stroke: var(--elv-three-guide);
+    stroke-width: 1;
+}
+
+.elv-three-node,
+.elv-three-tester {
+    fill: var(--elv-three-panel);
+    stroke: var(--elv-three-line);
+    stroke-width: 1.4;
+}
+
+.elv-three-tester[data-state="open"],
+.elv-three-tester[data-state="reverse"] {
+    stroke: var(--elv-three-warn);
+}
+
+.elv-three-tester[data-state="normal"] {
+    stroke: var(--elv-three-ok);
+}
+
+.elv-three-load {
+    fill: var(--elv-three-panel);
+    stroke: var(--elv-three-line);
+    stroke-width: 1.5;
+}
+
+.elv-three-load[data-state="live"][data-phase="a"] { stroke: var(--elv-three-l1); }
+.elv-three-load[data-state="live"][data-phase="b"] { stroke: var(--elv-three-l2); }
+.elv-three-load[data-state="live"][data-phase="c"] { stroke: var(--elv-three-l3); }
+
+.elv-three-load[data-state="dead"] {
+    stroke-dasharray: 4 3;
+    opacity: 0.62;
+}
+
+.elv-three-load[data-state="lost"] {
+    stroke: var(--elv-three-danger);
+    stroke-dasharray: 5 3;
+}
+
+.elv-three-load[data-state="idle"] {
+    stroke-dasharray: 3 3;
+    opacity: 0.72;
+}
+
+.elv-three-breaker {
+    fill: none;
+    stroke: var(--elv-three-line);
+    stroke-width: 1.3;
+    stroke-dasharray: 4 3;
+}
+
+.elv-three-breaker[data-state="closed"] {
+    stroke: var(--elv-three-ok);
+    stroke-dasharray: none;
+}
+
+.elv-three-breaker[data-state="open"] {
+    stroke: var(--elv-three-danger);
+}
+
+.elv-three-terminal {
+    fill: var(--elv-three-panel);
+    stroke: currentColor;
+    stroke-width: 1.8;
+}
+
+.elv-three-dot {
+    fill: currentColor;
+    stroke: none;
+}
+
+.elv-three-star {
+    fill: var(--elv-three-panel);
+    stroke-width: 2;
+}
+
+.elv-three-star[data-state="solid"] { stroke: var(--elv-three-n); }
+.elv-three-star[data-state="float"] { stroke: var(--elv-three-danger); stroke-dasharray: 3 2; }
+.elv-three-star[data-state="dead"] { stroke: var(--elv-three-dead); }
+
+.elv-three-ring {
+    fill: none;
+    stroke: var(--elv-three-guide);
+    stroke-width: 1.1;
+    stroke-dasharray: 4 4;
+    opacity: 0.8;
+}
+
+.elv-three-ring-inner {
+    fill: none;
+    stroke: var(--elv-three-guide);
+    stroke-width: 0.8;
+    opacity: 0.4;
+}
+
+.elv-three-origin {
+    fill: var(--elv-three-panel);
+    stroke: var(--elv-three-line);
+    stroke-width: 1.2;
+}
+
+/* ---------------------------------------------------------------------- */
+/* Phase sequence tester chip in the diagram card title                    */
+/* ---------------------------------------------------------------------- */
+
+.elv-three-seq-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.16rem 0.45rem;
+    border-radius: 999px;
+    border: 1px solid var(--border, #334155);
+    background: color-mix(in srgb, var(--input-bg, #0f172a) 60%, transparent);
+    color: var(--text-meta, #94a3b8);
+    font-family: var(--elv-mono, monospace);
+    font-size: 0.6rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.elv-three-seq-chip[data-tone="ok"] { color: #34d399; border-color: rgba(16, 185, 129, 0.35); }
+.elv-three-seq-chip[data-tone="warn"] { color: #fbbf24; border-color: rgba(245, 158, 11, 0.35); }
+.elv-three-seq-chip[data-tone="danger"] { color: #f87171; border-color: rgba(239, 68, 68, 0.38); }
+
+/* ---------------------------------------------------------------------- */
+/* Legend & scope                                                          */
+/* ---------------------------------------------------------------------- */
+
+.elv-three-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.28rem 0.7rem;
+}
+
+.elv-three-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.28rem;
+    font-family: var(--elv-mono, monospace);
+    font-size: 0.58rem;
+    color: var(--text-meta, #94a3b8);
+    white-space: nowrap;
+}
+
+.elv-three-swatch {
+    width: 0.7rem;
+    height: 0.7rem;
+    border-radius: 3px;
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    flex: 0 0 auto;
+}
+
+.elv-three-sw-l1 { background: var(--elv-three-l1); }
+.elv-three-sw-l2 { background: var(--elv-three-l2); }
+.elv-three-sw-l3 { background: var(--elv-three-l3); }
+.elv-three-sw-n { background: var(--elv-three-n); }
+
+.elv-three-scope {
+    background: #050b16;
+}
+
+.elv-three-scope-body {
+    overflow-x: auto;
+    background: #050b16;
+}
+
+.elv-three-scope-body svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    min-width: 300px;
+}
+
+.elv-three-scope-foot {
+    justify-content: space-between;
+    gap: 0.3rem 0.7rem;
+}
+
+.elv-three-wave {
+    fill: none;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.elv-three-wave-l1 { stroke: #e8a05a; }
+.elv-three-wave-l2 { stroke: #8ea3bd; }
+.elv-three-wave-l3 { stroke: #dbe4ee; }
+
+.elv-three-scope-text {
+    fill: #7f93ab;
+    font-family: var(--elv-mono, ui-monospace, monospace);
+}
+
+.elv-three-scope-bright {
+    fill: #e2e8f0;
+    font-family: var(--elv-mono, ui-monospace, monospace);
+}
+
+.elv-three-scope-warn {
+    fill: #fbbf24;
+    font-family: var(--elv-mono, ui-monospace, monospace);
+}
+
+.elv-three-scope-grid {
+    stroke: #16283e;
+    stroke-width: 1;
+}
+
+.elv-three-scope-zero {
+    stroke: #334b66;
+    stroke-width: 1.2;
+}
+
+.elv-three-scope-frame {
+    fill: #07111f;
+    stroke: #1e3a52;
+    stroke-width: 1;
+}
+
+/* ---------------------------------------------------------------------- */
+/* Controls                                                                */
+/* ---------------------------------------------------------------------- */
+
+.elv-three-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    min-width: 0;
+}
+
+.elv-three-sliders {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.elv-three-checks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.32rem;
+}
+
+.elv-three-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.32rem;
+    padding: 0.3rem 0.45rem;
+    border-radius: 8px;
+    border: 1px solid var(--border, #334155);
+    background: color-mix(in srgb, var(--input-bg, #0f172a) 55%, transparent);
+    font-family: var(--elv-mono, monospace);
+    font-size: 0.64rem;
+    color: var(--text-body, #cbd5e1);
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.elv-three-check input {
+    margin: 0;
+    accent-color: var(--accent, #38bdf8);
+}
+
+.elv-three-check-dot {
+    width: 0.42rem;
+    height: 0.42rem;
+    border-radius: 999px;
+    display: inline-block;
+    flex: 0 0 auto;
+}
+
+.elv-three-check-dot[data-phase="a"] { background: var(--elv-three-l1); }
+.elv-three-check-dot[data-phase="b"] { background: var(--elv-three-l2); }
+.elv-three-check-dot[data-phase="c"] { background: var(--elv-three-l3); }
+
+.elv-three-switches {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    padding-top: 0.4rem;
+    border-top: 1px dashed var(--border, #334155);
+}
+
+.elv-three-controls .elv-range:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.elv-three-controls .elv-select:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.elv-three-controls .elv-btn-block {
+    width: 100%;
+}
+
+.elv-three-action-hint {
+    font-family: var(--elv-mono, monospace);
+    font-size: 0.6rem;
+    line-height: 1.45;
+    color: var(--text-meta, #94a3b8);
+}
+
+.elv-three-diag-msg:empty {
+    display: none;
+}
+
+.elv-three-warnings {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-width: 0;
+}
+
+/* ---------------------------------------------------------------------- */
+/* Summary strip & table                                                   */
+/* ---------------------------------------------------------------------- */
+
+.elv-three-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+    gap: 0.32rem;
+}
+
+.elv-three-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    padding: 0.32rem 0.44rem;
+    border: 1px solid var(--border, #334155);
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--input-bg, #0f172a) 45%, transparent);
+    font-family: var(--elv-mono, monospace);
+    min-width: 0;
+}
+
+.elv-three-stat span {
+    font-size: 0.55rem;
+    color: var(--text-meta, #94a3b8);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.elv-three-stat strong {
+    font-size: 0.72rem;
+    color: var(--text-main, #f8fafc);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.elv-three-stat[data-tone="ok"] strong { color: #34d399; }
+.elv-three-stat[data-tone="warn"] strong { color: #fbbf24; }
+.elv-three-stat[data-tone="danger"] strong { color: #f87171; }
+.elv-three-stat[data-tone="accent"] strong { color: var(--accent, #38bdf8); }
+
+.elv-three-phase-cell {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    white-space: nowrap;
+}
+
+.elv-three-phase-dot {
+    width: 0.42rem;
+    height: 0.42rem;
+    border-radius: 999px;
+    display: inline-block;
+    flex: 0 0 auto;
+}
+
+/* ---------------------------------------------------------------------- */
+/* Small screens                                                           */
+/* ---------------------------------------------------------------------- */
+
+@media (max-width: 640px) {
+    .elv-three-diagram-svg {
+        min-width: 600px;
+    }
+
+    .elv-three-phasor-svg {
+        min-width: 300px;
+    }
+
+    .elv-three-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .elv-three-checks {
+        gap: 0.26rem;
+    }
+}
+
+/* ---------------------------------------------------------------------- */
+/* Interactive diagrams                                                    */
+/* ---------------------------------------------------------------------- */
+
+.elv-three-hit {
+    fill: transparent;
+    cursor: pointer;
+    outline: none;
+}
+
+.elv-three-hit:hover {
+    fill: rgba(56, 189, 248, 0.07);
+    stroke: rgba(56, 189, 248, 0.55);
+    stroke-width: 1.2;
+}
+
+.elv-three-hit:focus-visible {
+    fill: rgba(56, 189, 248, 0.12);
+    stroke: #38bdf8;
+    stroke-width: 1.6;
+}
+
+.elv-three-vec-interactive {
+    cursor: pointer;
+    outline: none;
+}
+
+.elv-three-vec-interactive .elv-three-vec-line,
+.elv-three-vec-interactive .elv-three-vec-head {
+    transition: filter 0.12s ease, stroke-width 0.12s ease, opacity 0.12s ease;
+}
+
+.elv-three-vec-interactive:hover .elv-three-vec-line,
+.elv-three-vec-interactive:focus-visible .elv-three-vec-line,
+.elv-three-vec-interactive[data-active="true"] .elv-three-vec-line {
+    stroke-width: 4px;
+    filter: drop-shadow(0 0 5px rgba(56, 189, 248, 0.65));
+}
+
+.elv-three-vec-interactive:hover .elv-three-vec-head,
+.elv-three-vec-interactive:focus-visible .elv-three-vec-head,
+.elv-three-vec-interactive[data-active="true"] .elv-three-vec-head {
+    filter: drop-shadow(0 0 5px rgba(56, 189, 248, 0.65));
+}
+
+.elv-three-vec-interactive:focus-visible .elv-three-vec-line {
+    stroke: #facc15;
+}
+
+.elv-three-phasor-readout {
+    fill: var(--elv-three-l2, #7dd3fc);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.elv-three-phasor-readout[data-active="true"] {
+    fill: #facc15;
+}
+
+/* Interactive scope cursor */
+.elv-three-scope-interactive {
+    cursor: crosshair;
+    outline: none;
+}
+
+.elv-three-scope-interactive:focus-visible {
+    stroke: #38bdf8;
+    stroke-width: 1.5;
+}
+
+.elv-three-scope-cursor-line {
+    stroke: rgba(226, 232, 240, 0.55);
+    stroke-width: 1;
+    stroke-dasharray: 3 3;
+}
+
+.elv-three-scope-cursor-dot {
+    stroke: #050b16;
+    stroke-width: 1.4;
+}
+
+.elv-three-cursor-l1 { fill: var(--elv-three-l1, #fbbf24); }
+.elv-three-cursor-l2 { fill: var(--elv-three-l2, #34d399); }
+.elv-three-cursor-l3 { fill: var(--elv-three-l3, #f472b6); }
+
+.elv-three-scope-tip-bg {
+    fill: rgba(5, 11, 22, 0.94);
+    stroke: rgba(56, 189, 248, 0.45);
+    stroke-width: 1;
+}
+
+.elv-three-scope-tip-text {
+    fill: #f1f5f9;
+    font-size: 8.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Phasor labels sit above arrows: let pointer hover reach the vector beneath. */
+.elv-three-phasor-svg text {
+    pointer-events: none;
+}
