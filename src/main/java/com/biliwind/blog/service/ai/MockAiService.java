@@ -53,13 +53,22 @@ public class MockAiService implements AiService {
     @Override
     public Multi<String> stream(com.biliwind.blog.model.AiProviderConfig config,
                                 AiProviderRequest request) {
-        if (!request.stream()) {
-            return Multi.createFrom().item(chunk("content", "This is a mock streaming response."));
+        java.util.List<String> items = new java.util.ArrayList<>();
+        if (Boolean.TRUE.equals(request.enableDeepThinking())) {
+            String effort = request.reasoningEffort();
+            String reasoning = (effort != null && !effort.isBlank())
+                    ? "Mock deep thinking (effort=" + effort + ")..."
+                    : "Mock deep thinking...";
+            items.add(chunk("reasoning", reasoning));
         }
-        return Multi.createFrom().items(
-                chunk("content", "This is a mock streaming response."),
-                chunk("content", " It supports multiple chunks."),
-                chunk("content", " End of stream."));
+        if (!request.stream()) {
+            items.add(chunk("content", "This is a mock streaming response."));
+        } else {
+            items.add(chunk("content", "This is a mock streaming response."));
+            items.add(chunk("content", " It supports multiple chunks."));
+            items.add(chunk("content", " End of stream."));
+        }
+        return Multi.createFrom().iterable(items);
     }
 
     private String chunk(String type, String content) {

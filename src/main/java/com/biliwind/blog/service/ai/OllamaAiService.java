@@ -1,5 +1,6 @@
 package com.biliwind.blog.service.ai;
 
+import com.biliwind.blog.common.security.SensitiveMessageSanitizer;
 import com.biliwind.blog.model.AiProviderConfig;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -103,6 +104,12 @@ public class OllamaAiService implements AiService {
                 Map<String, Object> payload = new HashMap<>();
                 payload.put("model", chooseModel(config, "llama3"));
                 payload.put("stream", request.stream());
+                if (Boolean.TRUE.equals(request.enableDeepThinking())) {
+                    String effort = request.reasoningEffort();
+                    payload.put("think", (effort != null && !effort.isBlank()) ? effort.trim() : true);
+                } else if (Boolean.FALSE.equals(request.enableDeepThinking())) {
+                    payload.put("think", false);
+                }
                 List<Map<String, Object>> messages = new ArrayList<>();
                 if (request.systemPrompt() != null && !request.systemPrompt().isBlank()) {
                     messages.add(Map.of("role", "system", "content", request.systemPrompt()));
@@ -160,7 +167,19 @@ public class OllamaAiService implements AiService {
                         return;
                     }
                     if (response.statusCode() >= 400) {
-                        emitter.fail(new RuntimeException("API 调用失败, code=" + response.statusCode()));
+                        String bodyText = "";
+                        try (java.util.stream.Stream<String> lines = response.body()) {
+                            AtomicInteger responseBytes = new AtomicInteger();
+                            StringBuilder sb = new StringBuilder();
+                            lines.forEach(line -> {
+                                AiHttpClientHelper.consumeStreamingResponseBudget(responseBytes, line);
+                                sb.append(line).append("\n");
+                            });
+                            bodyText = sb.toString().trim();
+                        } catch (Exception ignored) {
+                        }
+                        String detail = bodyText.isEmpty() ? "" : ": " + SensitiveMessageSanitizer.sanitize(bodyText);
+                        emitter.fail(new RuntimeException("Ollama 接口返回 HTTP " + response.statusCode() + detail));
                         return;
                     }
                     try (java.util.stream.Stream<String> lines = response.body()) {
@@ -170,14 +189,19 @@ public class OllamaAiService implements AiService {
                             if (line.isBlank()) return;
                             try {
                                 JsonNode root = objectMapper.readTree(line);
+                                String thinking = root.path("message").path("thinking").asText("");
+                                emitChunk(emitter, "reasoning", thinking);
                                 String content = root.path("message").path("content").asText("");
-                                emitContent(emitter, content);
+                                emitChunk(emitter, "content", content);
                             } catch (Exception ignored) {
                                 // Ignore provider keep-alives and partial lines.
                             }
                         });
                     } catch (Exception streamException) {
-                        emitter.fail(new IllegalStateException("AI 流响应处理失败"));
+                        String detail = streamException.getMessage();
+                        emitter.fail(new IllegalStateException("AI 流响应处理失败: "
+                                + SensitiveMessageSanitizer.sanitize(detail == null || detail.isBlank()
+                                ? streamException.getClass().getSimpleName() : detail), streamException));
                         return;
                     }
                     emitter.complete();
@@ -194,12 +218,17 @@ public class OllamaAiService implements AiService {
                         return;
                     }
                     if (response.statusCode() >= 400) {
-                        emitter.fail(new RuntimeException("API 调用失败，HTTP " + response.statusCode()));
+                        String body = response.body();
+                        String detail = (body == null || body.isBlank())
+                                ? ""
+                                : ": " + SensitiveMessageSanitizer.sanitize(body.trim());
+                        emitter.fail(new RuntimeException("Ollama 接口返回 HTTP " + response.statusCode() + detail));
                         return;
                     }
                     try {
                         JsonNode root = objectMapper.readTree(response.body());
-                        emitContent(emitter, extractTextFromResponse(root));
+                        emitChunk(emitter, "reasoning", root.path("message").path("thinking").asText(""));
+                        emitChunk(emitter, "content", extractTextFromResponse(root));
                         emitter.complete();
                     } catch (Exception exception) {
                         emitter.fail(exception);
@@ -207,13 +236,12 @@ public class OllamaAiService implements AiService {
                 });
     }
 
-    private void emitContent(MultiEmitter<? super String> emitter, String content) {
+    private void emitChunk(MultiEmitter<? super String> emitter, String type, String content) {
         if (content == null || content.isEmpty()) {
             return;
         }
         try {
-            emitter.emit("{\"type\":\"content\",\"content\":"
-                    + objectMapper.writeValueAsString(content) + "}");
+            emitter.emit(objectMapper.writeValueAsString(Map.of("type", type, "content", content)));
         } catch (Exception ignored) {
         }
     }

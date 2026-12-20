@@ -99,6 +99,7 @@ public class OpenAiAiService implements AiService {
             }
             try {
                 Map<String, Object> payload = basePayload(config, request.stream());
+                applyThinkingOptions(payload, request);
                 List<Map<String, Object>> messages = new ArrayList<>();
                 if (request.systemPrompt() != null && !request.systemPrompt().isBlank()) {
                     messages.add(Map.of("role", "system", "content", request.systemPrompt()));
@@ -181,7 +182,11 @@ public class OpenAiAiService implements AiService {
                                 JsonNode root = objectMapper.readTree(data);
                                 JsonNode delta = root.path("choices").path(0).path("delta");
                                 if (!delta.isMissingNode()) {
-                                    emitJson(emitter, "reasoning", delta.path("reasoning_content").asText(""));
+                                    String reasoning = delta.path("reasoning_content").asText("");
+                                    if (reasoning.isEmpty()) {
+                                        reasoning = delta.path("reasoning").asText("");
+                                    }
+                                    emitJson(emitter, "reasoning", reasoning);
                                     emitJson(emitter, "content", delta.path("content").asText(""));
                                 }
                             } catch (Exception ignored) {
@@ -206,12 +211,17 @@ public class OpenAiAiService implements AiService {
                         return;
                     }
                     if (response.statusCode() >= 400) {
-                        emitJson(emitter, "error", "[接口返回 HTTP " + response.statusCode() + "]");
+                        String body = response.body();
+                        String detail = (body == null || body.isBlank())
+                                ? ""
+                                : ": " + SensitiveMessageSanitizer.sanitize(body);
+                        emitJson(emitter, "error", "[接口返回 HTTP " + response.statusCode() + "]" + detail);
                         emitter.complete();
                         return;
                     }
                     try {
                         JsonNode root = objectMapper.readTree(response.body());
+                        emitJson(emitter, "reasoning", extractReasoningFromResponse(root));
                         emitJson(emitter, "content", extractTextFromResponse(root));
                         emitter.complete();
                     } catch (Exception exception) {
@@ -258,6 +268,32 @@ public class OpenAiAiService implements AiService {
 
     protected String chooseModel(AiProviderConfig config, String defaultModel) {
         return (config.model == null || config.model.isBlank()) ? defaultModel : config.model;
+    }
+
+    private void applyThinkingOptions(Map<String, Object> payload, AiProviderRequest request) {
+        if (request == null || !Boolean.TRUE.equals(request.enableDeepThinking())) {
+            return;
+        }
+        String effort = request.reasoningEffort();
+        if (effort != null && !effort.isBlank()) {
+            payload.put("reasoning_effort", effort.trim());
+        }
+    }
+
+    private String extractReasoningFromResponse(JsonNode root) {
+        if (root != null && root.has("choices") && root.get("choices").isArray()
+                && !root.get("choices").isEmpty()) {
+            JsonNode message = root.get("choices").get(0).get("message");
+            if (message != null) {
+                if (message.has("reasoning_content") && !message.get("reasoning_content").isNull()) {
+                    return message.get("reasoning_content").asText("");
+                }
+                if (message.has("reasoning") && !message.get("reasoning").isNull()) {
+                    return message.get("reasoning").asText("");
+                }
+            }
+        }
+        return "";
     }
 
     private String extractTextFromResponse(JsonNode root) {
@@ -379,7 +415,17 @@ public class OpenAiAiService implements AiService {
         if (throwable == null) {
             return "未知错误";
         }
-        return SensitiveMessageSanitizer.sanitize(throwable.getMessage());
+        Throwable cause = throwable;
+        while ((cause instanceof java.util.concurrent.CompletionException
+                || cause instanceof java.util.concurrent.ExecutionException)
+                && cause.getCause() != null) {
+            cause = cause.getCause();
+        }
+        String message = cause.getMessage();
+        if (message == null || message.isBlank()) {
+            message = cause.getClass().getSimpleName();
+        }
+        return SensitiveMessageSanitizer.sanitize(message);
     }
 
     @Override

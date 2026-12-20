@@ -15,7 +15,8 @@ public record AiCallRequest(AiOperation operation, Long providerId, String opera
                             String targetLanguage, String promptTemplate,
                             Map<String, String> structuredValues, List<String> imageUrls,
                             boolean stream, List<AiChatMessage> messages,
-                            List<AiToolDefinition> tools, AiToolContext toolContext) {
+                            List<AiToolDefinition> tools, AiToolContext toolContext,
+                            Boolean enableDeepThinking, String reasoningEffort) {
 
     public AiCallRequest(AiOperation operation, Long providerId, String operationTag,
                          String systemPrompt, String prompt, String sourceLanguage,
@@ -24,7 +25,18 @@ public record AiCallRequest(AiOperation operation, Long providerId, String opera
                          boolean stream) {
         this(operation, providerId, operationTag, systemPrompt, prompt, sourceLanguage,
                 targetLanguage, promptTemplate, structuredValues, imageUrls, stream,
-                List.of(), List.of(), null);
+                List.of(), List.of(), null, null, null);
+    }
+
+    public AiCallRequest(AiOperation operation, Long providerId, String operationTag,
+                         String systemPrompt, String prompt, String sourceLanguage,
+                         String targetLanguage, String promptTemplate,
+                         Map<String, String> structuredValues, List<String> imageUrls,
+                         boolean stream, List<AiChatMessage> messages,
+                         List<AiToolDefinition> tools, AiToolContext toolContext) {
+        this(operation, providerId, operationTag, systemPrompt, prompt, sourceLanguage,
+                targetLanguage, promptTemplate, structuredValues, imageUrls, stream,
+                messages, tools, toolContext, null, null);
     }
 
     public AiCallRequest {
@@ -94,7 +106,7 @@ public record AiCallRequest(AiOperation operation, Long providerId, String opera
                                               List<AiToolDefinition> nextTools) {
         return new AiCallRequest(operation, providerId, operationTag, systemPrompt, prompt,
                 sourceLanguage, targetLanguage, promptTemplate, structuredValues, imageUrls, stream,
-                nextMessages, nextTools, toolContext);
+                nextMessages, nextTools, toolContext, enableDeepThinking, reasoningEffort);
     }
 
     public static AiCallRequest completeStream(Long providerId, String systemPrompt, String prompt) {
@@ -104,12 +116,20 @@ public record AiCallRequest(AiOperation operation, Long providerId, String opera
 
     public static AiCallRequest testStream(String prompt, String systemPrompt,
                                            List<String> imageUrls, boolean stream) {
+        return testStream(prompt, systemPrompt, imageUrls, stream, null, null);
+    }
+
+    public static AiCallRequest testStream(String prompt, String systemPrompt,
+                                           List<String> imageUrls, boolean stream,
+                                           Boolean enableDeepThinking, String reasoningEffort) {
         return new AiCallRequest(AiOperation.TEST_STREAM, null, "test", systemPrompt, prompt,
-                null, null, null, Map.of(), imageUrls, stream);
+                null, null, null, Map.of(), imageUrls, stream,
+                List.of(), List.of(), null, enableDeepThinking, reasoningEffort);
     }
 
     public AiCallRequest withPromptTemplate(String template) {
         return new AiCallRequest(operation, providerId, operationTag, systemPrompt, prompt,
-                sourceLanguage, targetLanguage, template, structuredValues, imageUrls, stream);
+                sourceLanguage, targetLanguage, template, structuredValues, imageUrls, stream,
+                messages, tools, toolContext, enableDeepThinking, reasoningEffort);
     }
 }

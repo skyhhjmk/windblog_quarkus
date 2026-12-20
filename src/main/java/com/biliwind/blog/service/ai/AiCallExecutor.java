@@ -172,7 +172,10 @@ public class AiCallExecutor {
     public Multi<String> executeStream(AiProviderConfig config, AiCallRequest request) {
         if (config.type == AiConfigType.POLLING_GROUP) {
             List<AiProviderConfig> nodes = pollingService.candidates(config);
-            return streamNodes(nodes, 0, request);
+            if (nodes.isEmpty()) {
+                return Multi.createFrom().failure(new RuntimeException("轮询组中没有可用的启用节点"));
+            }
+            return streamNodes(nodes, 0, request, null);
         }
         return streamProvider(config, request);
     }
@@ -258,14 +261,16 @@ public class AiCallExecutor {
                 });
     }
 
-    private Multi<String> streamNodes(List<AiProviderConfig> nodes, int index, AiCallRequest request) {
+    private Multi<String> streamNodes(List<AiProviderConfig> nodes, int index, AiCallRequest request,
+                                      Throwable lastError) {
         if (index >= nodes.size()) {
-            return Multi.createFrom().failure(new RuntimeException("轮询组中所有节点调用失败"));
+            String detail = lastError == null ? "" : ": " + safeMessage(lastError);
+            return Multi.createFrom().failure(new RuntimeException("轮询组中所有节点调用失败" + detail, lastError));
         }
         AiProviderConfig node = nodes.get(index);
         return streamProvider(node, request).onFailure().recoverWithMulti(error -> {
             log.warn("轮询节点 {} 流式调用失败: {}", node.name, safeMessage(error));
-            return streamNodes(nodes, index + 1, request);
+            return streamNodes(nodes, index + 1, request, error);
         });
     }
 
@@ -287,8 +292,9 @@ public class AiCallExecutor {
                         config.concurrencyLimit != null ? config.concurrencyLimit : 0));
             }
             long start = System.currentTimeMillis();
-            AiProviderRequest providerRequest = new AiProviderRequest(feature(request),
-                    request.systemPrompt(), request.prompt(), false, request.imageUrls(), request.stream());
+            AiProviderRequest providerRequest = AiProviderRequest.stream(feature(request),
+                    request.systemPrompt(), request.prompt(), request.imageUrls(), request.stream(),
+                    request.enableDeepThinking(), request.reasoningEffort());
             Multi<String> stream;
             try {
                 stream = service.stream(config, providerRequest);
@@ -574,6 +580,14 @@ public class AiCallExecutor {
     }
 
     private static String safeMessage(Throwable error) {
-        return error == null || error.getMessage() == null ? "unknown" : error.getMessage();
+        if (error == null) return "unknown";
+        Throwable cause = error;
+        while ((cause instanceof java.util.concurrent.CompletionException
+                || cause instanceof java.util.concurrent.ExecutionException)
+                && cause.getCause() != null) {
+            cause = cause.getCause();
+        }
+        String message = cause.getMessage();
+        return (message == null || message.isBlank()) ? cause.getClass().getSimpleName() : message;
     }
 }

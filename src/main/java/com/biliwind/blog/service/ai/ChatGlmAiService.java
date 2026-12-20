@@ -8,6 +8,8 @@ import ai.z.openapi.service.model.ChatCompletionResponse;
 import ai.z.openapi.service.model.ChatError;
 import ai.z.openapi.service.model.ChatMessage;
 import ai.z.openapi.service.model.ChatMessageRole;
+import ai.z.openapi.service.model.ChatThinking;
+import ai.z.openapi.service.model.ChatThinkingType;
 import ai.z.openapi.service.model.Choice;
 import ai.z.openapi.service.model.CompletionTokensDetails;
 import ai.z.openapi.service.model.Delta;
@@ -50,6 +52,7 @@ import java.util.concurrent.atomic.AtomicReference;
         ChatCompletionResponse.class,
         ChatError.class,
         ChatMessage.class,
+        ChatThinking.class,
         ModelData.class,
         Choice.class,
         Delta.class,
@@ -136,7 +139,8 @@ public class ChatGlmAiService implements AiService {
                 ZhipuAiClient client = createClient(config, baseUrl);
                 try {
                     ChatCompletionResponse response = client.chat().createChatCompletion(
-                            buildRequest(config, messages, request.stream(), false));
+                            buildRequest(config, messages, request.stream(), false,
+                                    request.enableDeepThinking(), request.reasoningEffort()));
                     return new TestCall(client, response);
                 } catch (RuntimeException exception) {
                     closeClient(client);
@@ -199,6 +203,7 @@ public class ChatGlmAiService implements AiService {
 
                 try {
                     ModelData data = requireResponseData(response);
+                    emitChunk("reasoning", extractReasoning(data), responseBytes, emitter);
                     emitContent(extractText(data), responseBytes, emitter);
                     emitter.complete();
                 } catch (Exception exception) {
@@ -276,6 +281,12 @@ public class ChatGlmAiService implements AiService {
 
     private ChatCompletionCreateParams buildRequest(AiProviderConfig config,
             List<ChatMessage> messages, boolean stream, boolean jsonObject) {
+        return buildRequest(config, messages, stream, jsonObject, null, null);
+    }
+
+    private ChatCompletionCreateParams buildRequest(AiProviderConfig config,
+            List<ChatMessage> messages, boolean stream, boolean jsonObject,
+            Boolean enableDeepThinking, String reasoningEffort) {
         ChatCompletionCreateParams.ChatCompletionCreateParamsBuilder<?, ?> builder =
                 ChatCompletionCreateParams.builder()
                         .model(resolveModel(config))
@@ -284,6 +295,14 @@ public class ChatGlmAiService implements AiService {
                         .temperature(0.3f);
         if (jsonObject) {
             builder.responseFormat(ResponseFormat.builder().type("json_object").build());
+        }
+        if (Boolean.TRUE.equals(enableDeepThinking)) {
+            builder.thinking(ChatThinking.builder().type(ChatThinkingType.ENABLED.value()).build());
+            if (reasoningEffort != null && !reasoningEffort.isBlank()) {
+                builder.reasoningEffort(reasoningEffort.trim());
+            }
+        } else if (Boolean.FALSE.equals(enableDeepThinking)) {
+            builder.thinking(ChatThinking.builder().type(ChatThinkingType.DISABLED.value()).build());
         }
         return builder.build();
     }
@@ -374,6 +393,17 @@ public class ChatGlmAiService implements AiService {
             throw new IllegalStateException("ChatGLM 响应解析失败", exception);
         }
         return data;
+    }
+
+    private String extractReasoning(ModelData data) {
+        if (data == null || data.getChoices() == null || data.getChoices().isEmpty()) {
+            return "";
+        }
+        ChatMessage answer = data.getChoices().get(0).getMessage();
+        if (answer == null || answer.getReasoningContent() == null) {
+            return "";
+        }
+        return answer.getReasoningContent();
     }
 
     private String extractText(ModelData data) {

@@ -11,11 +11,18 @@ import java.util.List;
  */
 public record AiProviderRequest(String operation, String systemPrompt, String prompt,
                                 boolean jsonResponse, List<String> imageUrls, boolean stream,
-                                List<AiChatMessage> messages, List<AiToolDefinition> tools) {
+                                List<AiChatMessage> messages, List<AiToolDefinition> tools,
+                                Boolean enableDeepThinking, String reasoningEffort) {
 
     public AiProviderRequest(String operation, String systemPrompt, String prompt,
                              boolean jsonResponse, List<String> imageUrls, boolean stream) {
-        this(operation, systemPrompt, prompt, jsonResponse, imageUrls, stream, List.of(), List.of());
+        this(operation, systemPrompt, prompt, jsonResponse, imageUrls, stream, List.of(), List.of(), null, null);
+    }
+
+    public AiProviderRequest(String operation, String systemPrompt, String prompt,
+                             boolean jsonResponse, List<String> imageUrls, boolean stream,
+                             List<AiChatMessage> messages, List<AiToolDefinition> tools) {
+        this(operation, systemPrompt, prompt, jsonResponse, imageUrls, stream, messages, tools, null, null);
     }
 
     public AiProviderRequest {
@@ -31,20 +38,27 @@ public record AiProviderRequest(String operation, String systemPrompt, String pr
     }
 
     public static AiProviderRequest text(String operation, String systemPrompt, String prompt) {
-        return new AiProviderRequest(operation, systemPrompt, prompt, false, List.of(), false, List.of(), List.of());
+        return new AiProviderRequest(operation, systemPrompt, prompt, false, List.of(), false, List.of(), List.of(), null, null);
     }
 
     public static AiProviderRequest json(String operation, String prompt) {
-        return new AiProviderRequest(operation, null, prompt, true, List.of(), false, List.of(), List.of());
+        return new AiProviderRequest(operation, null, prompt, true, List.of(), false, List.of(), List.of(), null, null);
     }
 
     public static AiProviderRequest stream(String operation, String systemPrompt, String prompt,
                                            List<String> imageUrls, boolean stream) {
-        return new AiProviderRequest(operation, systemPrompt, prompt, false, imageUrls, stream, List.of(), List.of());
+        return new AiProviderRequest(operation, systemPrompt, prompt, false, imageUrls, stream, List.of(), List.of(), null, null);
+    }
+
+    public static AiProviderRequest stream(String operation, String systemPrompt, String prompt,
+                                           List<String> imageUrls, boolean stream,
+                                           Boolean enableDeepThinking, String reasoningEffort) {
+        return new AiProviderRequest(operation, systemPrompt, prompt, false, imageUrls, stream, List.of(), List.of(),
+                enableDeepThinking, reasoningEffort);
     }
 
     public static AiProviderRequest chatWithTools(String operation, List<AiChatMessage> messages,
                                                   List<AiToolDefinition> tools) {
-        return new AiProviderRequest(operation, null, null, false, List.of(), false, messages, tools);
+        return new AiProviderRequest(operation, null, null, false, List.of(), false, messages, tools, null, null);
     }
 }

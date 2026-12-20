@@ -58,6 +58,18 @@ class MockAiServiceTest {
         assertEquals("content", first.path("type").asText());
     }
 
+    @Test
+    void shouldEmitReasoningChunkWhenDeepThinkingEnabled() throws Exception {
+        List<String> chunks = service.stream(null,
+                        AiProviderRequest.stream("test", "sys", "hello", List.of(), true, true, "high"))
+                .collect().asList().await().indefinitely();
+
+        assertEquals(4, chunks.size());
+        JsonNode first = objectMapper.readTree(chunks.get(0));
+        assertEquals("reasoning", first.path("type").asText());
+        assertTrue(first.path("content").asText().contains("effort=high"));
+    }
+
     private MockAiService mockService() {
         MockAiService mock = new MockAiService();
         mock.objectMapper = objectMapper;

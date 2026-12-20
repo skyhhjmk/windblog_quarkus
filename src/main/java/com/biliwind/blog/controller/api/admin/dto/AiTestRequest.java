@@ -1,10 +1,14 @@
 package com.biliwind.blog.controller.api.admin.dto;
 
 import java.util.List;
+import java.util.Locale;
 
-public record AiTestRequest(String prompt, String systemPrompt, boolean enableDeepThinking, List<String> imageUrls,
-                            boolean stream) {
+public record AiTestRequest(String prompt, String systemPrompt, Boolean enableDeepThinking,
+                            String reasoningEffort, List<String> imageUrls, boolean stream) {
     public AiTestRequest {
-        // Handle defaults if needed, though records don't have easy defaults without custom static factor methods
+        if (reasoningEffort != null) {
+            String trimmed = reasoningEffort.trim().toLowerCase(Locale.ROOT);
+            reasoningEffort = trimmed.isEmpty() ? null : trimmed;
+        }
     }
 }
