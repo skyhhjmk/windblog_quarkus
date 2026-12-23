@@ -126,7 +126,8 @@ html[data-theme="default"] .card,
 html[data-theme="default"] .zibll-sidebar-widget,
 html[data-theme="default"] .wb-paper-feed .wb-paper-item,
 html[data-theme="default"] .zibll-paid-card,
-html[data-theme="default"] .zibll-video-container {
+html[data-theme="default"] .zibll-video-container,
+html[data-theme="default"] .post-video-hero-card {
     border-radius: var(--wb-radius-card, 18px);
 }
 

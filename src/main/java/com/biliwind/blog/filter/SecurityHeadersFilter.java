@@ -71,6 +71,7 @@ public class SecurityHeadersFilter implements ContainerResponseFilter {
 
         String nonce = cspNonceContext.getNonce();
         String imageSources = appendConfiguredSources("'self' data: blob:", policy.cspImgSources());
+        String mediaSources = appendConfiguredSources("'self' data: blob:", policy.cspImgSources());
         String connectSources = appendConfiguredSources("'self'", policy.cspConnectSources());
         AnalyticsTrackingSettings.Settings tracking = analyticsTracking == null
                 ? AnalyticsTrackingSettings.Settings.disabled()
@@ -98,7 +99,7 @@ public class SecurityHeadersFilter implements ContainerResponseFilter {
         String formAction = vpanelOrigin.isBlank() ? "'self'" : "'self' " + vpanelOrigin;
         String csp = "default-src 'self'; object-src 'none'; base-uri 'self'; form-action " + formAction + "; frame-ancestors "
                 + frameAncestors + "; "
-                + "img-src " + imageSources + "; style-src 'self' 'nonce-" + nonce + "'; style-src-attr 'unsafe-inline'; "
+                + "img-src " + imageSources + "; media-src " + mediaSources + "; style-src 'self' 'nonce-" + nonce + "'; style-src-attr 'unsafe-inline'; "
                 + "script-src " + scriptSources + "; connect-src " + connectSources + "; font-src 'self'; "
                 + "frame-src " + frameSources;
         if (policy.cspTrustedTypesEnabled()) {

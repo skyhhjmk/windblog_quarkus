@@ -194,7 +194,7 @@ public class TagController {
                 item.tags().stream()
                         .map(tag -> new TagItem(tag.name(), tag.slug()))
                         .toList(),
-                item.coverImageUrl(), item.coverThumbhash(), item.viewCount());
+                item.coverImageUrl(), item.coverThumbhash(), item.coverType(), item.coverVideoUrl(), item.viewCount());
     }
 
     private String pageDescription(PublicCacheRefreshService.PublicTagDetailItem item) {
@@ -281,9 +281,18 @@ public class TagController {
     }
 
     @TemplateData
-    public record TagPostItem(String slug, String title, String summary, String publishedAtText, String categoryName, List<CategoryItem> categories, List<TagItem> tags, String coverImageUrl, String coverThumbhash, long viewCount) {
+    public record TagPostItem(String slug, String title, String summary, String publishedAtText, String categoryName, List<CategoryItem> categories, List<TagItem> tags, String coverImageUrl, String coverThumbhash, String coverType, String coverVideoUrl, long viewCount) {
+        public boolean isVideoCover() {
+            return "video".equals(coverType) && coverVideoUrl != null && !coverVideoUrl.isBlank();
+        }
+
+        public boolean hasCover() {
+            return isVideoCover() || (coverImageUrl != null && !coverImageUrl.isBlank());
+        }
+
         public TagPostItem(String slug, String title, String summary, String publishedAtText, String categoryName, List<CategoryItem> categories, List<TagItem> tags, String coverImageUrl) {
-            this(slug, title, summary, publishedAtText, categoryName, categories, tags, coverImageUrl, null, 0L);
+            this(slug, title, summary, publishedAtText, categoryName, categories, tags, coverImageUrl, null,
+                    coverImageUrl != null && !coverImageUrl.isBlank() ? "image" : null, null, 0L);
         }
     }
 }

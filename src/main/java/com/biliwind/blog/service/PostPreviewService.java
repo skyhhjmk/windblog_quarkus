@@ -8,6 +8,7 @@ import com.biliwind.blog.controller.api.admin.dto.AdminPostDtos.PostPreviewLinkR
 import com.biliwind.blog.controller.api.admin.dto.AdminPostDtos.PostPreviewLinkResponse;
 import com.biliwind.blog.model.ArticleMode;
 import com.biliwind.blog.model.Category;
+import com.biliwind.blog.model.CoverMeta;
 import com.biliwind.blog.model.Post;
 import com.biliwind.blog.model.PostRenderType;
 import com.biliwind.blog.model.ResourceMeta;
@@ -157,6 +158,12 @@ public class PostPreviewService {
         ResourceMeta resourceMeta = request != null && request.resourceMeta() != null
                 ? request.resourceMeta()
                 : (existingPost != null ? existingPost.resourceMeta : null);
+        CoverMeta coverMeta;
+        if (request != null && request.coverMeta() != null) {
+            coverMeta = request.coverMeta().isManual() ? request.coverMeta() : null;
+        } else {
+            coverMeta = existingPost != null ? existingPost.coverMeta : null;
+        }
 
         String preferredLanguage = normalizePreferredLanguage(request == null ? null : request.language());
         OffsetDateTime publishedAt = existingPost != null && existingPost.publishedAt != null
@@ -189,6 +196,7 @@ public class PostPreviewService {
                 articleMode,
                 tutorialMeta,
                 resourceMeta,
+                coverMeta,
                 preferredLanguage,
                 now,
                 expiresAt);
@@ -433,8 +441,44 @@ public class PostPreviewService {
             ArticleMode articleMode,
             TutorialMeta tutorialMeta,
             ResourceMeta resourceMeta,
+            CoverMeta coverMeta,
             String preferredLanguage,
             OffsetDateTime createdAt,
             OffsetDateTime expiresAt) {
+        public PostPreviewSnapshot(
+                Long postId,
+                String slug,
+                Map<String, String> title,
+                Map<String, String> summary,
+                Map<String, String> aiSummary,
+                Short aiSummaryStatus,
+                Map<String, String> contentMarkdown,
+                PostRenderType renderType,
+                Map<String, String> seoTitle,
+                Map<String, String> seoKeywords,
+                Map<String, String> seoDescription,
+                Map<String, String> categoryName,
+                String categorySlug,
+                List<PublicCategorySnapshot> categories,
+                String authorName,
+                OffsetDateTime publishedAt,
+                OffsetDateTime updatedAt,
+                short visibility,
+                long postPrice,
+                List<PublicTagSnapshot> tags,
+                List<String> contentDeclarations,
+                String repostPolicyCode,
+                ArticleMode articleMode,
+                TutorialMeta tutorialMeta,
+                ResourceMeta resourceMeta,
+                String preferredLanguage,
+                OffsetDateTime createdAt,
+                OffsetDateTime expiresAt) {
+            this(postId, slug, title, summary, aiSummary, aiSummaryStatus, contentMarkdown,
+                    renderType, seoTitle, seoKeywords, seoDescription, categoryName, categorySlug,
+                    categories, authorName, publishedAt, updatedAt, visibility, postPrice, tags,
+                    contentDeclarations, repostPolicyCode, articleMode, tutorialMeta, resourceMeta,
+                    null, preferredLanguage, createdAt, expiresAt);
+        }
     }
 }

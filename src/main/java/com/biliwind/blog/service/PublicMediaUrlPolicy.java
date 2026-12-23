@@ -32,6 +32,13 @@ public final class PublicMediaUrlPolicy {
         return isAllowed(source, allowedHosts());
     }
 
+    /**
+     * Validates audio/video media URLs against the same host allowlist.
+     */
+    public static boolean isAllowedMediaSource(String source) {
+        return isAllowed(source, allowedHosts());
+    }
+
     private static boolean isAllowed(String source, Set<String> allowedHosts) {
         if (source.isBlank() || (source.startsWith("/") && !source.startsWith("//"))) {
             return true;

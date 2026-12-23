@@ -42,15 +42,30 @@
                              data-article-transition-card="{post.slug}"
                              data-article-mode="{post.articleMode ?: 'standard'}">
                         <div class="flex flex-col gap-5 sm:flex-row sm:items-start sm:gap-6">
-                            {#if post.coverImageUrl}
-                                <div class="post-list-cover relative w-full shrink-0 overflow-hidden rounded-xl border border-border/40 bg-bg sm:w-44 md:w-52 lg:w-60"
+                            {#if post.hasCover}
+                                <div class="post-list-cover relative z-10 w-full shrink-0 overflow-hidden rounded-xl border border-border/40 bg-bg sm:w-44 md:w-52 lg:w-60{#if post.isVideoCover} is-video-cover{/if}"
                                      data-article-transition-part="cover"
-                                     data-article-transition-slug="{post.slug}">
+                                     data-article-transition-slug="{post.slug}"{#if post.isVideoCover}
+                                     data-cover-video-src="{post.coverVideoUrl}"
+                                     data-cover-video-poster="{post.coverImageUrl ?: ''}"{/if}>
                                     {#if post.coverThumbhash}
                                         <canvas class="placeholder post-list-cover-placeholder" data-thumbhash="{post.coverThumbhash}"></canvas>
                                     {/if}
-                                    <img src="{post.coverImageUrl}" alt="{post.title}" loading="{post_index < 2 ? 'eager' : 'lazy'}" decoding="async"
-                                         class="post-list-cover-img h-full w-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-[1.03]"/>
+                                    {#if post.coverImageUrl}
+                                        <img src="{post.coverImageUrl}" alt="{post.title}" loading="{post_index < 2 ? 'eager' : 'lazy'}" decoding="async"
+                                             class="post-list-cover-img h-full w-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-[1.03]"/>
+                                    {#else if post.isVideoCover}
+                                        <div class="post-list-cover-video-fallback h-full w-full" aria-hidden="true"></div>
+                                    {/if}
+                                    {#if post.isVideoCover}
+                                        <video class="post-list-cover-video" muted playsinline loop preload="none" aria-hidden="true"></video>
+                                        <span class="post-list-video-indicator" aria-hidden="true">
+                                            <svg class="post-list-video-icon-play" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.14v13.72a1 1 0 0 0 1.5.86l11-6.86a1 1 0 0 0 0-1.72l-11-6.86A1 1 0 0 0 8 5.14Z"/></svg>
+                                            <span class="post-list-video-eq"><span></span><span></span><span></span></span>
+                                        </span>
+                                        <span class="post-list-video-progress" aria-hidden="true"><span></span></span>
+                                    {/if}
+                                    <a href="{languagePrefix}/post/{post.slug}" class="post-list-cover-link absolute inset-0 z-20" tabindex="-1" aria-hidden="true"></a>
                                 </div>
                             {/if}
                             <div class="flex min-w-0 flex-1 flex-col gap-4">

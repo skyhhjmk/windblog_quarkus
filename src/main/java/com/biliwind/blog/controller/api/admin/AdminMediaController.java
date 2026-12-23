@@ -63,8 +63,9 @@ public class AdminMediaController {
             @QueryParam("page") @DefaultValue("1") int page,
             @QueryParam("pageSize") @DefaultValue("20") int pageSize,
             @QueryParam("unreferenced") @DefaultValue("false") boolean unreferenced,
-            @QueryParam("failedOnly") @DefaultValue("false") boolean failedOnly) {
-        return mediaService.listMedia(page, pageSize, unreferenced, failedOnly);
+            @QueryParam("failedOnly") @DefaultValue("false") boolean failedOnly,
+            @QueryParam("mediaType") Short mediaType) {
+        return mediaService.listMedia(page, pageSize, unreferenced, failedOnly, mediaType);
     }
 
     @GET

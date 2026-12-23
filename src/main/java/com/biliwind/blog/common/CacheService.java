@@ -399,9 +399,8 @@ public class CacheService {
         public static final String INDEX_PAGE_PREFIX = "index:v2:page:";
         public static final String PUBLIC_FEED_PREFIX = "feed:v2:";
         // Versioned after moving public article rendering to an explicit read model.
-        // v7: public preview content is now sanitized, fully rendered HTML rather
-        // than markdown with pre-sanitization template fragments.
-        public static final String POST_META_PREFIX = "post:meta:v7:";
+        // v8: added manual cover metadata (image / video + poster).
+        public static final String POST_META_PREFIX = "post:meta:v8:";
         public static final String MEDIA_META_PREFIX = "media:meta:v2:";
         public static final String SEARCH_CACHE_PREFIX = "search:v1:";
         public static final String ARTICLE_MAP_RELATED_PREFIX = "article-map:related:v1:";
@@ -409,8 +408,8 @@ public class CacheService {
         // the reader region because their post lists are region-filtered.
         public static final String PUBLIC_CATEGORY_LIST_PREFIX = "category:v1:list:";
         public static final String PUBLIC_TAG_LIST_PREFIX = "tag:v1:list:";
-        public static final String PUBLIC_CATEGORY_DETAIL_PREFIX = "category:v1:detail:";
-        public static final String PUBLIC_TAG_DETAIL_PREFIX = "tag:v1:detail:";
+        public static final String PUBLIC_CATEGORY_DETAIL_PREFIX = "category:v2:detail:";
+        public static final String PUBLIC_TAG_DETAIL_PREFIX = "tag:v2:detail:";
         // Sitemaps are rebuilt from a 1000-post page that re-renders every body,
         // so the crawler-facing pages are read through one shared prefix.
         public static final String SITEMAP_PREFIX = "sitemap:v1:";

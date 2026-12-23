@@ -41,6 +41,7 @@ public final class AdminPostDtos {
                         Short articleMode,
                         com.biliwind.blog.model.TutorialMeta tutorialMeta,
                         com.biliwind.blog.model.ResourceMeta resourceMeta,
+                        com.biliwind.blog.model.CoverMeta coverMeta,
                         String authorName,
                         Long userId,
                         Boolean allowComment) {
@@ -77,6 +78,7 @@ public final class AdminPostDtos {
                         Short articleMode,
                         com.biliwind.blog.model.TutorialMeta tutorialMeta,
                         com.biliwind.blog.model.ResourceMeta resourceMeta,
+                        com.biliwind.blog.model.CoverMeta coverMeta,
                         String authorName,
                         Long userId,
                         OffsetDateTime publishedAt,
@@ -195,6 +197,7 @@ public final class AdminPostDtos {
                         Short articleMode,
                         com.biliwind.blog.model.TutorialMeta tutorialMeta,
                         com.biliwind.blog.model.ResourceMeta resourceMeta,
+                        com.biliwind.blog.model.CoverMeta coverMeta,
                         String authorName,
                         Long userId,
                         String language,
@@ -249,6 +252,7 @@ public final class AdminPostDtos {
                         Short articleMode,
                         com.biliwind.blog.model.TutorialMeta tutorialMeta,
                         com.biliwind.blog.model.ResourceMeta resourceMeta,
+                        com.biliwind.blog.model.CoverMeta coverMeta,
                         Boolean allowComment,
                         String publishIp,
                         String publishLocation) {

@@ -18,6 +18,37 @@
         </div>
     </div>
 
+    {#if isVideoCover.or(false)}
+    <section class="post-video-hero-card card card-static overflow-hidden rounded-2xl border border-border bg-card shadow-sm mb-6" data-article-transition-card="{postSlug}">
+        <div class="post-video-hero-stage"
+             tabindex="0"
+             data-post-video-hero="true"
+             data-video-src="{postCoverVideoUrl}"
+             data-video-poster="{postCoverImageUrl ?: ''}"
+             data-article-transition-part="cover"
+             data-article-transition-slug="{postSlug}">
+            {#if postCoverThumbhash.or(null)}
+                <canvas class="placeholder post-video-hero-placeholder" data-thumbhash="{postCoverThumbhash}"></canvas>
+            {/if}
+            {#if postCoverImageUrl.or(null)}
+                <img src="{postCoverImageUrl}" alt="{postTitle ?: '文章详情'}" decoding="async"
+                     class="post-video-hero-poster"/>
+            {/if}
+            <video class="post-video-hero-video" src="{postCoverVideoUrl}"{#if postCoverImageUrl.or(null)} poster="{postCoverImageUrl}"{/if} preload="metadata" playsinline controls></video>
+        </div>
+        <div class="post-video-hero-info p-5 sm:p-6 space-y-2.5">
+            <span class="post-video-badge">
+                <svg class="w-3 h-3" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v13.72a1 1 0 0 0 1.5.86l11-6.86a1 1 0 0 0 0-1.72l-11-6.86A1 1 0 0 0 8 5.14Z"/></svg>
+                {i18n.t('post.cover_video_badge')}
+            </span>
+            <h1 class="post-video-hero-title text-2xl sm:text-3xl font-bold text-main"
+                data-article-transition-part="title"
+                data-article-transition-slug="{postSlug}">{postTitle ?: '文章详情'}</h1>
+            <p class="text-sm opacity-80">Slug: {postSlug}</p>
+        </div>
+    </section>
+    <article class="card card-static p-6 sm:p-7 md:p-8 rounded-2xl border border-border bg-card shadow-sm space-y-4" data-article-transition-slug="{postSlug}">
+    {#else}
     <article class="card card-static p-6 sm:p-7 md:p-8 rounded-2xl border border-border bg-card shadow-sm space-y-4" data-article-transition-slug="{postSlug}" data-article-transition-card="{postSlug}">
         <header class="post-title-stage {#if postCoverImageUrl.or(null)}has-cover{#else}space-y-3{/if}">
             {#if postCoverImageUrl.or(null)}
@@ -39,6 +70,7 @@
                 <p class="text-sm opacity-80">Slug: {postSlug}</p>
             </div>
         </header>
+    {/if}
 
         <section class="border border-[var(--border)] p-4 bg-[var(--panel-bg)]">
             {#if postBody && !postBody.isEmpty}

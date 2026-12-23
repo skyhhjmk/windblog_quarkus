@@ -3510,3 +3510,453 @@ html[data-header-style="compact"] header .wb-header-inner {
 .wb-auth-panel.hidden {
     display: none;
 }
+
+/* ==========================================================================
+   Video Cover: List Hover Preview & Article Detail Cinema Hero
+   ========================================================================== */
+.post-list-cover.is-video-cover {
+    background-color: #0b0f17;
+}
+
+.post-list-cover-video-fallback {
+    background: linear-gradient(135deg, #111827 0%, #1f2937 55%, #0f172a 100%);
+}
+
+.post-list-cover-video {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.28s ease-out;
+}
+
+.post-list-cover.is-hover-playing .post-list-cover-video {
+    opacity: 1;
+}
+
+.post-list-video-indicator {
+    position: absolute;
+    right: 0.5rem;
+    bottom: 0.5rem;
+    z-index: 15;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    min-width: 1.75rem;
+    height: 1.5rem;
+    padding: 0 0.45rem;
+    border-radius: 9999px;
+    background: rgba(15, 23, 42, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    color: #fff;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    pointer-events: none;
+    transition: transform 0.2s ease, background-color 0.2s ease, opacity 0.2s ease;
+}
+
+.post-list-video-icon-play {
+    width: 0.78rem;
+    height: 0.78rem;
+    display: block;
+    margin-left: 1px;
+}
+
+.post-list-video-eq {
+    display: none;
+    align-items: flex-end;
+    gap: 2px;
+    height: 0.65rem;
+}
+
+.post-list-video-eq > span {
+    display: block;
+    width: 2px;
+    height: 100%;
+    border-radius: 1px;
+    background: #fff;
+    transform-origin: bottom center;
+    animation: wb-cover-eq 0.9s ease-in-out infinite;
+}
+
+.post-list-video-eq > span:nth-child(2) {
+    animation-delay: 0.18s;
+}
+
+.post-list-video-eq > span:nth-child(3) {
+    animation-delay: 0.36s;
+}
+
+@keyframes wb-cover-eq {
+    0%, 100% { transform: scaleY(0.32); }
+    50% { transform: scaleY(1); }
+}
+
+.post-list-cover.is-hover-loading .post-list-video-indicator,
+.post-list-cover.is-hover-playing .post-list-video-indicator {
+    background: rgba(15, 23, 42, 0.84);
+}
+
+.post-list-cover.is-hover-playing .post-list-video-icon-play {
+    display: none;
+}
+
+.post-list-cover.is-hover-playing .post-list-video-eq {
+    display: inline-flex;
+}
+
+.post-list-video-progress {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 16;
+    height: 2px;
+    background: rgba(255, 255, 255, 0.16);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+}
+
+.post-list-cover.is-hover-playing .post-list-video-progress {
+    opacity: 1;
+}
+
+.post-list-video-progress > span {
+    display: block;
+    width: 0%;
+    height: 100%;
+    background: var(--accent);
+}
+
+.post-video-hero-card {
+    border-color: var(--border);
+    background: var(--card-bg);
+}
+
+.post-video-hero-stage {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    background: #000;
+    overflow: hidden;
+    outline: none;
+    isolation: isolate;
+}
+
+.post-video-hero-stage:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.post-video-hero-placeholder {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.post-video-hero-poster {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center center;
+    cursor: pointer;
+    transition: opacity 0.25s ease;
+}
+
+.post-video-hero-stage.is-started .post-video-hero-poster,
+.post-video-hero-stage.is-started .post-video-hero-placeholder {
+    opacity: 0;
+    pointer-events: none;
+}
+
+.post-video-hero-video {
+    position: relative;
+    z-index: 1;
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: #000;
+    cursor: pointer;
+}
+
+.post-video-hero-bigplay {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    margin: auto;
+    width: 4.25rem;
+    height: 4.25rem;
+    border-radius: 9999px;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    background: rgba(15, 23, 42, 0.62);
+    color: #fff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding-left: 3px;
+    cursor: pointer;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.6);
+    transition: transform 0.2s ease, opacity 0.22s ease, background-color 0.2s ease;
+}
+
+.post-video-hero-bigplay:hover {
+    transform: scale(1.08);
+    background: color-mix(in srgb, var(--accent) 88%, #000);
+}
+
+.post-video-hero-stage.is-playing .post-video-hero-bigplay {
+    opacity: 0;
+    pointer-events: none;
+    transform: scale(0.92);
+}
+
+.post-video-hero-controls {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 6;
+    padding: 1.75rem 0.85rem 0.65rem;
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.82) 0%, rgba(0, 0, 0, 0.38) 55%, transparent 100%);
+    color: #f8fafc;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    transition: opacity 0.22s ease, transform 0.22s ease;
+}
+
+.post-video-hero-stage.is-controls-hidden .post-video-hero-controls {
+    opacity: 0;
+    transform: translateY(6px);
+    pointer-events: none;
+}
+
+.post-video-hero-progress-wrap {
+    position: relative;
+    height: 16px;
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+}
+
+.post-video-hero-progress-track {
+    position: relative;
+    width: 100%;
+    height: 4px;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.26);
+    overflow: hidden;
+    transition: height 0.14s ease;
+}
+
+.post-video-hero-progress-wrap:hover .post-video-hero-progress-track {
+    height: 6px;
+}
+
+.post-video-hero-progress-buffered {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 0%;
+    background: rgba(255, 255, 255, 0.35);
+}
+
+.post-video-hero-progress-played {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 0%;
+    background: var(--accent);
+}
+
+.post-video-hero-scrubber {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.post-video-hero-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.post-video-hero-group {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-width: 0;
+}
+
+.post-video-hero-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 32px;
+    height: 30px;
+    padding: 0 0.35rem;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.92);
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.post-video-hero-btn:hover {
+    background: rgba(255, 255, 255, 0.16);
+    color: #fff;
+}
+
+.post-video-hero-btn.is-active {
+    color: var(--accent);
+}
+
+.post-video-hero-volume {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.post-video-hero-volume-slider {
+    width: 0;
+    opacity: 0;
+    margin: 0;
+    accent-color: var(--accent);
+    cursor: pointer;
+    transition: width 0.18s ease, opacity 0.18s ease;
+}
+
+.post-video-hero-volume:hover .post-video-hero-volume-slider,
+.post-video-hero-volume:focus-within .post-video-hero-volume-slider {
+    width: 64px;
+    opacity: 1;
+}
+
+.post-video-hero-time {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    color: rgba(255, 255, 255, 0.88);
+    padding: 0 0.25rem;
+    white-space: nowrap;
+}
+
+.post-video-hero-speed-wrap {
+    position: relative;
+}
+
+.post-video-hero-speed-btn {
+    padding: 0 0.5rem;
+    white-space: nowrap;
+}
+
+.post-video-hero-speed-menu {
+    position: absolute;
+    bottom: calc(100% + 8px);
+    right: 0;
+    display: none;
+    flex-direction: column;
+    min-width: 4.5rem;
+    padding: 0.3rem;
+    border-radius: 10px;
+    background: rgba(15, 23, 42, 0.94);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+}
+
+.post-video-hero-speed-wrap.is-open .post-video-hero-speed-menu {
+    display: flex;
+}
+
+.post-video-hero-speed-opt {
+    padding: 0.3rem 0.55rem;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.88);
+    font-size: 0.75rem;
+    font-family: var(--font-mono);
+    text-align: center;
+    cursor: pointer;
+}
+
+.post-video-hero-speed-opt:hover {
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+}
+
+.post-video-hero-speed-opt.is-active {
+    background: var(--accent);
+    color: var(--accent-foreground);
+    font-weight: 700;
+}
+
+.post-video-hero-stage:fullscreen {
+    width: 100vw;
+    height: 100vh;
+    aspect-ratio: auto;
+    border-radius: 0;
+}
+
+.post-video-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.22rem 0.55rem;
+    border-radius: 0.45rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    background: var(--accent);
+    color: var(--accent-foreground);
+    line-height: 1.2;
+}
+
+@media (max-width: 640px) {
+    .post-video-hero-controls {
+        padding: 1.25rem 0.5rem 0.45rem;
+    }
+    .post-video-hero-volume-slider {
+        display: none;
+    }
+    .post-video-hero-time {
+        font-size: 0.6875rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .post-list-video-eq > span {
+        animation: none;
+        transform: scaleY(0.7);
+    }
+    .post-list-cover-video,
+    .post-video-hero-controls,
+    .post-video-hero-bigplay {
+        transition: none;
+    }
+}

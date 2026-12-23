@@ -120,6 +120,13 @@ public class Post extends PanacheEntityBase {
     @Column(name = "resource_meta", columnDefinition = "jsonb")
     public ResourceMeta resourceMeta;
 
+    /**
+     * 手动设置的文章封面配置（图片/视频及视频封面图）
+     */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "cover_meta", columnDefinition = "jsonb")
+    public CoverMeta coverMeta;
+
     /** 作者 */
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "user_id", nullable = false)

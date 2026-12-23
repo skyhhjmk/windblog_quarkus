@@ -65,6 +65,12 @@
             scripts: [{base: '/assets/js/video-block', ext: '.js'}]
         },
         {
+            name: 'post-cover-video',
+            match: (root) => Boolean(root.querySelector('[data-cover-video-src], [data-post-video-hero="true"]')),
+            styles: [],
+            scripts: [{base: '/assets/js/post-cover-video', ext: '.js'}]
+        },
+        {
             name: 'asciinema-block',
             match: (root) => Boolean(root.querySelector('[data-asciinema-player="true"]')),
             styles: [{base: '/assets/css/asciinema-block', ext: '.css'}],
@@ -82,7 +88,7 @@
         {
             name: 'article-images',
             match: (root) => Boolean(root.querySelector(
-                'canvas[data-thumbhash], .prose img[src], .post-list-cover-img[src], .post-header-cover-img[src]'
+                'canvas[data-thumbhash], .prose img[src], .post-list-cover-img[src], .post-header-cover-img[src], .post-video-hero-poster[src]'
             )),
             styles: [],
             scripts: [{base: '/assets/js/article-images', ext: '.js'}]

@@ -324,6 +324,7 @@ public class IndexController {
                     snapshot.slug(), title, summary, snapshot.aiSummary(), aiSummaryStatusValue,
                     snapshot.publishedAt(), snapshot.createdAt(), categoryName, categorySlug,
                     categories, snapshot.authorName(), tags, snapshot.coverImageUrl(), snapshot.coverThumbhash(),
+                    snapshot.coverType(), snapshot.coverVideoUrl(),
                     articleMode, modeBadge, snapshot.viewCount()));
         }
         return result;
@@ -353,10 +354,20 @@ public class IndexController {
             List<TagItem> tags,
             String coverImageUrl,
             String coverThumbhash,
+            String coverType,
+            String coverVideoUrl,
             String articleMode,
             String modeBadge,
             long viewCount
     ) {
+        public boolean isVideoCover() {
+            return "video".equals(coverType) && coverVideoUrl != null && !coverVideoUrl.isBlank();
+        }
+
+        public boolean hasCover() {
+            return isVideoCover() || (coverImageUrl != null && !coverImageUrl.isBlank());
+        }
+
         public IndexPostItem(
                 String slug,
                 String title,
@@ -373,7 +384,9 @@ public class IndexController {
                 String coverImageUrl
         ) {
             this(slug, title, summary, aiSummary, aiSummaryStatus, publishedAt, createdAt,
-                    categoryName, categorySlug, categories, authorName, tags, coverImageUrl, null, "standard", null, 0L);
+                    categoryName, categorySlug, categories, authorName, tags, coverImageUrl, null,
+                    coverImageUrl != null && !coverImageUrl.isBlank() ? "image" : null, null,
+                    "standard", null, 0L);
         }
     }
 }

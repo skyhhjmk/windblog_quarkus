@@ -183,7 +183,7 @@ public class PublicCacheRefreshService {
         // The cover-image projection changed; a versioned suffix avoids serving
         // pre-upgrade snapshots (which deserialize with a null cover) for 30 minutes.
         String cacheKey = CacheService.Keys.indexPage(safePage,
-                safeLanguage(language) + ":" + safeRegion(regionCode) + ":size:" + safePageSize + ":mode:" + modeKey + ":cover-v1");
+                safeLanguage(language) + ":" + safeRegion(regionCode) + ":size:" + safePageSize + ":mode:" + modeKey + ":cover-v2");
         Optional<PublicIndexPageSnapshot> cached = cacheService.get(cacheKey, PublicIndexPageSnapshot.class);
         if (cached.isPresent()) {
             return cached.get();
@@ -501,12 +501,13 @@ public class PublicCacheRefreshService {
         }
         OffsetDateTime date = post.publishedAt != null ? post.publishedAt : post.createdAt;
         List<PublicCategoryRef> categories = categoryRefs(post, language);
-        PostCoverImageHelper.CoverImageInfo coverInfo =
-                PostCoverImageHelper.resolveCoverImageInfo(post, language, featuredInfo);
+        PostCoverImageHelper.CoverInfo coverInfo =
+                PostCoverImageHelper.resolveCoverInfo(post, language, featuredInfo);
         return new PublicCategoryPostItem(post.slug, title, summary, formatDate(date),
                 post.category != null
                         ? LanguageHelper.resolveLocalizedValue(post.category.name, language) : "未分类",
-                categories, tags, coverInfo.url(), coverInfo.thumbhash(),
+                categories, tags, coverInfo.imageUrl(), coverInfo.thumbhash(),
+                coverInfo.type(), coverInfo.videoUrl(),
                 post.viewCount != null ? post.viewCount : 0L);
     }
 
@@ -522,12 +523,13 @@ public class PublicCacheRefreshService {
         }
         OffsetDateTime date = post.publishedAt != null ? post.publishedAt : post.createdAt;
         List<PublicCategoryRef> categories = categoryRefs(post, language);
-        PostCoverImageHelper.CoverImageInfo coverInfo =
-                PostCoverImageHelper.resolveCoverImageInfo(post, language, featuredInfo);
+        PostCoverImageHelper.CoverInfo coverInfo =
+                PostCoverImageHelper.resolveCoverInfo(post, language, featuredInfo);
         return new PublicTagPostItem(post.slug, title, summary, formatDate(date),
                 post.category != null
                         ? LanguageHelper.resolveLocalizedValue(post.category.name, language) : "未分类",
-                categories, tags, coverInfo.url(), coverInfo.thumbhash(),
+                categories, tags, coverInfo.imageUrl(), coverInfo.thumbhash(),
+                coverInfo.type(), coverInfo.videoUrl(),
                 post.viewCount != null ? post.viewCount : 0L);
     }
 
@@ -793,7 +795,8 @@ public class PublicCacheRefreshService {
                 resolveRelatedStoreItems(post.extraInfo),
                 post.articleMode == null ? com.biliwind.blog.model.ArticleMode.STANDARD : post.articleMode,
                 post.tutorialMeta,
-                post.resourceMeta);
+                post.resourceMeta,
+                post.coverMeta);
     }
 
     private List<PublicPostListSnapshot> toPublicPostListSnapshots(List<Post> posts, String language) {
@@ -827,8 +830,8 @@ public class PublicCacheRefreshService {
             if (categories.isEmpty() && post.category != null && post.category.enabled) {
                 categories = List.of(new PublicCategorySnapshot(categoryName, categorySlug));
             }
-            PostCoverImageHelper.CoverImageInfo coverInfo =
-                    PostCoverImageHelper.resolveCoverImageInfo(post, language, featuredInfos.get(post.id));
+            PostCoverImageHelper.CoverInfo coverInfo =
+                    PostCoverImageHelper.resolveCoverInfo(post, language, featuredInfos.get(post.id));
             result.add(new PublicPostListSnapshot(
                     post.slug,
                     copyMap(post.title),
@@ -844,8 +847,10 @@ public class PublicCacheRefreshService {
                     resolveAuthorName(post, authorNames),
                     tagsByPost.getOrDefault(post.id, List.of()),
                     copyList(post.visibilityRegions),
-                    coverInfo.url(),
+                    coverInfo.imageUrl(),
                     coverInfo.thumbhash(),
+                    coverInfo.type(),
+                    coverInfo.videoUrl(),
                     post.articleMode == null ? com.biliwind.blog.model.ArticleMode.STANDARD : post.articleMode,
                     post.tutorialMeta,
                     post.resourceMeta,
@@ -1020,7 +1025,49 @@ public class PublicCacheRefreshService {
             List<PublicStoreItemSnapshot> relatedStoreItems,
             com.biliwind.blog.model.ArticleMode articleMode,
             com.biliwind.blog.model.TutorialMeta tutorialMeta,
-            com.biliwind.blog.model.ResourceMeta resourceMeta) {
+            com.biliwind.blog.model.ResourceMeta resourceMeta,
+            com.biliwind.blog.model.CoverMeta coverMeta) {
+
+        public PublicPostSnapshot(
+                Long postId,
+                String slug,
+                Long publishedRevisionId,
+                Map<String, String> title,
+                Map<String, String> summary,
+                Map<String, String> aiSummary,
+                Short aiSummaryStatus,
+                Map<String, String> previewContent,
+                com.biliwind.blog.model.PostRenderType renderType,
+                Map<String, String> seoTitle,
+                Map<String, String> seoKeywords,
+                Map<String, String> seoDescription,
+                Map<String, String> categoryName,
+                String categorySlug,
+                List<PublicCategorySnapshot> categories,
+                String authorName,
+                OffsetDateTime publishedAt,
+                OffsetDateTime updatedAt,
+                Long viewCount,
+                Boolean featured,
+                Boolean allowComment,
+                short visibility,
+                long postPrice,
+                List<PublicTagSnapshot> tags,
+                List<PublicAttachmentSnapshot> attachments,
+                List<String> visibilityRegions,
+                List<String> contentDeclarations,
+                String repostPolicyCode,
+                List<PublicStoreItemSnapshot> relatedStoreItems,
+                com.biliwind.blog.model.ArticleMode articleMode,
+                com.biliwind.blog.model.TutorialMeta tutorialMeta,
+                com.biliwind.blog.model.ResourceMeta resourceMeta) {
+            this(postId, slug, publishedRevisionId, title, summary, aiSummary, aiSummaryStatus,
+                    previewContent, renderType, seoTitle, seoKeywords, seoDescription, categoryName,
+                    categorySlug, categories, authorName, publishedAt, updatedAt, viewCount, featured,
+                    allowComment, visibility, postPrice, tags, attachments, visibilityRegions,
+                    contentDeclarations, repostPolicyCode, relatedStoreItems,
+                    articleMode, tutorialMeta, resourceMeta, null);
+        }
 
         public PublicPostSnapshot(
                 Long postId,
@@ -1057,7 +1104,7 @@ public class PublicCacheRefreshService {
                     categorySlug, categories, authorName, publishedAt, updatedAt, viewCount, featured,
                     allowComment, visibility, postPrice, tags, attachments, visibilityRegions,
                     contentDeclarations, repostPolicyCode, relatedStoreItems,
-                    com.biliwind.blog.model.ArticleMode.STANDARD, null, null);
+                    com.biliwind.blog.model.ArticleMode.STANDARD, null, null, null);
         }
     }
 
@@ -1095,10 +1142,40 @@ public class PublicCacheRefreshService {
             List<String> visibilityRegions,
             String coverImageUrl,
             String coverThumbhash,
+            String coverType,
+            String coverVideoUrl,
             com.biliwind.blog.model.ArticleMode articleMode,
             com.biliwind.blog.model.TutorialMeta tutorialMeta,
             com.biliwind.blog.model.ResourceMeta resourceMeta,
             long viewCount) {
+
+        public PublicPostListSnapshot(
+                String slug,
+                Map<String, String> title,
+                Map<String, String> summary,
+                Map<String, String> aiSummary,
+                Short aiSummaryStatus,
+                OffsetDateTime publishedAt,
+                OffsetDateTime updatedAt,
+                OffsetDateTime createdAt,
+                Map<String, String> categoryName,
+                String categorySlug,
+                List<PublicCategorySnapshot> categories,
+                String authorName,
+                List<PublicTagSnapshot> tags,
+                List<String> visibilityRegions,
+                String coverImageUrl,
+                String coverThumbhash,
+                com.biliwind.blog.model.ArticleMode articleMode,
+                com.biliwind.blog.model.TutorialMeta tutorialMeta,
+                com.biliwind.blog.model.ResourceMeta resourceMeta,
+                long viewCount) {
+            this(slug, title, summary, aiSummary, aiSummaryStatus, publishedAt, updatedAt, createdAt,
+                    categoryName, categorySlug, categories, authorName, tags, visibilityRegions,
+                    coverImageUrl, coverThumbhash,
+                    coverImageUrl != null && !coverImageUrl.isBlank() ? "image" : null, null,
+                    articleMode, tutorialMeta, resourceMeta, viewCount);
+        }
 
         public PublicPostListSnapshot(
                 String slug,
@@ -1284,7 +1361,25 @@ public class PublicCacheRefreshService {
             List<PublicTagRef> tags,
             String coverImageUrl,
             String coverThumbhash,
+            String coverType,
+            String coverVideoUrl,
             long viewCount) {
+        public PublicCategoryPostItem(
+                String slug,
+                String title,
+                String summary,
+                String publishedAtText,
+                String categoryName,
+                List<PublicCategoryRef> categories,
+                List<PublicTagRef> tags,
+                String coverImageUrl,
+                String coverThumbhash,
+                long viewCount) {
+            this(slug, title, summary, publishedAtText, categoryName, categories, tags,
+                    coverImageUrl, coverThumbhash,
+                    coverImageUrl != null && !coverImageUrl.isBlank() ? "image" : null, null, viewCount);
+        }
+
         public PublicCategoryPostItem(
                 String slug,
                 String title,
@@ -1310,7 +1405,25 @@ public class PublicCacheRefreshService {
             List<PublicTagRef> tags,
             String coverImageUrl,
             String coverThumbhash,
+            String coverType,
+            String coverVideoUrl,
             long viewCount) {
+        public PublicTagPostItem(
+                String slug,
+                String title,
+                String summary,
+                String publishedAtText,
+                String categoryName,
+                List<PublicCategoryRef> categories,
+                List<PublicTagRef> tags,
+                String coverImageUrl,
+                String coverThumbhash,
+                long viewCount) {
+            this(slug, title, summary, publishedAtText, categoryName, categories, tags,
+                    coverImageUrl, coverThumbhash,
+                    coverImageUrl != null && !coverImageUrl.isBlank() ? "image" : null, null, viewCount);
+        }
+
         public PublicTagPostItem(
                 String slug,
                 String title,

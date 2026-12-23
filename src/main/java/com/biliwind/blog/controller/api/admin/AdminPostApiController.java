@@ -292,6 +292,7 @@ public class AdminPostApiController {
         post.articleMode = request.articleMode() == null ? ArticleMode.STANDARD : ArticleMode.fromCode(request.articleMode());
         post.tutorialMeta = request.tutorialMeta();
         post.resourceMeta = request.resourceMeta();
+        post.coverMeta = normalizeAndValidateCoverMeta(request.coverMeta());
 
         List<Long> initialCategoryIds = request.categoryIds() != null
                 ? request.categoryIds()
@@ -367,6 +368,7 @@ public class AdminPostApiController {
 
         boolean changed = false;
 
+        CoverMeta previousCoverMeta = post.coverMeta;
         changed |= updateBasicFields(post, request);
         changed |= updateCategories(post, request);
 
@@ -378,7 +380,12 @@ public class AdminPostApiController {
             changed |= updatePostTags(post, request.tagIds());
         }
 
-        changed |= updateContent(post, request);
+        boolean contentChanged = updateContent(post, request);
+        changed |= contentChanged;
+        if (!contentChanged && !Objects.equals(previousCoverMeta, post.coverMeta)) {
+            mediaService.syncPostReferences(post,
+                    post.currentRevision == null ? Map.of() : post.currentRevision.contentMarkdown);
+        }
 
         if (!changed) {
             throw conflict("内容相同");
@@ -971,6 +978,7 @@ public class AdminPostApiController {
                 post.articleMode == null ? ArticleMode.STANDARD.code() : post.articleMode.code(),
                 post.tutorialMeta,
                 post.resourceMeta,
+                post.coverMeta,
                 post.allowComment == null ? true : post.allowComment,
                 post.publishIp,
                 post.publishLocation);
@@ -1271,6 +1279,14 @@ public class AdminPostApiController {
             }
         }
 
+        if (request.coverMeta() != null) {
+            CoverMeta nextCover = normalizeAndValidateCoverMeta(request.coverMeta());
+            if (!Objects.equals(post.coverMeta, nextCover)) {
+                post.coverMeta = nextCover;
+                changed = true;
+            }
+        }
+
         if (request.status() != null) {
             PostStatus nextStatus = PostStatus.fromCode(request.status());
             if (nextStatus == null) {
@@ -1470,9 +1486,48 @@ public class AdminPostApiController {
                 post.articleMode == null ? ArticleMode.STANDARD.code() : post.articleMode.code(),
                 post.tutorialMeta,
                 post.resourceMeta,
+                post.coverMeta,
                 post.allowComment == null ? true : post.allowComment,
                 post.publishIp,
                 post.publishLocation);
+    }
+
+    private CoverMeta normalizeAndValidateCoverMeta(CoverMeta raw) {
+        if (raw == null) {
+            return null;
+        }
+        String rawType = raw.type() == null ? "" : raw.type().trim().toLowerCase(Locale.ROOT);
+        if (rawType.isEmpty() || "auto".equals(rawType)) {
+            return null;
+        }
+        if ("image".equals(rawType)) {
+            String imageUrl = raw.imageUrl() == null ? null : raw.imageUrl().trim();
+            if (imageUrl == null || imageUrl.isEmpty()) {
+                throw badRequest("图片封面地址不能为空");
+            }
+            if (!com.biliwind.blog.service.PublicMediaUrlPolicy.isAllowedImageSource(imageUrl)) {
+                throw badRequest("封面图片地址不在允许的域名范围内");
+            }
+            return new CoverMeta("image", imageUrl, null, null, raw.mediaId(), null);
+        }
+        if ("video".equals(rawType)) {
+            String videoUrl = raw.videoUrl() == null ? null : raw.videoUrl().trim();
+            if (videoUrl == null || videoUrl.isEmpty()) {
+                throw badRequest("视频封面地址不能为空");
+            }
+            if (!com.biliwind.blog.service.PublicMediaUrlPolicy.isAllowedMediaSource(videoUrl)) {
+                throw badRequest("封面视频地址不在允许的域名范围内");
+            }
+            String posterUrl = raw.posterUrl() == null ? null : raw.posterUrl().trim();
+            if (posterUrl != null && posterUrl.isEmpty()) {
+                posterUrl = null;
+            }
+            if (posterUrl != null && !com.biliwind.blog.service.PublicMediaUrlPolicy.isAllowedImageSource(posterUrl)) {
+                throw badRequest("视频封面图地址不在允许的域名范围内");
+            }
+            return new CoverMeta("video", null, videoUrl, posterUrl, raw.mediaId(), raw.posterMediaId());
+        }
+        throw badRequest("不支持的封面类型: " + raw.type());
     }
 
     @POST

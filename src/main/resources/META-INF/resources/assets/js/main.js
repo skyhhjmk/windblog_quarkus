@@ -1303,7 +1303,16 @@
         }
 
         function prepareCoverTransitionClone(cloneElement, capturedItem) {
-            cloneElement.classList.remove('post-list-cover', 'post-header-cover', 'has-thumbhash');
+            cloneElement.classList.remove(
+                'post-list-cover', 'post-header-cover', 'post-video-hero-stage',
+                'is-video-cover', 'is-hover-playing', 'is-hover-loading',
+                'is-playing', 'is-started', 'is-controls-hidden', 'has-thumbhash'
+            );
+            cloneElement.querySelectorAll(
+                'video, .post-list-video-indicator, .post-list-video-progress, .post-list-cover-link, .post-video-hero-bigplay, .post-video-hero-controls'
+            ).forEach(function (node) {
+                node.remove();
+            });
             cloneElement.style.minHeight = '0';
             cloneElement.style.maxHeight = 'none';
             cloneElement.style.margin = '0';
@@ -1345,7 +1354,7 @@
                 cloneElement.insertBefore(imgElement, cloneElement.firstChild);
             }
             if (imgElement) {
-                imgElement.classList.remove('post-header-cover-img');
+                imgElement.classList.remove('post-header-cover-img', 'post-video-hero-poster');
                 imgElement.classList.add('post-list-cover-img', 'is-loaded');
                 if (sourceCover.isTallCrop) {
                     imgElement.classList.add('is-tall-crop');
@@ -1516,12 +1525,14 @@
                     if (targetImg && targetImg.classList.contains('is-tall-crop') && preparedItem.coverNodes && preparedItem.coverNodes.imgElement) {
                         preparedItem.coverNodes.imgElement.classList.add('is-tall-crop');
                     }
+                    const isVideoHeroTarget = preparedItem.targetElement.classList.contains('post-video-hero-stage');
+                    const defaultOpacity = isVideoHeroTarget ? 1 : 0.78;
                     const computedImgOpacity = targetImg
                         ? parseFloat(window.getComputedStyle(targetImg).opacity)
-                        : 0.78;
-                    const targetImgOpacity = (!isNaN(computedImgOpacity) && computedImgOpacity > 0)
-                        ? computedImgOpacity
-                        : 0.78;
+                        : defaultOpacity;
+                    const targetImgOpacity = isVideoHeroTarget
+                        ? 1
+                        : ((!isNaN(computedImgOpacity) && computedImgOpacity > 0) ? computedImgOpacity : 0.78);
                     preparedItem.targetCoverState = {
                         imgOpacity: targetImgOpacity,
                         gradientOpacity: preparedItem.targetElement.querySelector('.post-header-cover-gradient') ? 1 : 0

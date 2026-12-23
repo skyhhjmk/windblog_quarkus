@@ -365,14 +365,16 @@ public class PostController {
                 : com.biliwind.blog.common.helper.PostCoverImageHelper
                         .findFeaturedImageInfos(List.of(postEntity.id))
                         .get(postEntity.id);
-        PostCoverImageHelper.CoverImageInfo coverInfo = postEntity != null
+        PostCoverImageHelper.CoverInfo coverInfo = postEntity != null
                 ? com.biliwind.blog.common.helper.PostCoverImageHelper
-                        .resolveCoverImageInfo(postEntity, resolvedLang, featuredInfo)
-                : new PostCoverImageHelper.CoverImageInfo(
-                        com.biliwind.blog.common.helper.PostCoverImageHelper.firstImageUrl(snapshot.previewContent(), resolvedLang),
-                        null);
-        String postCoverImageUrl = coverInfo.url();
+                        .resolveCoverInfo(postEntity, resolvedLang, featuredInfo)
+                : com.biliwind.blog.common.helper.PostCoverImageHelper
+                        .resolveCoverInfo(snapshot.coverMeta(), snapshot.previewContent(), resolvedLang, featuredInfo);
+        String postCoverType = coverInfo.type();
+        String postCoverImageUrl = coverInfo.imageUrl();
+        String postCoverVideoUrl = coverInfo.videoUrl();
         String postCoverThumbhash = coverInfo.thumbhash();
+        boolean isVideoCover = coverInfo.isVideo();
 
         com.biliwind.blog.model.ArticleMode articleMode = snapshot.articleMode() == null
                 ? com.biliwind.blog.model.ArticleMode.STANDARD
@@ -432,8 +434,11 @@ public class PostController {
                 .put("resourceChecksumSha256", resourceChecksumSha256)
                 .put("resourceChecksumMd5", resourceChecksumMd5)
                 .put("resourceMirrors", resourceMirrors)
+                .put("postCoverType", postCoverType)
                 .put("postCoverImageUrl", postCoverImageUrl)
+                .put("postCoverVideoUrl", postCoverVideoUrl)
                 .put("postCoverThumbhash", postCoverThumbhash)
+                .put("isVideoCover", isVideoCover)
                 .derived("wordCount", () -> com.biliwind.blog.common.helper.PostHelper
                         .calculateWordCount(renderedBody.get().body()))
                 .derived("readingTimeMinutes", () -> com.biliwind.blog.common.helper.PostHelper
@@ -490,7 +495,7 @@ public class PostController {
                                 contentLanguage)
                         : null)
                 .derived("ogData", () -> buildOgData(canonicalUrl, seoTitle, pageDescription,
-                        publicHtml.get(), snapshot, contentLanguage))
+                        publicHtml.get(), snapshot, contentLanguage, postCoverImageUrl))
                 .derived("jsonLd", () -> structuredDataService.article(snapshot, seoTitle, pageDescription,
                         canonicalUrl, contentLanguage, publicHtml.get()))
                 .put("pageIdentity", identity)
@@ -621,10 +626,13 @@ public class PostController {
 
         PostCoverImageHelper.CoverImageInfo featuredInfo = snapshot.postId() == null ? null
                 : PostCoverImageHelper.findFeaturedImageInfos(List.of(snapshot.postId())).get(snapshot.postId());
-        String postCoverImageUrl = featuredInfo != null && featuredInfo.url() != null && !featuredInfo.url().isBlank()
-                ? featuredInfo.url()
-                : PostCoverImageHelper.firstImageUrl(contentMap, resolvedLang);
-        String postCoverThumbhash = featuredInfo != null ? featuredInfo.thumbhash() : null;
+        PostCoverImageHelper.CoverInfo coverInfo = PostCoverImageHelper.resolveCoverInfo(
+                snapshot.coverMeta(), contentMap, resolvedLang, featuredInfo);
+        String postCoverType = coverInfo.type();
+        String postCoverImageUrl = coverInfo.imageUrl();
+        String postCoverVideoUrl = coverInfo.videoUrl();
+        String postCoverThumbhash = coverInfo.thumbhash();
+        boolean isVideoCover = coverInfo.isVideo();
 
         ArticleMode articleMode = snapshot.articleMode() == null ? ArticleMode.STANDARD : snapshot.articleMode();
         TutorialMeta tutorialMeta = snapshot.tutorialMeta();
@@ -688,8 +696,11 @@ public class PostController {
                 .put("resourceChecksumSha256", resourceChecksumSha256)
                 .put("resourceChecksumMd5", resourceChecksumMd5)
                 .put("resourceMirrors", resourceMirrors)
+                .put("postCoverType", postCoverType)
                 .put("postCoverImageUrl", postCoverImageUrl)
+                .put("postCoverVideoUrl", postCoverVideoUrl)
                 .put("postCoverThumbhash", postCoverThumbhash)
+                .put("isVideoCover", isVideoCover)
                 .put("wordCount", wordCount)
                 .put("readingTimeMinutes", readingTimeMinutes)
                 .put("internalLinkGraphVisible", false)
@@ -765,7 +776,8 @@ public class PostController {
     private java.util.Map<String, String> buildOgData(String canonicalUrl, String title, String summary,
                                                       String publicHtml,
                                                       com.biliwind.blog.service.PublicCacheRefreshService.PublicPostSnapshot snapshot,
-                                                      String language) {
+                                                      String language,
+                                                      String coverImageUrl) {
         java.util.Map<String, String> og = new java.util.HashMap<>();
         og.put("og:title", title);
         og.put("og:description", summary != null ? summary : "");
@@ -784,7 +796,15 @@ public class PostController {
         List<String> images = com.biliwind.blog.service.StructuredDataService.imageUrls(publicHtml, canonicalUrl);
         String imageUrl;
         boolean usingDynamicOg = false;
-        if (!images.isEmpty()) {
+        if (snapshot.coverMeta() != null && snapshot.coverMeta().isManual()
+                && coverImageUrl != null && !coverImageUrl.isBlank()) {
+            try {
+                java.net.URI base = java.net.URI.create(canonicalUrl);
+                imageUrl = base.resolve(coverImageUrl.trim()).toString();
+            } catch (Exception ignored) {
+                imageUrl = coverImageUrl.trim();
+            }
+        } else if (!images.isEmpty()) {
             imageUrl = images.getFirst();
         } else if (ogImageService != null && ogImageService.isEnabled()
                 && snapshot.visibility() == 0 && snapshot.slug() != null && !snapshot.slug().isBlank()) {

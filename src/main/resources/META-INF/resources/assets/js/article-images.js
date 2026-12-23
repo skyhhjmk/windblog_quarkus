@@ -160,7 +160,7 @@
     function markLoaded(image) {
         if (!image) return;
         image.classList.add('is-loaded');
-        var parent = image.closest('.has-thumbhash, .image-wrapper, .post-list-cover, .post-header-cover');
+        var parent = image.closest('.has-thumbhash, .image-wrapper, .post-list-cover, .post-header-cover, .post-video-hero-stage');
         if (parent) {
             var placeholder = parent.querySelector('.placeholder');
             if (placeholder) {
@@ -236,7 +236,7 @@
             image.setAttribute('decoding', 'async');
         }
 
-        var container = image.closest('.post-list-cover, .post-header-cover');
+        var container = image.closest('.post-list-cover, .post-header-cover, .post-video-hero-stage');
         if (container && container.querySelector('.placeholder[data-thumbhash]')) {
             container.classList.add('has-thumbhash');
         }
@@ -263,7 +263,7 @@
             });
         }
         canvases.forEach(function (canvas) {
-            var parent = canvas.closest('.image-wrapper, .post-list-cover, .post-header-cover');
+            var parent = canvas.closest('.image-wrapper, .post-list-cover, .post-header-cover, .post-video-hero-stage');
             if (parent) {
                 parent.classList.add('has-thumbhash');
             }
@@ -279,12 +279,12 @@
         if (root.matches && root.matches('.prose img[src]')) {
             prepareImage(root);
         }
-        if (root.matches && root.matches('.post-list-cover-img[src], .post-header-cover-img[src]')) {
+        if (root.matches && root.matches('.post-list-cover-img[src], .post-header-cover-img[src], .post-video-hero-poster[src]')) {
             prepareCoverImage(root);
         }
         if (root.querySelectorAll) {
             root.querySelectorAll('.prose img[src]').forEach(prepareImage);
-            root.querySelectorAll('.post-list-cover-img[src], .post-header-cover-img[src]').forEach(prepareCoverImage);
+            root.querySelectorAll('.post-list-cover-img[src], .post-header-cover-img[src], .post-video-hero-poster[src]').forEach(prepareCoverImage);
         }
     }
 

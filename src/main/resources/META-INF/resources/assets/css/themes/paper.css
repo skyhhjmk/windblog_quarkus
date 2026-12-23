@@ -339,7 +339,8 @@ html[data-theme="paper"] .prose hr {
     mask: var(--wb-cut-mark) 0 50% / 24px 10px repeat-x;
 }
 
-html[data-theme="paper"] .post-list-cover {
+html[data-theme="paper"] .post-list-cover,
+html[data-theme="paper"] .post-video-hero-card {
     border-radius: 2px;
     border-style: solid;
 }

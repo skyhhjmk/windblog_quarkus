@@ -44,6 +44,7 @@ class SecurityHeadersFilterTest {
         String csp = enforced.toString();
         assertTrue(csp.contains("frame-ancestors 'none'"));
         assertTrue(csp.contains("img-src 'self' data: blob:"));
+        assertTrue(csp.contains("media-src 'self' data: blob:"));
         assertTrue(csp.contains("style-src-attr 'unsafe-inline'"));
         assertFalse(csp.contains("pagead2.googlesyndication.com"));
         assertTrue(csp.contains("'wasm-unsafe-eval'"));

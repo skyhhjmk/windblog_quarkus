@@ -1,12 +1,15 @@
 package com.biliwind.blog.common.helper;
 
+import com.biliwind.blog.model.CoverMeta;
 import org.junit.jupiter.api.Test;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PostCoverImageHelperTest {
 
@@ -61,5 +64,66 @@ class PostCoverImageHelperTest {
                 PostCoverImageHelper.resolveCoverImageInfo(null, "zh-cn", info);
         assertEquals("/uploads/a.webp", resolved.url());
         assertEquals("someThumbHash", resolved.thumbhash());
+    }
+
+    @Test
+    void shouldPreferManualImageCoverOverFeaturedAndBodyImages() {
+        CoverMeta meta = new CoverMeta("image", "/uploads/manual.webp", null, null, 1L, null);
+        PostCoverImageHelper.CoverImageInfo featured =
+                new PostCoverImageHelper.CoverImageInfo("/uploads/featured.webp", "th");
+        Map<String, String> content = Map.of("zh-cn", "![body](/uploads/body.webp)");
+
+        PostCoverImageHelper.CoverInfo resolved =
+                PostCoverImageHelper.resolveCoverInfo(meta, content, "zh-cn", featured);
+
+        assertEquals("image", resolved.type());
+        assertEquals("/uploads/manual.webp", resolved.imageUrl());
+        assertNull(resolved.videoUrl());
+        assertFalse(resolved.isVideo());
+        assertTrue(resolved.hasCover());
+    }
+
+    @Test
+    void shouldResolveManualVideoCoverWithAndWithoutPoster() {
+        CoverMeta withPoster = new CoverMeta(
+                "video", null, "/uploads/demo.mp4", "/uploads/poster.jpg", null, null);
+        PostCoverImageHelper.CoverInfo resolvedWithPoster =
+                PostCoverImageHelper.resolveCoverInfo(withPoster, Map.of(), "zh-cn", null);
+
+        assertEquals("video", resolvedWithPoster.type());
+        assertEquals("/uploads/demo.mp4", resolvedWithPoster.videoUrl());
+        assertEquals("/uploads/poster.jpg", resolvedWithPoster.imageUrl());
+        assertTrue(resolvedWithPoster.isVideo());
+        assertTrue(resolvedWithPoster.hasCover());
+
+        CoverMeta withoutPoster = new CoverMeta(
+                "video", null, "/uploads/demo.mp4", null, null, null);
+        PostCoverImageHelper.CoverInfo resolvedWithoutPoster =
+                PostCoverImageHelper.resolveCoverInfo(withoutPoster, Map.of(), "zh-cn", null);
+
+        assertEquals("video", resolvedWithoutPoster.type());
+        assertEquals("/uploads/demo.mp4", resolvedWithoutPoster.videoUrl());
+        assertNull(resolvedWithoutPoster.imageUrl());
+        assertTrue(resolvedWithoutPoster.isVideo());
+        assertTrue(resolvedWithoutPoster.hasCover());
+    }
+
+    @Test
+    void shouldFallbackToBodyImageWhenCoverIsAutoOrDisallowedHost() {
+        Map<String, String> content = Map.of("zh-cn", "![body](/uploads/body.webp)");
+
+        CoverMeta autoMeta = new CoverMeta("auto", null, null, null, null, null);
+        PostCoverImageHelper.CoverInfo autoResolved =
+                PostCoverImageHelper.resolveCoverInfo(autoMeta, content, "zh-cn", null);
+        assertEquals("image", autoResolved.type());
+        assertEquals("/uploads/body.webp", autoResolved.imageUrl());
+
+        CoverMeta evilVideo = new CoverMeta(
+                "video", null, "https://evil.example/a.mp4", "https://evil.example/p.jpg", null, null);
+        PostCoverImageHelper.CoverInfo evilResolved =
+                PostCoverImageHelper.resolveCoverInfo(evilVideo, content, "zh-cn", null);
+        assertEquals("image", evilResolved.type());
+        assertEquals("/uploads/body.webp", evilResolved.imageUrl());
+        assertFalse(evilResolved.isVideo());
     }
 }

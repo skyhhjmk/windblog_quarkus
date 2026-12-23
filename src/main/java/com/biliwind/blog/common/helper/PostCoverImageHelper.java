@@ -1,5 +1,6 @@
 package com.biliwind.blog.common.helper;
 
+import com.biliwind.blog.model.CoverMeta;
 import com.biliwind.blog.model.Media;
 import com.biliwind.blog.model.Post;
 import com.biliwind.blog.model.PostMedia;
@@ -45,6 +46,21 @@ public final class PostCoverImageHelper {
 
     public record CoverImageInfo(String url, String thumbhash) {
         public static final CoverImageInfo EMPTY = new CoverImageInfo(null, null);
+    }
+
+    /**
+     * Resolved cover metadata supporting both image covers and video covers (with optional poster).
+     */
+    public record CoverInfo(String type, String imageUrl, String videoUrl, String thumbhash) {
+        public static final CoverInfo EMPTY = new CoverInfo(null, null, null, null);
+
+        public boolean isVideo() {
+            return "video".equals(type) && videoUrl != null && !videoUrl.isBlank();
+        }
+
+        public boolean hasCover() {
+            return isVideo() || (imageUrl != null && !imageUrl.isBlank());
+        }
     }
 
     /**
@@ -97,22 +113,135 @@ public final class PostCoverImageHelper {
      * Resolves both cover image URL and ThumbHash for a post.
      */
     public static CoverImageInfo resolveCoverImageInfo(Post post, String language, CoverImageInfo featuredInfo) {
-        if (featuredInfo != null && featuredInfo.url() != null && !featuredInfo.url().isBlank()) {
-            if (featuredInfo.thumbhash() != null && !featuredInfo.thumbhash().isBlank()) {
-                return featuredInfo;
+        CoverInfo info = resolveCoverInfo(post, language, featuredInfo);
+        if (info.imageUrl() == null || info.imageUrl().isBlank()) {
+            return CoverImageInfo.EMPTY;
+        }
+        return new CoverImageInfo(info.imageUrl(), info.thumbhash());
+    }
+
+    /**
+     * Resolves full cover information (image or video + poster) for a post.
+     */
+    public static CoverInfo resolveCoverInfo(Post post, String language, CoverImageInfo featuredInfo) {
+        Map<String, String> localizedContent = (post == null || post.publishedRevision == null)
+                ? null : post.publishedRevision.contentMarkdown;
+        CoverMeta coverMeta = post == null ? null : post.coverMeta;
+        return resolveCoverInfo(coverMeta, localizedContent, language, featuredInfo);
+    }
+
+    /**
+     * Resolves full cover information with priority:
+     * 1. Manual video cover (poster from coverMeta, or extracted media metadata coverUrl)
+     * 2. Manual image cover
+     * 3. Explicit featured-image association (post_media.usage_type = 1)
+     * 4. First usable image in the localized article body
+     */
+    public static CoverInfo resolveCoverInfo(CoverMeta coverMeta,
+                                             Map<String, String> localizedContent,
+                                             String language,
+                                             CoverImageInfo featuredInfo) {
+        if (coverMeta != null && coverMeta.isVideo()) {
+            String videoUrl = usableMediaUrl(coverMeta.videoUrl());
+            if (videoUrl != null) {
+                String posterUrl = resolveVideoPosterUrl(coverMeta, videoUrl);
+                String th = posterUrl != null ? safeResolveThumbhashForUrl(posterUrl) : null;
+                return new CoverInfo("video", posterUrl, videoUrl, th);
             }
-            String th = resolveThumbhashForUrl(featuredInfo.url());
-            return new CoverImageInfo(featuredInfo.url(), th);
         }
-        if (post == null || post.publishedRevision == null) {
-            return CoverImageInfo.EMPTY;
+        if (coverMeta != null && coverMeta.isImage()) {
+            String imageUrl = usableUrl(coverMeta.imageUrl());
+            if (imageUrl != null) {
+                String th = safeResolveThumbhashForUrl(imageUrl);
+                return new CoverInfo("image", imageUrl, null, th);
+            }
         }
-        String firstUrl = firstImageUrl(post.publishedRevision.contentMarkdown, language);
+        if (featuredInfo != null && featuredInfo.url() != null && !featuredInfo.url().isBlank()) {
+            String th = (featuredInfo.thumbhash() != null && !featuredInfo.thumbhash().isBlank())
+                    ? featuredInfo.thumbhash()
+                    : safeResolveThumbhashForUrl(featuredInfo.url());
+            return new CoverInfo("image", featuredInfo.url(), null, th);
+        }
+        if (localizedContent == null || localizedContent.isEmpty()) {
+            return CoverInfo.EMPTY;
+        }
+        String firstUrl = firstImageUrl(localizedContent, language);
         if (firstUrl == null || firstUrl.isBlank()) {
-            return CoverImageInfo.EMPTY;
+            return CoverInfo.EMPTY;
         }
-        String th = resolveThumbhashForUrl(firstUrl);
-        return new CoverImageInfo(firstUrl, th);
+        String th = safeResolveThumbhashForUrl(firstUrl);
+        return new CoverInfo("image", firstUrl, null, th);
+    }
+
+    private static String resolveVideoPosterUrl(CoverMeta coverMeta, String videoUrl) {
+        String explicitPoster = usableUrl(coverMeta.posterUrl());
+        if (explicitPoster != null) {
+            return explicitPoster;
+        }
+        if (coverMeta.mediaId() != null) {
+            try {
+                Media media = Media.findById(coverMeta.mediaId());
+                String extracted = extractVideoCoverFromMedia(media);
+                if (extracted != null) {
+                    return extracted;
+                }
+            } catch (RuntimeException ignored) {
+                // Unit tests without an active persistence context skip DB lookup.
+            }
+        }
+        String storageKey = extractUploadStorageKey(videoUrl);
+        if (storageKey != null) {
+            try {
+                Media media = Media.<Media>find("storageKey = ?1 and deletedAt is null", storageKey).firstResult();
+                String extracted = extractVideoCoverFromMedia(media);
+                if (extracted != null) {
+                    return extracted;
+                }
+            } catch (RuntimeException ignored) {
+                // Unit tests without an active persistence context skip DB lookup.
+            }
+        }
+        return null;
+    }
+
+    private static String extractVideoCoverFromMedia(Media media) {
+        if (media == null || media.deletedAt != null || media.metadata == null) {
+            return null;
+        }
+        Object value = media.metadata.get("coverUrl");
+        if (value instanceof String text) {
+            return usableUrl(text);
+        }
+        return null;
+    }
+
+    private static String extractUploadStorageKey(String url) {
+        if (url == null || url.isBlank()) {
+            return null;
+        }
+        String path = url.trim();
+        try {
+            java.net.URI uri = java.net.URI.create(path);
+            if (uri.isAbsolute() && uri.getPath() != null) {
+                path = uri.getPath();
+            }
+        } catch (Exception ignored) {
+        }
+        if (path.startsWith("/uploads/")) {
+            String key = path.substring("/uploads/".length());
+            if (!key.isBlank() && !key.contains("/")) {
+                return key;
+            }
+        }
+        return null;
+    }
+
+    private static String safeResolveThumbhashForUrl(String url) {
+        try {
+            return resolveThumbhashForUrl(url);
+        } catch (RuntimeException ignored) {
+            return null;
+        }
     }
 
     /**
@@ -265,6 +394,17 @@ public final class PostCoverImageHelper {
         }
         String candidate = HTML_ENTITY.matcher(raw.trim()).replaceAll("&");
         if (candidate.isBlank() || !PublicMediaUrlPolicy.isAllowedImageSource(candidate)) {
+            return null;
+        }
+        return candidate;
+    }
+
+    private static String usableMediaUrl(String raw) {
+        if (raw == null) {
+            return null;
+        }
+        String candidate = HTML_ENTITY.matcher(raw.trim()).replaceAll("&");
+        if (candidate.isBlank() || !PublicMediaUrlPolicy.isAllowedMediaSource(candidate)) {
             return null;
         }
         return candidate;

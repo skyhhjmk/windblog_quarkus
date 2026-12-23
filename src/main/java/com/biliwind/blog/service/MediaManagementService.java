@@ -181,6 +181,11 @@ public class MediaManagementService {
      */
     @Transactional
     public AdminMediaDtos.MediaListResult listMedia(int page, int pageSize, boolean unreferencedOnly, boolean failedOnly) {
+        return listMedia(page, pageSize, unreferencedOnly, failedOnly, null);
+    }
+
+    @Transactional
+    public AdminMediaDtos.MediaListResult listMedia(int page, int pageSize, boolean unreferencedOnly, boolean failedOnly, Short mediaType) {
         // 确保页码和每页数量在有效范围内
         int safePage = Math.max(page, 1);
         int safeSize = Math.max(1, Math.min(pageSize, 100));
@@ -189,6 +194,9 @@ public class MediaManagementService {
         if (unreferencedOnly) {
             where += " and id not in (select pm.media.id from PostMedia pm)";
         }
+        if (mediaType != null) {
+            where += " and mediaType = " + mediaType.shortValue();
+        }
         List<Media> medias;
         long total;
         if (failedOnly) {
@@ -196,6 +204,9 @@ public class MediaManagementService {
             String nativeWhere = "deleted_at is null and metadata->>'importStatus' = 'failed'";
             if (unreferencedOnly) {
                 nativeWhere += " and id not in (select media_id from post_media)";
+            }
+            if (mediaType != null) {
+                nativeWhere += " and media_type = " + mediaType.shortValue();
             }
 
             // 执行计数查询
@@ -388,29 +399,64 @@ public class MediaManagementService {
         // 删除旧引用
         PostMedia.delete("post.id = ?1", post.id);
 
-        if (contentMap == null || contentMap.isEmpty()) {
+        boolean hasContent = contentMap != null && !contentMap.isEmpty();
+        boolean hasCoverMeta = post.coverMeta != null && post.coverMeta.isManual();
+        if (!hasContent && !hasCoverMeta) {
             return;
         }
 
         List<Media> medias = Media.list("deletedAt is null");
+        Map<Long, Media> mediaById = new HashMap<>();
         Map<String, List<Media>> mediaByPathKey = new HashMap<>();
         for (Media m : medias) {
+            mediaById.put(m.id, m);
             Set<String> keys = getMediaIdentityKeys(m);
             for (String key : keys) {
                 mediaByPathKey.computeIfAbsent(key, k -> new ArrayList<>()).add(m);
             }
         }
 
-        String content = normalizeContent(contentMap);
-        Set<String> extractedKeys = extractReferenceKeys(content);
-
         Set<Long> matchedInPost = new HashSet<>();
-        for (String key : extractedKeys) {
-            List<Media> matches = mediaByPathKey.get(key);
-            if (matches != null) {
-                for (Media m : matches) {
-                    if (matchedInPost.add(m.id)) {
-                        persistReference(post, m);
+        // First persist explicit cover media references with usageType = 1 so they
+        // take precedence over body references (usageType = 0) when deduplicated.
+        if (hasCoverMeta) {
+            com.biliwind.blog.model.CoverMeta cm = post.coverMeta;
+            List<Long> explicitIds = new ArrayList<>();
+            if (cm.mediaId() != null) explicitIds.add(cm.mediaId());
+            if (cm.posterMediaId() != null) explicitIds.add(cm.posterMediaId());
+            for (Long mediaId : explicitIds) {
+                Media m = mediaById.get(mediaId);
+                if (m != null && matchedInPost.add(m.id)) {
+                    persistReference(post, m, (short) 1);
+                }
+            }
+            List<String> coverUrls = new ArrayList<>();
+            if (cm.imageUrl() != null && !cm.imageUrl().isBlank()) coverUrls.add(cm.imageUrl());
+            if (cm.videoUrl() != null && !cm.videoUrl().isBlank()) coverUrls.add(cm.videoUrl());
+            if (cm.posterUrl() != null && !cm.posterUrl().isBlank()) coverUrls.add(cm.posterUrl());
+            for (String url : coverUrls) {
+                String pathKey = normalizeUrlToPath(url);
+                List<Media> matches = mediaByPathKey.get(pathKey);
+                if (matches != null) {
+                    for (Media m : matches) {
+                        if (matchedInPost.add(m.id)) {
+                            persistReference(post, m, (short) 1);
+                        }
+                    }
+                }
+            }
+        }
+
+        if (hasContent) {
+            String content = normalizeContent(contentMap);
+            Set<String> extractedKeys = extractReferenceKeys(content);
+            for (String key : extractedKeys) {
+                List<Media> matches = mediaByPathKey.get(key);
+                if (matches != null) {
+                    for (Media m : matches) {
+                        if (matchedInPost.add(m.id)) {
+                            persistReference(post, m, (short) 0);
+                        }
                     }
                 }
             }
@@ -1696,11 +1742,15 @@ public class MediaManagementService {
      * @param media 媒体对象
      */
     private void persistReference(Post post, Media media) {
+        persistReference(post, media, (short) 0);
+    }
+
+    private void persistReference(Post post, Media media, short usageType) {
         PostMedia entry = new PostMedia();
         entry.id = new PostMediaId(post.id, media.id);
         entry.post = post;
         entry.media = media;
-        entry.usageType = 0;
+        entry.usageType = usageType;
         entry.position = null;
         entry.createdAt = OffsetDateTime.now();
         entry.persist();
