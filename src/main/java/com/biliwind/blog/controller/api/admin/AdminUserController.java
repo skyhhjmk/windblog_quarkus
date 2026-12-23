@@ -40,6 +40,9 @@ public class AdminUserController {
     com.biliwind.blog.service.AuditService auditService;
 
     @Inject
+    com.biliwind.blog.service.AvatarService avatarService;
+
+    @Inject
     jakarta.enterprise.event.Event<com.biliwind.blog.service.edge.DataSyncEvent> dataSyncEvent;
 
     @GET
@@ -130,9 +133,14 @@ public class AdminUserController {
     }
 
     private AdminUserItem toItem(User user) {
-        String avatar = user.avatar;
-        if (avatar == null || avatar.isBlank()) {
-            avatar = "https://ui-avatars.com/api/?name=" + user.username;
+        String avatar;
+        if (avatarService != null) {
+            avatar = avatarService.resolveUserAvatar(user).primaryUrl();
+        } else {
+            avatar = user.avatar;
+            if (avatar == null || avatar.isBlank()) {
+                avatar = com.biliwind.blog.service.AvatarService.DEFAULT_AVATAR_URL;
+            }
         }
         return new AdminUserItem(
                 user.id,

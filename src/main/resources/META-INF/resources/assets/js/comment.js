@@ -8,6 +8,31 @@
     const commentIndex = new Map();
     const guestInfoStorageKey = 'windblog.comment.guest-info.v1';
     const commentButtonCtrls = new WeakMap();
+    const DEFAULT_AVATAR_URL = '/assets/img/avatar-default.svg';
+
+    function bindAvatarFallback() {
+        if (window.__windblogAvatarFallbackBound) return;
+        window.__windblogAvatarFallbackBound = true;
+        document.addEventListener('error', (event) => {
+            const img = event.target;
+            if (!img || img.tagName !== 'IMG') return;
+            if (img.dataset.avatarFallbackDone === '1') return;
+            const fallback = img.dataset.avatarFallback;
+            if (fallback && img.dataset.avatarFallbackTried !== '1') {
+                img.dataset.avatarFallbackTried = '1';
+                img.dataset.avatarFallback = '';
+                img.src = fallback;
+                return;
+            }
+            const currentSrc = img.getAttribute('src') || '';
+            if (currentSrc !== DEFAULT_AVATAR_URL && img.dataset.avatarFallbackTried === '1') {
+                img.dataset.avatarFallbackDone = '1';
+                img.src = DEFAULT_AVATAR_URL;
+            }
+        }, true);
+    }
+
+    bindAvatarFallback();
 
     function getCommentRoot() {
         return document.getElementById('comment-section');
@@ -240,10 +265,14 @@
             }
         }
 
+        const avatarSrc = node.avatar || DEFAULT_AVATAR_URL;
+        const avatarFallback = node.avatarFallback || DEFAULT_AVATAR_URL;
+        const avatarSize = isMini ? 28 : 36;
         const commentHtml = `
             <article class="comment-item card card-static ${isMini ? 'comment-mini' : ''}" id="comment-${safeId}">
                 <div class="comment-meta">
                     <div class="flex items-center gap-3">
+                        <img class="comment-avatar" src="${escapeHtml(avatarSrc)}" data-avatar-fallback="${escapeHtml(avatarFallback)}" alt="${userName}" loading="lazy" decoding="async" referrerpolicy="no-referrer" width="${avatarSize}" height="${avatarSize}">
                         <strong class="text-[var(--accent)]">${authorHtml(node, userName)}</strong>
                         ${renderClient(node)}
                         <time class="timestamp text-xs opacity-70" datetime="${escapeHtml(node.createdAt)}" data-timestamp="${escapeHtml(node.createdAt)}">${escapeHtml(formatTime(node.createdAt))}</time>

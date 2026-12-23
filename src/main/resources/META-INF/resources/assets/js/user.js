@@ -17,6 +17,41 @@
     }
 
 
+    const DEFAULT_AVATAR_URL = '/assets/img/avatar-default.svg';
+
+    function bindAvatarFallback() {
+        if (window.__windblogAvatarFallbackBound) return;
+        window.__windblogAvatarFallbackBound = true;
+        document.addEventListener('error', (event) => {
+            const img = event.target;
+            if (!img || img.tagName !== 'IMG') return;
+            if (img.dataset.avatarFallbackDone === '1') return;
+            const fallback = img.dataset.avatarFallback;
+            if (fallback && img.dataset.avatarFallbackTried !== '1') {
+                img.dataset.avatarFallbackTried = '1';
+                img.dataset.avatarFallback = '';
+                img.src = fallback;
+                return;
+            }
+            const currentSrc = img.getAttribute('src') || '';
+            if (currentSrc !== DEFAULT_AVATAR_URL && img.dataset.avatarFallbackTried === '1') {
+                img.dataset.avatarFallbackDone = '1';
+                img.src = DEFAULT_AVATAR_URL;
+            }
+        }, true);
+    }
+
+    function applyAvatarImage(img, src, fallback) {
+        if (!img) return;
+        img.referrerPolicy = 'no-referrer';
+        img.dataset.avatarFallback = fallback || DEFAULT_AVATAR_URL;
+        delete img.dataset.avatarFallbackTried;
+        delete img.dataset.avatarFallbackDone;
+        img.src = src || DEFAULT_AVATAR_URL;
+    }
+
+    bindAvatarFallback();
+
     let lastUserStatusData = null;
 
     function applyUserStatus(data) {
@@ -44,18 +79,18 @@
             });
             if (userNickname) userNickname.textContent = data.data.username || 'User';
             mobileNicknames.forEach(node => node.textContent = data.data.username || 'User');
-            if (zibllAvatar) zibllAvatar.classList.remove('hidden');
+            const avatar = data.data.avatar || data.data.avatarUrl || DEFAULT_AVATAR_URL;
+            const avatarFallback = data.data.avatarFallback || DEFAULT_AVATAR_URL;
+            if (zibllAvatar) {
+                zibllAvatar.classList.remove('hidden');
+                const img = zibllAvatar.querySelector('img');
+                if (img) applyAvatarImage(img, avatar, avatarFallback);
+            }
             if (zibllName) {
-                const avatar = data.data.avatarUrl;
-                if (avatar && zibllAvatar) {
-                    const img = zibllAvatar.querySelector('img');
-                    if (img) img.src = avatar;
-                }
                 zibllName.textContent = data.data.username || 'User';
             }
-            const avatarSrc = data.data.avatarUrl || '/assets/img/avatar-default.svg';
             const displayName = data.data.username || 'User';
-            cardAvatars.forEach(node => { node.src = avatarSrc; });
+            cardAvatars.forEach(node => applyAvatarImage(node, avatar, avatarFallback));
             cardGreetings.forEach(node => { node.textContent = displayName; });
             cardLoggedOuts.forEach(node => node.classList.add('hidden'));
             cardLoggedIns.forEach(node => node.classList.remove('hidden'));
@@ -70,7 +105,7 @@
             });
             if (zibllAvatar) zibllAvatar.classList.add('hidden');
             if (zibllName) zibllName.textContent = window.wbT('common.login', '登录');
-            cardAvatars.forEach(node => { node.src = '/assets/img/avatar-default.svg'; });
+            cardAvatars.forEach(node => applyAvatarImage(node, DEFAULT_AVATAR_URL, DEFAULT_AVATAR_URL));
             cardGreetings.forEach(node => { node.textContent = window.wbT('sidebar.user_card_greeting', 'HI！请登录'); });
             cardLoggedOuts.forEach(node => node.classList.remove('hidden'));
             cardLoggedIns.forEach(node => node.classList.add('hidden'));

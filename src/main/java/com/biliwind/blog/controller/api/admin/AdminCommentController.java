@@ -54,6 +54,9 @@ public class AdminCommentController {
     com.biliwind.blog.service.UserNotificationService userNotificationService;
 
     @Inject
+    com.biliwind.blog.service.AvatarService avatarService;
+
+    @Inject
     AiManager aiManager;
 
     @Inject
@@ -768,12 +771,17 @@ public class AdminCommentController {
         Long parentId = comment.parent != null ? comment.parent.id : null;
         AiAuditState auditState = buildAuditState(comment, latestOutbox, activeAudit);
 
+        String avatar = avatarService != null
+                ? avatarService.resolveCommentAvatar(comment.user, comment.guestEmail).primaryUrl()
+                : com.biliwind.blog.service.AvatarService.DEFAULT_AVATAR_URL;
+
         return new AdminCommentItem(
                 comment.id,
                 comment.post != null ? comment.post.id : null,
                 displayTitle,
                 comment.user != null ? comment.user.id : null,
                 userName,
+                avatar,
                 comment.guestEmail,
                 comment.content,
                 parentId,

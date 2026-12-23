@@ -67,6 +67,9 @@ public class CommentApiController {
     @Inject
     com.biliwind.blog.service.AdminNotificationEmailService adminNotificationEmailService;
 
+    @Inject
+    com.biliwind.blog.service.AvatarService avatarService;
+
     private void checkRate(io.vertx.ext.web.RoutingContext context, String action, int limit) {
         String ip = clientIpResolver.resolve(context).clientIp();
         if (!rateLimitService.tryAcquire("comment-" + action + ":" + ip, limit, java.time.Duration.ofMinutes(1))) {
@@ -118,14 +121,14 @@ public class CommentApiController {
         Map<Long, CommentNode> nodeIndex = new LinkedHashMap<>();
         List<CommentNode> resultRoots = new ArrayList<>();
         Set<Long> rootIds = new LinkedHashSet<>();
-        Map<Long, String> userNames = new LinkedHashMap<>(loadUserNames(roots));
+        Map<Long, User> commentUsers = new LinkedHashMap<>(loadCommentUsers(roots));
         for (Comment root : roots) {
-            CommentNode rootNode = toNode(root, userNames);
+            CommentNode rootNode = toNode(root, commentUsers);
             nodeIndex.put(root.id, rootNode);
             resultRoots.add(rootNode);
             rootIds.add(root.id);
         }
-        loadReplies(post, rootIds, nodeIndex, userNames);
+        loadReplies(post, rootIds, nodeIndex, commentUsers);
 
         return Response.ok(Map.of(
                 "success", true,
@@ -142,7 +145,7 @@ public class CommentApiController {
      * into an unbounded query.
      */
     private void loadReplies(Post post, Set<Long> rootIds, Map<Long, CommentNode> nodeIndex,
-                             Map<Long, String> userNames) {
+                             Map<Long, User> commentUsers) {
         Set<Long> frontier = new LinkedHashSet<>(rootIds);
         int depth = 0;
         while (!frontier.isEmpty() && depth < MAX_REPLY_DEPTH && nodeIndex.size() < MAX_COMMENT_NODES) {
@@ -152,7 +155,7 @@ public class CommentApiController {
             if (children.isEmpty()) {
                 return;
             }
-            userNames.putAll(loadUserNames(children));
+            commentUsers.putAll(loadCommentUsers(children));
             Set<Long> nextFrontier = new LinkedHashSet<>();
             for (Comment child : children) {
                 CommentNode parentNode = child.parent == null ? null : nodeIndex.get(child.parent.id);
@@ -161,7 +164,7 @@ public class CommentApiController {
                 if (parentNode == null || nodeIndex.containsKey(child.id)) {
                     continue;
                 }
-                CommentNode node = toNode(child, userNames);
+                CommentNode node = toNode(child, commentUsers);
                 nodeIndex.put(child.id, node);
                 parentNode.replies().add(node);
                 nextFrontier.add(child.id);
@@ -395,8 +398,8 @@ public class CommentApiController {
         return new HashMap<String, Object>();
     }
 
-    /** Loads usernames for a batch of comments in one query instead of one per comment. */
-    private Map<Long, String> loadUserNames(java.util.Collection<Comment> comments) {
+    /** Loads comment author entities in one query instead of one per comment. */
+    private Map<Long, User> loadCommentUsers(java.util.Collection<Comment> comments) {
         Set<Long> userIds = new LinkedHashSet<>();
         for (Comment comment : comments) {
             if (comment.user != null) {
@@ -406,24 +409,25 @@ public class CommentApiController {
         if (userIds.isEmpty()) {
             return Map.of();
         }
-        Map<Long, String> names = new LinkedHashMap<>();
+        Map<Long, User> users = new LinkedHashMap<>();
         for (User user : User.<User>find("id in ?1", userIds).list()) {
-            names.put(user.id, user.username);
+            users.put(user.id, user);
         }
-        return names;
+        return users;
     }
 
-    private CommentNode toNode(Comment comment, Map<Long, String> userNames) {
+    private CommentNode toNode(Comment comment, Map<Long, User> users) {
         Long userId = comment.user != null ? comment.user.id : null;
-        String userName = userId == null ? resolveGuestName(comment) : userNames.get(userId);
-        if (userName == null) {
-            userName = comment.user != null ? comment.user.username : resolveGuestName(comment);
-        }
+        User author = userId != null ? users.getOrDefault(userId, comment.user) : null;
+        String userName = author != null ? author.username : resolveGuestName(comment);
+        com.biliwind.blog.service.AvatarService.ResolvedAvatar resolvedAvatar = resolveCommentAvatar(author, comment.guestEmail);
         return new CommentNode(
                 comment.id,
                 comment.parent != null ? comment.parent.id : null,
                 userId,
                 userName,
+                resolvedAvatar.primaryUrl(),
+                resolvedAvatar.fallbackUrl(),
                 comment.guestWebsite,
                 comment.clientOs,
                 comment.clientBrowser,
@@ -431,6 +435,15 @@ public class CommentApiController {
                 CommentMarkdownHelper.toSafeHtml(comment.content),
                 comment.createdAt,
                 new ArrayList<>());
+    }
+
+    private com.biliwind.blog.service.AvatarService.ResolvedAvatar resolveCommentAvatar(User author, String guestEmail) {
+        if (avatarService != null) {
+            return avatarService.resolveCommentAvatar(author, guestEmail);
+        }
+        return new com.biliwind.blog.service.AvatarService.ResolvedAvatar(
+                com.biliwind.blog.service.AvatarService.DEFAULT_AVATAR_URL,
+                com.biliwind.blog.service.AvatarService.DEFAULT_AVATAR_URL);
     }
 
     private String resolveGuestName(Comment comment) {
@@ -474,6 +487,10 @@ public class CommentApiController {
             map.put("commentId", q.comment.id);
             map.put("userName", q.comment.user != null ? q.comment.user.username
                     : (q.comment.guestName == null ? "访客" : q.comment.guestName));
+            com.biliwind.blog.service.AvatarService.ResolvedAvatar resolvedAvatar =
+                    resolveCommentAvatar(q.comment.user, q.comment.guestEmail);
+            map.put("avatar", resolvedAvatar.primaryUrl());
+            map.put("avatarFallback", resolvedAvatar.fallbackUrl());
             map.put("content", q.comment.content);
             map.put("quoteType", q.quoteType);
             map.put("quoteText", q.quoteText);
@@ -510,6 +527,8 @@ public class CommentApiController {
             Long parentId,
             Long userId,
             String userName,
+            String avatar,
+            String avatarFallback,
             String guestWebsite,
             String clientOs,
             String clientBrowser,

@@ -12,6 +12,7 @@ public enum SettingKey {
     SOCIAL_LINKS("social_links"),
     SIDEBAR_LAYOUT("sidebar_layout"),
     FEATURE_TOGGLES("feature_toggles"),
+    AVATAR("avatar"),
     AMP("amp"),
     ANALYTICS_TRACKING("analytics_tracking"),
     AI_COMMENT_AUDIT("ai_comment_audit"),

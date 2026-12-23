@@ -104,6 +104,9 @@ public class UserController {
     UserProfileReviewService profileReviewService;
 
     @Inject
+    com.biliwind.blog.service.AvatarService avatarService;
+
+    @Inject
     RoutingContext routingContext;
 
     // ==================== 页面路由 ====================
@@ -340,7 +343,7 @@ public class UserController {
                         "success", true,
                         "message", "注册成功，请查收验证邮件",
                         "redirect", targetUrl,
-                        "user", UserProfile.from(user)
+                        "user", UserProfile.from(user, resolveUserAvatar(user))
                 ))
                 .cookie(cookie)
                 .build();
@@ -418,7 +421,7 @@ public class UserController {
                         "success", true,
                         "message", "登录成功",
                         "redirect", targetUrl,
-                        "user", UserProfile.from(user)
+                        "user", UserProfile.from(user, resolveUserAvatar(user))
                 ))
                 .cookie(cookie)
                 .build();
@@ -885,7 +888,18 @@ public class UserController {
             return null;
         }
 
-        return UserProfile.from(user);
+        return UserProfile.from(user, resolveUserAvatar(user));
+    }
+
+    private com.biliwind.blog.service.AvatarService.ResolvedAvatar resolveUserAvatar(User user) {
+        if (avatarService != null) {
+            return avatarService.resolveUserAvatar(user);
+        }
+        String primary = (user != null && user.avatar != null && !user.avatar.isBlank())
+                ? user.avatar.trim()
+                : com.biliwind.blog.service.AvatarService.DEFAULT_AVATAR_URL;
+        return new com.biliwind.blog.service.AvatarService.ResolvedAvatar(
+                primary, com.biliwind.blog.service.AvatarService.DEFAULT_AVATAR_URL);
     }
 
     @RegisterForReflection
@@ -896,6 +910,7 @@ public class UserController {
             String roleName,
             String nickname,
             String avatar,
+            String avatarFallback,
             String bio,
             boolean emailVerified
     ) {
@@ -907,6 +922,29 @@ public class UserController {
                     user.roleName,
                     user.nickname,
                     user.avatar,
+                    com.biliwind.blog.service.AvatarService.DEFAULT_AVATAR_URL,
+                    user.bio,
+                    user.emailVerifiedAt != null
+            );
+        }
+
+        public static UserProfile from(User user, com.biliwind.blog.service.AvatarService.ResolvedAvatar resolved) {
+            String primary = resolved != null
+                    ? resolved.primaryUrl()
+                    : (user.avatar != null && !user.avatar.isBlank()
+                    ? user.avatar.trim()
+                    : com.biliwind.blog.service.AvatarService.DEFAULT_AVATAR_URL);
+            String fallback = resolved != null
+                    ? resolved.fallbackUrl()
+                    : com.biliwind.blog.service.AvatarService.DEFAULT_AVATAR_URL;
+            return new UserProfile(
+                    user.id,
+                    user.username,
+                    user.email,
+                    user.roleName,
+                    user.nickname,
+                    primary,
+                    fallback,
                     user.bio,
                     user.emailVerifiedAt != null
             );

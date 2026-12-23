@@ -103,6 +103,7 @@ public final class SettingCatalogue {
         add(definitions, socialLinks());
         add(definitions, sidebarLayout());
         add(definitions, featureToggles());
+        add(definitions, avatar());
         add(definitions, amp());
         add(definitions, analyticsTracking());
         add(definitions, aiCommentAudit());
@@ -436,6 +437,98 @@ public final class SettingCatalogue {
         value.put("enable_user_post_submission", true);
         value.put("enable_ai_summary", true);
         return definition(SettingKey.FEATURE_TOGGLES, value, "功能设置", schema, "功能开关");
+    }
+
+    private static SettingDefinition avatar() {
+        ObjectNode schema = objectSchema();
+        ArrayNode fields = schema.putArray("fields");
+        fields.addObject()
+                .put("key", "enabled")
+                .put("label", "启用 Cravatar / WeAvatar 自动头像")
+                .put("widget", "switch");
+        ObjectNode primaryProviderField = fields.addObject();
+        primaryProviderField.put("key", "primary_provider")
+                .put("label", "主头像源")
+                .put("widget", "select");
+        ArrayNode primaryOptions = primaryProviderField.putArray("options");
+        primaryOptions.addObject().put("label", "Cravatar").put("value", "cravatar");
+        primaryOptions.addObject().put("label", "WeAvatar").put("value", "weavatar");
+
+        ObjectNode fallbackProviderField = fields.addObject();
+        fallbackProviderField.put("key", "fallback_provider")
+                .put("label", "备用头像源")
+                .put("widget", "select")
+                .put("hint", "主源加载失败时自动切换到备用源");
+        ArrayNode fallbackOptions = fallbackProviderField.putArray("options");
+        fallbackOptions.addObject().put("label", "WeAvatar").put("value", "weavatar");
+        fallbackOptions.addObject().put("label", "Cravatar").put("value", "cravatar");
+        fallbackOptions.addObject().put("label", "无（回退本地默认头像）").put("value", "none");
+
+        fields.addObject()
+                .put("key", "cravatar_base_url")
+                .put("label", "Cravatar 地址")
+                .put("widget", "input")
+                .put("hint", "可填 https://cravatar.cn/avatar 等镜像地址");
+        fields.addObject()
+                .put("key", "weavatar_base_url")
+                .put("label", "WeAvatar 地址")
+                .put("widget", "input");
+
+        ObjectNode hashField = fields.addObject();
+        hashField.put("key", "hash_algorithm")
+                .put("label", "邮箱哈希算法")
+                .put("widget", "select");
+        ArrayNode hashOptions = hashField.putArray("options");
+        hashOptions.addObject().put("label", "MD5（兼容 QQ 邮箱与传统 Gravatar）").put("value", "md5");
+        hashOptions.addObject().put("label", "SHA-256（现代标准，隐私性更高）").put("value", "sha256");
+
+        ObjectNode defaultStyleField = fields.addObject();
+        defaultStyleField.put("key", "default_style")
+                .put("label", "无头像时的默认样式 (d)")
+                .put("widget", "select");
+        ArrayNode defaultStyleOptions = defaultStyleField.putArray("options");
+        for (String style : List.of("mp", "identicon", "monsterid", "wavatar", "retro", "robohash", "blank", "404")) {
+            defaultStyleOptions.addObject().put("label", style).put("value", style);
+        }
+
+        ObjectNode ratingField = fields.addObject();
+        ratingField.put("key", "rating")
+                .put("label", "头像分级 (r)")
+                .put("widget", "select");
+        ArrayNode ratingOptions = ratingField.putArray("options");
+        for (String rating : List.of("g", "pg", "r", "x")) {
+            ratingOptions.addObject().put("label", rating).put("value", rating);
+        }
+
+        fields.addObject()
+                .put("key", "size")
+                .put("label", "头像尺寸 (s)")
+                .put("widget", "number")
+                .put("min", 32)
+                .put("max", 512)
+                .put("hint", "范围 32–512");
+        fields.addObject()
+                .put("key", "apply_to_registered_users")
+                .put("label", "应用于未上传自定义头像的注册用户")
+                .put("widget", "switch");
+        fields.addObject()
+                .put("key", "apply_to_comments")
+                .put("label", "应用于评论区用户（注册用户与填写邮箱的访客）")
+                .put("widget", "switch");
+
+        ObjectNode value = MAPPER.createObjectNode();
+        value.put("enabled", true);
+        value.put("primary_provider", "cravatar");
+        value.put("fallback_provider", "weavatar");
+        value.put("cravatar_base_url", "https://cravatar.com/avatar");
+        value.put("weavatar_base_url", "https://weavatar.com/avatar");
+        value.put("hash_algorithm", "md5");
+        value.put("default_style", "mp");
+        value.put("rating", "g");
+        value.put("size", 128);
+        value.put("apply_to_registered_users", true);
+        value.put("apply_to_comments", true);
+        return definition(SettingKey.AVATAR, value, "功能设置", schema, "Cravatar 与 WeAvatar 自动头像设置");
     }
 
     private static SettingDefinition amp() {

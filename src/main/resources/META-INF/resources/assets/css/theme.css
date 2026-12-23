@@ -1362,6 +1362,21 @@ td[align="right"] {
     font-size: 13.5px !important;
 }
 
+.comment-avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    object-fit: cover;
+    flex-shrink: 0;
+    border: 1px solid var(--border);
+    background: var(--bg);
+}
+
+.comment-mini .comment-avatar {
+    width: 28px;
+    height: 28px;
+}
+
 .comment-footer {
     display: flex;
     justify-content: flex-end;

@@ -2,6 +2,7 @@ package com.biliwind.blog.filter;
 
 import com.biliwind.blog.context.CspNonceContext;
 import com.biliwind.blog.service.AnalyticsTrackingSettings;
+import com.biliwind.blog.service.AvatarService;
 import com.biliwind.blog.service.mofh.MofhSettingsService;
 import com.biliwind.blog.service.security.SecurityHttpSettings;
 import com.biliwind.blog.service.settings.SettingKey;
@@ -42,6 +43,9 @@ public class SecurityHeadersFilter implements ContainerResponseFilter {
     @Inject
     MofhSettingsService mofhSettingsService;
 
+    @Inject
+    AvatarService avatarService;
+
     @Override
     public void filter(ContainerRequestContext requestContext, ContainerResponseContext responseContext) {
         SecurityHttpSettings.Snapshot policy = securityHttpSettings == null
@@ -72,6 +76,15 @@ public class SecurityHeadersFilter implements ContainerResponseFilter {
         String nonce = cspNonceContext.getNonce();
         String imageSources = appendConfiguredSources("'self' data: blob:", policy.cspImgSources());
         String mediaSources = appendConfiguredSources("'self' data: blob:", policy.cspImgSources());
+        if (avatarService != null) {
+            java.util.Set<String> existingImageTokens = new java.util.HashSet<>(
+                    java.util.Arrays.asList(imageSources.trim().split("\\s+")));
+            for (String origin : avatarService.cspImageOrigins()) {
+                if (existingImageTokens.add(origin)) {
+                    imageSources = imageSources + " " + origin;
+                }
+            }
+        }
         String connectSources = appendConfiguredSources("'self'", policy.cspConnectSources());
         AnalyticsTrackingSettings.Settings tracking = analyticsTracking == null
                 ? AnalyticsTrackingSettings.Settings.disabled()

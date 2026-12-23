@@ -1,6 +1,7 @@
 package com.biliwind.blog.filter;
 
 import com.biliwind.blog.context.CspNonceContext;
+import com.biliwind.blog.service.AvatarService;
 import com.biliwind.blog.service.security.SecurityHttpSettings;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -146,6 +147,38 @@ class SecurityHeadersFilterTest {
         assertNull(headers.getFirst("Content-Security-Policy-Report-Only"));
         assertEquals("DENY", headers.getFirst("X-Frame-Options"));
         assertEquals("nosniff", headers.getFirst("X-Content-Type-Options"));
+    }
+
+    @Test
+    void includesAvatarProviderOriginsInCspImgSrcOnlyWhenEnabled() {
+        AvatarService enabledAvatar = new AvatarService() {
+            @Override
+            public SettingsSnapshot current() {
+                return AvatarService.fromNode(null);
+            }
+        };
+        SecurityHeadersFilter enabledFilter = filterWith(SecurityHttpSettings.defaults());
+        enabledFilter.avatarService = enabledAvatar;
+        MultivaluedHashMap<String, Object> enabledHeaders = new MultivaluedHashMap<>();
+        enabledFilter.filter(requestForPath("posts/hello"), responseContext(enabledHeaders));
+        String enabledCsp = enabledHeaders.getFirst("Content-Security-Policy").toString();
+        assertTrue(enabledCsp.contains("https://cravatar.com"));
+        assertTrue(enabledCsp.contains("https://weavatar.com"));
+
+        ObjectNode disabledNode = MAPPER.createObjectNode().put("enabled", false);
+        AvatarService disabledAvatar = new AvatarService() {
+            @Override
+            public SettingsSnapshot current() {
+                return AvatarService.fromNode(disabledNode);
+            }
+        };
+        SecurityHeadersFilter disabledFilter = filterWith(SecurityHttpSettings.defaults());
+        disabledFilter.avatarService = disabledAvatar;
+        MultivaluedHashMap<String, Object> disabledHeaders = new MultivaluedHashMap<>();
+        disabledFilter.filter(requestForPath("posts/hello"), responseContext(disabledHeaders));
+        String disabledCsp = disabledHeaders.getFirst("Content-Security-Policy").toString();
+        assertFalse(disabledCsp.contains("https://cravatar.com"));
+        assertFalse(disabledCsp.contains("https://weavatar.com"));
     }
 
     @Test

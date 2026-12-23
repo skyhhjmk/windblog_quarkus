@@ -153,6 +153,7 @@ html[data-theme="minecraft"] .wb-auth-visual-chip,
 html[data-theme="minecraft"] .wb-floating-theme-toggle,
 html[data-theme="minecraft"] .zibll-login-indicator,
 html[data-theme="minecraft"] .zibll-user-card-avatar,
+html[data-theme="minecraft"] .comment-avatar,
 html[data-theme="minecraft"] .zibll-user-card-btn,
 html[data-theme="minecraft"] .zibll-paid-card,
 html[data-theme="minecraft"] .zibll-paid-unlock-btn,
@@ -244,7 +245,8 @@ html[data-theme="minecraft"] .zibll-widget-header-title {
 
 html[data-theme="minecraft"] .zibll-user-card-avatar img,
 html[data-theme="minecraft"] .zibll-login-indicator .indicator-avatar,
-html[data-theme="minecraft"] .zibll-login-indicator .indicator-avatar img {
+html[data-theme="minecraft"] .zibll-login-indicator .indicator-avatar img,
+html[data-theme="minecraft"] .comment-avatar {
     border-radius: 0 !important;
     image-rendering: pixelated;
 }

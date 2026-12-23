@@ -29,6 +29,7 @@ public class AdminCommentDtos {
             String postTitle,
             Long userId,
             String userName,
+            String avatar,
             String guestEmail,
             String content,
             Long parentId,
