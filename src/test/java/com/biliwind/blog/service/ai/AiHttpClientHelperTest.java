@@ -1,17 +1,23 @@
 package com.biliwind.blog.service.ai;
 
 import org.apache.hc.client5.http.async.methods.SimpleHttpRequest;
+import org.apache.hc.client5.http.async.methods.SimpleHttpResponse;
+import org.apache.hc.core5.http.ContentType;
 import org.junit.jupiter.api.Test;
 
 import java.net.URI;
 import java.net.InetAddress;
 import java.net.http.HttpClient;
+import java.net.http.HttpHeaders;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Flow;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -158,5 +164,39 @@ class AiHttpClientHelperTest {
         AiHttpClientHelper.attachClientFeatureHeaders(builder, null);
         req = builder.GET().build();
         assertEquals("WindBlog-General/1.0", req.headers().firstValue("User-Agent").orElse(null));
+    }
+
+    @Test
+    void shouldMergeCaseInsensitiveDuplicateResponseHeadersInAdaptResponse() {
+        HttpRequest request = HttpRequest.newBuilder(URI.create("https://example.com/v1/chat/completions"))
+                .GET()
+                .build();
+        SimpleHttpResponse apacheResponse = SimpleHttpResponse.create(
+                200, "{\"ok\":true}".getBytes(StandardCharsets.UTF_8), ContentType.APPLICATION_JSON);
+        apacheResponse.addHeader("Vary", "Origin");
+        apacheResponse.addHeader("vary", "Accept-Encoding");
+
+        HttpResponse<String> adapted = AiPinnedHttpClient.adaptResponse(
+                request, AiHttpClientHelper.boundedStringBodyHandler(), apacheResponse);
+
+        assertEquals(200, adapted.statusCode());
+        assertEquals(List.of("Origin", "Accept-Encoding"), adapted.headers().allValues("vary"));
+        assertEquals("{\"ok\":true}", adapted.body());
+    }
+
+    @Test
+    void shouldMergeCaseInsensitiveDuplicateHeadersAndSkipNullOrBlankEntries() {
+        Map<String, List<String>> raw = new LinkedHashMap<>();
+        raw.put("Vary", List.of("Origin"));
+        raw.put("vary", Arrays.asList("Accept-Encoding", null));
+        raw.put("  ", List.of("ignored"));
+        raw.put(null, List.of("ignored"));
+        raw.put("X-Empty", null);
+
+        HttpHeaders headers = AiPinnedHttpClient.toJdkHeaders(raw);
+
+        assertEquals(List.of("Origin", "Accept-Encoding"), headers.allValues("Vary"));
+        assertTrue(headers.firstValue("X-Empty").isEmpty());
+        assertEquals(1, headers.map().size());
     }
 }

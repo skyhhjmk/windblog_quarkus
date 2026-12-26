@@ -4,6 +4,8 @@ import com.biliwind.blog.service.edge.WespApiEgressExecutor.EgressHttpRequest;
 import com.biliwind.blog.service.edge.WespApiEgressExecutor.EgressHttpResponse;
 import com.biliwind.blog.service.edge.WespApiEgressExecutor.EgressPolicyException;
 import com.sun.net.httpserver.HttpServer;
+import org.apache.hc.core5.http.Header;
+import org.apache.hc.core5.http.message.BasicHeader;
 import org.junit.jupiter.api.Test;
 
 import java.io.OutputStream;
@@ -139,5 +141,20 @@ class WespApiEgressExecutorTest {
         } finally {
             server.stop(0);
         }
+    }
+
+    @Test
+    void mergesCaseInsensitiveDuplicateResponseHeadersAndStripsHopByHop() {
+        WespApiEgressExecutor executor = new WespApiEgressExecutor();
+        Map<String, List<String>> headers = executor.collectResponseHeaders(new Header[]{
+                new BasicHeader("Vary", "Origin"),
+                new BasicHeader("vary", "Accept-Encoding"),
+                new BasicHeader("Connection", "keep-alive")
+        });
+
+        assertEquals(1, headers.size());
+        assertEquals(List.of("Origin", "Accept-Encoding"), headers.get("Vary"));
+        assertFalse(headers.containsKey("vary"));
+        assertFalse(headers.containsKey("Connection"));
     }
 }

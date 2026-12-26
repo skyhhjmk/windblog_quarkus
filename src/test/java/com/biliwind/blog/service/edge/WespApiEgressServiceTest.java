@@ -20,6 +20,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -129,6 +130,16 @@ class WespApiEgressServiceTest {
                 new EgressHttpRequest("ai", "GET", "https://api.openai.com/v1/models", Map.of(), null, 5000, 65536)
         );
         assertTrue(result.isEmpty());
+    }
+
+    @Test
+    void mergesCaseInsensitiveDuplicateHeadersWhenBuildingJdkHeaders() {
+        Map<String, List<String>> raw = new LinkedHashMap<>();
+        raw.put("Vary", List.of("Origin"));
+        raw.put("vary", List.of("Accept-Encoding"));
+
+        HttpHeaders headers = WespApiEgressService.toJdkHeaders(raw);
+        assertEquals(List.of("Origin", "Accept-Encoding"), headers.allValues("Vary"));
     }
 
     private static EdgeNode wespNode(String nodeId, String apiUrl) {

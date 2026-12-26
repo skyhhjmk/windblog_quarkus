@@ -12,6 +12,7 @@ import java.net.URI;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -92,5 +93,41 @@ class AiHttpClientHelperWespEgressTest {
 
         AiPinnedHttpClient client = AiHttpClientHelper.getClient(config, MAPPER);
         assertFalse(client.isDirect());
+    }
+
+    @Test
+    void mergesCaseInsensitiveDuplicateHeadersFromWespEgressResponse() {
+        Map<String, List<String>> responseHeaders = new LinkedHashMap<>();
+        responseHeaders.put("Vary", List.of("Origin"));
+        responseHeaders.put("vary", List.of("Accept-Encoding"));
+        responseHeaders.put("Content-Type", List.of("application/json"));
+        WespApiEgressService stubService = new WespApiEgressService() {
+            @Override
+            public boolean isRouteEnabled(TargetService service) {
+                return service == TargetService.AI;
+            }
+
+            @Override
+            public Optional<EgressHttpResponse> tryExecute(TargetService service, EgressHttpRequest request) {
+                byte[] body = "{\"ok\":true}".getBytes(StandardCharsets.UTF_8);
+                return Optional.of(new EgressHttpResponse(200, responseHeaders, body, "edge-1", 5));
+            }
+        };
+        AiHttpClientHelper.setWespApiEgressService(stubService);
+
+        AiProviderConfig config = new AiProviderConfig();
+        config.provider = "OPENAI";
+        config.endpoint = "https://unresolvable.openai.invalid/v1";
+
+        AiPinnedHttpClient client = AiHttpClientHelper.getClient(config, MAPPER);
+        HttpRequest request = HttpRequest.newBuilder(URI.create("https://unresolvable.openai.invalid/v1/chat/completions"))
+                .GET()
+                .build();
+
+        HttpResponse<String> response = AiHttpClientHelper.sendAsync(
+                client, request, AiHttpClientHelper.boundedStringBodyHandler()).join();
+        assertEquals(200, response.statusCode());
+        assertEquals(List.of("Origin", "Accept-Encoding"), response.headers().allValues("vary"));
+        assertEquals("{\"ok\":true}", response.body());
     }
 }

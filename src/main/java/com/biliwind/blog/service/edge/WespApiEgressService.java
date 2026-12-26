@@ -49,6 +49,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -704,6 +705,29 @@ public class WespApiEgressService {
         }
     }
 
+    static HttpHeaders toJdkHeaders(Map<String, List<String>> headers) {
+        Map<String, List<String>> normalized = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        if (headers != null) {
+            for (Map.Entry<String, List<String>> entry : headers.entrySet()) {
+                String name = entry.getKey();
+                List<String> values = entry.getValue();
+                if (name == null || values == null || values.isEmpty()) {
+                    continue;
+                }
+                String trimmedName = name.trim();
+                if (trimmedName.isEmpty()) {
+                    continue;
+                }
+                for (String value : values) {
+                    if (value != null) {
+                        normalized.computeIfAbsent(trimmedName, ignored -> new ArrayList<>()).add(value);
+                    }
+                }
+            }
+        }
+        return HttpHeaders.of(normalized, (name, value) -> true);
+    }
+
     private static final class EgressJdkStringResponse implements HttpResponse<String> {
         private final HttpRequest request;
         private final EgressHttpResponse response;
@@ -713,9 +737,7 @@ public class WespApiEgressService {
         private EgressJdkStringResponse(HttpRequest request, EgressHttpResponse response) {
             this.request = request;
             this.response = response;
-            this.headers = HttpHeaders.of(
-                    response.headers() == null ? Map.of() : response.headers(),
-                    (name, value) -> true);
+            this.headers = toJdkHeaders(response.headers());
             this.body = response.body() == null ? "" : new String(response.body(), StandardCharsets.UTF_8);
         }
 

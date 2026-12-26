@@ -41,10 +41,10 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Flow;
@@ -268,9 +268,7 @@ final class AiPinnedHttpClient {
             HttpRequest request,
             BodyHandler<T> bodyHandler,
             WespApiEgressExecutor.EgressHttpResponse response) {
-        HttpHeaders httpHeaders = HttpHeaders.of(
-                response.headers() == null ? Map.of() : response.headers(),
-                (name, value) -> true);
+        HttpHeaders httpHeaders = toJdkHeaders(response.headers());
         ResponseInfo info = new ResponseInfo() {
             @Override
             public int statusCode() {
@@ -352,16 +350,9 @@ final class AiPinnedHttpClient {
         }
     }
 
-    private static <T> java.net.http.HttpResponse<T> adaptResponse(
+    static <T> java.net.http.HttpResponse<T> adaptResponse(
             HttpRequest request, BodyHandler<T> bodyHandler, SimpleHttpResponse response) {
-        Header[] headers = response.getHeaders();
-        HttpHeaders httpHeaders = HttpHeaders.of(
-                Arrays.stream(headers).collect(java.util.stream.Collectors.groupingBy(
-                        Header::getName,
-                        java.util.LinkedHashMap::new,
-                        java.util.stream.Collectors.mapping(Header::getValue,
-                                java.util.stream.Collectors.toList()))),
-                (name, value) -> true);
+        HttpHeaders httpHeaders = toJdkHeaders(response.getHeaders());
         ResponseInfo info = new ResponseInfo() {
             @Override
             public int statusCode() {
@@ -387,6 +378,51 @@ final class AiPinnedHttpClient {
         subscriber.onComplete();
         T value = subscriber.getBody().toCompletableFuture().join();
         return new JdkHttpResponse<>(request, response, httpHeaders, value);
+    }
+
+    static HttpHeaders toJdkHeaders(Header[] headers) {
+        Map<String, List<String>> normalized = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        if (headers != null) {
+            for (Header header : headers) {
+                if (header == null) {
+                    continue;
+                }
+                String name = header.getName();
+                String value = header.getValue();
+                if (name == null || value == null) {
+                    continue;
+                }
+                String trimmedName = name.trim();
+                if (trimmedName.isEmpty()) {
+                    continue;
+                }
+                normalized.computeIfAbsent(trimmedName, ignored -> new ArrayList<>()).add(value);
+            }
+        }
+        return HttpHeaders.of(normalized, (name, value) -> true);
+    }
+
+    static HttpHeaders toJdkHeaders(Map<String, List<String>> headers) {
+        Map<String, List<String>> normalized = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        if (headers != null) {
+            for (Map.Entry<String, List<String>> entry : headers.entrySet()) {
+                String name = entry.getKey();
+                List<String> values = entry.getValue();
+                if (name == null || values == null || values.isEmpty()) {
+                    continue;
+                }
+                String trimmedName = name.trim();
+                if (trimmedName.isEmpty()) {
+                    continue;
+                }
+                for (String value : values) {
+                    if (value != null) {
+                        normalized.computeIfAbsent(trimmedName, ignored -> new ArrayList<>()).add(value);
+                    }
+                }
+            }
+        }
+        return HttpHeaders.of(normalized, (name, value) -> true);
     }
 
     private static final class SingleBufferSubscription implements Flow.Subscription {

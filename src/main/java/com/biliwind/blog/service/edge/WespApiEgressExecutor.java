@@ -244,21 +244,31 @@ public class WespApiEgressExecutor {
         return contentTypeHeader;
     }
 
-    private Map<String, List<String>> collectResponseHeaders(Header[] headers) {
+    Map<String, List<String>> collectResponseHeaders(Header[] headers) {
         Map<String, List<String>> result = new LinkedHashMap<>();
         if (headers == null) {
             return result;
         }
+        Map<String, String> canonicalNames = new LinkedHashMap<>();
         for (Header header : headers) {
+            if (header == null) {
+                continue;
+            }
             String name = header.getName();
             String value = header.getValue();
             if (name == null || value == null) {
                 continue;
             }
-            if (HOP_BY_HOP_HEADERS.contains(name.toLowerCase(Locale.ROOT))) {
+            String trimmedName = name.trim();
+            if (trimmedName.isEmpty()) {
                 continue;
             }
-            result.computeIfAbsent(name, ignored -> new ArrayList<>()).add(value);
+            String lower = trimmedName.toLowerCase(Locale.ROOT);
+            if (HOP_BY_HOP_HEADERS.contains(lower)) {
+                continue;
+            }
+            String key = canonicalNames.computeIfAbsent(lower, ignored -> trimmedName);
+            result.computeIfAbsent(key, ignored -> new ArrayList<>()).add(value);
         }
         return result;
     }
