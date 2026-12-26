@@ -62,6 +62,9 @@ public class AdminTranslationService {
     MediaManagementService mediaService;
 
     @Inject
+    TextTemplateService textTemplateService;
+
+    @Inject
     AdminPostEventService adminPostEventService;
 
     @Inject
@@ -349,6 +352,7 @@ public class AdminTranslationService {
         post.updatedAt = OffsetDateTime.now();
 
         mediaService.syncPostReferences(post, nextContent);
+        textTemplateService.syncPostReferences(post, nextContent);
         articleExternalLinkService.syncMarkdownLinks(post, nextContent);
         auditService.log("post", post.id, "ai_translation_saved", null,
                 Map.of("sourceLanguage", prepared.sourceLanguage(),

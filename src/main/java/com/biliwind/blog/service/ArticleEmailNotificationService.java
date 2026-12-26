@@ -89,7 +89,8 @@ public class ArticleEmailNotificationService {
         PostRenderType effectiveType = post.renderType == null ? PostRenderType.MARKDOWN : post.renderType;
         String rawHtml = switch (effectiveType) {
             case MARKDOWN, FLUTTER_MARKDOWN_PLUS -> MarkdownHelper.toHtml(rawContent);
-            case VDITOR, HTML, V_BUILDER, GUTENBERG, FLUTTER_QUILL, TUTORIAL_BLOCK -> rawContent;
+            case VDITOR, HTML, V_BUILDER, GUTENBERG, FLUTTER_QUILL, TUTORIAL_BLOCK ->
+                    MarkdownHelper.expandTextTemplates(rawContent);
         };
         String sanitized = publicContentSanitizer.sanitize(rawHtml);
         return prepareEmailArticleHtml(sanitized, publicUrlService.getBaseUrl());

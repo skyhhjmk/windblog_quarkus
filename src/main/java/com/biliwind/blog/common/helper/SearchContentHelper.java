@@ -30,12 +30,13 @@ public final class SearchContentHelper {
             return Jsoup.parse(MarkdownHelper.toHtml(content)).text();
         }
 
-        String jsonText = extractJsonText(content);
+        String expandedContent = MarkdownHelper.expandTextTemplates(content);
+        String jsonText = extractJsonText(expandedContent);
         if (!jsonText.isBlank()) {
             return jsonText;
         }
 
-        return Jsoup.parse(content).text();
+        return Jsoup.parse(expandedContent).text();
     }
 
     private static String extractJsonText(String content) {

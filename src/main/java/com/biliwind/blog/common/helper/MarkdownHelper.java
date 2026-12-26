@@ -91,7 +91,30 @@ public final class MarkdownHelper {
     public MarkdownHelper() {
     }
 
+    public static String expandTextTemplates(String content) {
+        if (content == null || content.isEmpty() || !TextTemplateSyntaxHelper.containsShortcode(content)) {
+            return content == null ? "" : content;
+        }
+        try {
+            com.biliwind.blog.service.TextTemplateService service =
+                    io.quarkus.arc.Arc.container().instance(com.biliwind.blog.service.TextTemplateService.class).get();
+            if (service != null) {
+                return service.expandTemplates(content);
+            }
+        } catch (RuntimeException ignored) {
+            // Unit tests and non-request contexts without Arc fall back safely.
+        }
+        return content;
+    }
+
     public static String toHtml(String markdown) {
+        if (markdown == null || markdown.isBlank()) {
+            return "";
+        }
+        return toHtmlWithoutTemplates(expandTextTemplates(markdown));
+    }
+
+    public static String toHtmlWithoutTemplates(String markdown) {
         if (markdown == null || markdown.isBlank()) {
             return "";
         }

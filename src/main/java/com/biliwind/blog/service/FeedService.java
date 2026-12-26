@@ -141,7 +141,8 @@ public class FeedService {
                     String content = LanguageHelper.resolveLocalizedValue(post.publishedRevision.contentMarkdown, lang);
                     String html = post.renderType == com.biliwind.blog.model.PostRenderType.MARKDOWN
                             || post.renderType == com.biliwind.blog.model.PostRenderType.FLUTTER_MARKDOWN_PLUS
-                            ? com.biliwind.blog.common.helper.MarkdownHelper.toHtml(content) : content;
+                            ? com.biliwind.blog.common.helper.MarkdownHelper.toHtml(content)
+                            : com.biliwind.blog.common.helper.MarkdownHelper.expandTextTemplates(content);
                     images = StructuredDataService.imageUrls(sanitizer.sanitize(html), loc);
                 }
                 urls.add(new PostSitemapUrlView(loc, formatLastModified(post.updatedAt, post.createdAt), images,

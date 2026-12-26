@@ -24,7 +24,7 @@ public class SeoAuditService {
         String content = LanguageHelper.resolveLocalizedValue(post.publishedRevision.contentMarkdown, language);
         if (content == null) return "";
         return post.renderType == PostRenderType.MARKDOWN || post.renderType == PostRenderType.FLUTTER_MARKDOWN_PLUS
-                ? MarkdownHelper.toHtml(content) : content;
+                ? MarkdownHelper.toHtml(content) : MarkdownHelper.expandTextTemplates(content);
     }
 
     public Map<String, Object> inspect(Post post, String language, String keyword) {

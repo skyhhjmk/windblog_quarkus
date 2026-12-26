@@ -76,7 +76,7 @@ public class InternalLinkGraphService {
         boolean clipped = content != null && content.length() > MAX_CONTENT_CHARS;
         if (clipped) content = content.substring(0, MAX_CONTENT_CHARS);
         String html = type == null || type == PostRenderType.MARKDOWN || type == PostRenderType.FLUTTER_MARKDOWN_PLUS
-                ? MarkdownHelper.toHtml(content) : sanitizer.sanitize(content);
+                ? MarkdownHelper.toHtml(content) : sanitizer.sanitize(MarkdownHelper.expandTextTemplates(content));
         String path = ("zh-cn".equalsIgnoreCase(language) ? "" : "/" + language) + "/post/" + encode(slug);
         String url = canonical.buildPath(path);
         return new Source(id, slug, title == null || title.isBlank() ? slug : title,

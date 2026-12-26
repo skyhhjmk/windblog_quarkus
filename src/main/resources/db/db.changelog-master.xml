@@ -174,4 +174,5 @@
     <include file="db/migration/173-add-tool-navigation-link-type.sql" relativeToChangelogFile="false"/>
     <include file="db/migration/174-create-ad-management.sql" relativeToChangelogFile="false"/>
     <include file="db/migration/175-add-post-cover-meta.sql" relativeToChangelogFile="false"/>
+    <include file="db/migration/176-create-text-templates.sql" relativeToChangelogFile="false"/>
 </databaseChangeLog>

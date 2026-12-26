@@ -86,7 +86,7 @@ public class AmpContentRenderer {
                 || effectiveRenderType == PostRenderType.FLUTTER_MARKDOWN_PLUS) {
             html = MarkdownHelper.toHtml(content);
         } else {
-            html = content;
+            html = MarkdownHelper.expandTextTemplates(content);
         }
         return html;
     }

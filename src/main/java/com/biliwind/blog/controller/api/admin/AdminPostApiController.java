@@ -58,6 +58,9 @@ public class AdminPostApiController {
     MediaManagementService mediaService;
 
     @Inject
+    com.biliwind.blog.service.TextTemplateService textTemplateService;
+
+    @Inject
     AdminRequestContext adminRequestContext;
 
     @Inject
@@ -326,6 +329,7 @@ public class AdminPostApiController {
 
         post.currentRevision = revision;
         mediaService.syncPostReferences(post, revision.contentMarkdown);
+        textTemplateService.syncPostReferences(post, revision.contentMarkdown);
         articleExternalLinkService.syncMarkdownLinks(post, revision.contentMarkdown);
 
         // 设置标签关联
@@ -750,6 +754,7 @@ public class AdminPostApiController {
         post.updatedAt = OffsetDateTime.now();
 
         mediaService.syncPostReferences(post, nextRevision.contentMarkdown);
+        textTemplateService.syncPostReferences(post, nextRevision.contentMarkdown);
         articleExternalLinkService.syncMarkdownLinks(post, nextRevision.contentMarkdown);
         auditService.log("post", post.id, "save_translation", null,
                 Map.of("targetLanguage", targetLanguage, "revisionNumber", nextRevision.revisionNumber));
@@ -817,6 +822,7 @@ public class AdminPostApiController {
         post.updatedAt = now;
         contentAccessTicketService.revokePasswordTickets(post.id);
         contentAccessTicketService.revokeMediaDownloadTickets(null, post.id, null);
+        textTemplateService.removePostReferences(post.id);
         esSyncEvent.fire(new PostSyncedEvent(post.id));
         auditService.log("post", post.id, "delete", java.util.Map.of("deleted", false), java.util.Map.of("deleted", true));
         return Response.ok(Map.of("success", true, "id", id)).build();
@@ -1397,6 +1403,7 @@ public class AdminPostApiController {
 
                 post.currentRevision = nextRevision;
                 mediaService.syncPostReferences(post, nextRevision.contentMarkdown);
+                textTemplateService.syncPostReferences(post, nextRevision.contentMarkdown);
                 articleExternalLinkService.syncMarkdownLinks(post, nextRevision.contentMarkdown);
                 post.title = nextRevision.title;
                 return true;
@@ -1558,6 +1565,7 @@ public class AdminPostApiController {
         post.updatedAt = now;
 
         mediaService.syncPostReferences(post, newRevision.contentMarkdown);
+        textTemplateService.syncPostReferences(post, newRevision.contentMarkdown);
         articleExternalLinkService.syncMarkdownLinks(post, newRevision.contentMarkdown);
         esSyncEvent.fire(new PostSyncedEvent(post.id));
 

@@ -570,9 +570,9 @@ public class UserPostContentController {
 
         return switch (effective) {
             case MARKDOWN, FLUTTER_MARKDOWN_PLUS -> new PostBodyView(MarkdownHelper.toHtml(content), true, effective);
-            case VDITOR -> new PostBodyView(publicContentSanitizer.sanitize(content), true, effective);
+            case VDITOR -> new PostBodyView(publicContentSanitizer.sanitize(MarkdownHelper.expandTextTemplates(content)), true, effective);
             case HTML, V_BUILDER, GUTENBERG, FLUTTER_QUILL, TUTORIAL_BLOCK ->
-                    new PostBodyView(publicContentSanitizer.sanitize(content), true, effective);
+                    new PostBodyView(publicContentSanitizer.sanitize(MarkdownHelper.expandTextTemplates(content)), true, effective);
         };
     }
 

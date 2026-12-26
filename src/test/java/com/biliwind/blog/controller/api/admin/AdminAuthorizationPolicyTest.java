@@ -292,4 +292,21 @@ class AdminAuthorizationPolicyTest {
         assertFalse(AdminAuthorizationPolicy.rejectsAmbiguousAdminPath("/api/admin/posts/12"));
         assertFalse(AdminAuthorizationPolicy.rejectsAmbiguousAdminPath(null));
     }
+
+    @Test
+    void shouldMapTextTemplateEndpointsToTextTemplatesResource() {
+        AdminAuthorizationPolicy.Decision list = AdminAuthorizationPolicy.decide("GET", "/api/admin/text-templates");
+        assertEquals("text_templates", list.resource());
+        assertEquals("text_templates.read", list.action());
+        assertFalse(list.superAdminOnly());
+        assertFalse(list.stepUpRequired());
+
+        AdminAuthorizationPolicy.Decision update = AdminAuthorizationPolicy.decide("PUT", "/api/admin/text-templates/1");
+        assertEquals("text_templates.write", update.action());
+        assertFalse(update.superAdminOnly());
+
+        AdminAuthorizationPolicy.Decision delete = AdminAuthorizationPolicy.decide("DELETE", "/api/admin/text-templates/1");
+        assertEquals("text_templates.delete", delete.action());
+        assertFalse(delete.superAdminOnly());
+    }
 }

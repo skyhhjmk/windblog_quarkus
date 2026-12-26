@@ -239,6 +239,7 @@ public final class AdminAuthorizationPolicy {
             case "email-campaigns" -> "email_campaigns";
             case "email-deliveries" -> "email_deliveries";
             case "email-templates" -> "email_templates";
+            case "text-templates" -> "text_templates";
             case "audit-logs" -> "audit_logs";
             default -> segment.replace('-', '_');
         };

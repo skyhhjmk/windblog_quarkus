@@ -150,13 +150,14 @@ public class PostHelper {
         if (content == null || content.isEmpty()) {
             return content;
         }
+        String expanded = MarkdownHelper.expandTextTemplates(content);
 
         // 处理 [hide-text ...]...[/hide-text]
         Pattern textPattern = Pattern.compile(
                 "\\[\\s*hide-text(.*?)\\](.*?)\\[\\s*/hide-text\\s*\\]",
                 Pattern.DOTALL | Pattern.CASE_INSENSITIVE
         );
-        Matcher textMatcher = textPattern.matcher(content);
+        Matcher textMatcher = textPattern.matcher(expanded);
         StringBuilder sb = new StringBuilder();
         while (textMatcher.find()) {
             String attrs = textMatcher.group(1);

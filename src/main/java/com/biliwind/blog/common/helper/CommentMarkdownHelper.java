@@ -28,7 +28,7 @@ public final class CommentMarkdownHelper {
             return "";
         }
 
-        String unsafeHtml = MarkdownHelper.toHtml(markdown);
+        String unsafeHtml = MarkdownHelper.toHtmlWithoutTemplates(markdown);
         Document.OutputSettings outputSettings = new Document.OutputSettings().prettyPrint(false);
         return Jsoup.clean(unsafeHtml, BLOG_URL, COMMENT_SAFE_LIST, outputSettings);
     }

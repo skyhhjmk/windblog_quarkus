@@ -49,6 +49,9 @@ public class LlmsService {
     PostAccessService postAccessService;
 
     @Inject
+    TextTemplateService textTemplateService;
+
+    @Inject
     SeoPageService seoPageService;
 
     @Inject
@@ -114,6 +117,9 @@ public class LlmsService {
 
         String title = LanguageHelper.resolveLocalizedValue(post.publishedRevision.title, lang);
         String markdown = LanguageHelper.resolveLocalizedValue(post.publishedRevision.contentMarkdown, lang);
+        if (markdown != null && textTemplateService != null) {
+            markdown = textTemplateService.expandTemplates(markdown);
+        }
         if (title == null || title.isBlank() || markdown == null || markdown.isBlank()) {
             throw new NotFoundException();
         }

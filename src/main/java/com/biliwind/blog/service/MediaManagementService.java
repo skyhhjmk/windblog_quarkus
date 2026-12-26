@@ -1705,7 +1705,7 @@ public class MediaManagementService {
         StringBuilder sb = new StringBuilder();
         for (String value : content.values()) {
             if (value != null) {
-                sb.append(value.toLowerCase());
+                sb.append(com.biliwind.blog.common.helper.MarkdownHelper.expandTextTemplates(value).toLowerCase());
                 sb.append("\n");
             }
         }

@@ -61,6 +61,9 @@ public class PostAccessService {
     }
 
     @Inject
+    TextTemplateService textTemplateService;
+
+    @Inject
     @io.quarkus.qute.Location("system/components/premium_card.html")
     io.quarkus.qute.Template premiumCardTemplate;
 
@@ -823,13 +826,14 @@ public class PostAccessService {
     public String filterHiddenContent(String rawContent, long maxPointsPaid, boolean isAuthor, Long postId,
                                       long postPrice, Long userId, com.biliwind.blog.model.PostRenderType renderType) {
         if (rawContent == null || rawContent.isEmpty()) return rawContent;
+        String expanded = textTemplateService == null ? rawContent : textTemplateService.expandTemplates(rawContent);
         String postRef = resolvePostRef(postId);
 
         // 全站买断判定：只依赖作者身份或明确的全文购买记录，不用积分比较
         boolean fullUnlocked = isAuthor
                 || hasPurchasedPost(userId, postId);
 
-        String html = renderHiddenBlocks(rawContent, renderType, (blockType, attrStr, body, effectiveRenderType) -> {
+        String html = renderHiddenBlocks(expanded, renderType, (blockType, attrStr, body, effectiveRenderType) -> {
             boolean attachment = "hide-attachment".equals(blockType);
             String idAttr = extractAttribute(attrStr, "id");
             String blockId = (idAttr != null && !idAttr.isEmpty()) ? idAttr : generateBlockId(attrStr, body);
@@ -1082,17 +1086,18 @@ public class PostAccessService {
     public String getPreviewOnlyContent(String content, int freeLines, boolean isPaid, Long postId, long postPrice,
                                         Long userId, com.biliwind.blog.model.PostRenderType renderType) {
         if (content == null) return null;
+        String expanded = textTemplateService == null ? content : textTemplateService.expandTemplates(content);
         // 预览模式下假设未支付任何积分
         if (!isPaid) {
-            String filteredFreeContent = filterHiddenContent(content, -1, false, postId, postPrice, userId, renderType);
+            String filteredFreeContent = filterHiddenContent(expanded, -1, false, postId, postPrice, userId, renderType);
             return removeProtectedMediaReferences(postId, filteredFreeContent);
         }
 
         String preview;
-        if (freeLines > 0 && freeLines >= content.split("\r?\n", -1).length) {
-            preview = filterHiddenContentForPreview(content, postId, postPrice, userId, renderType);
+        if (freeLines > 0 && freeLines >= expanded.split("\r?\n", -1).length) {
+            preview = filterHiddenContentForPreview(expanded, postId, postPrice, userId, renderType);
         } else {
-            String truncated = truncateRawForFreePreview(content, freeLines);
+            String truncated = truncateRawForFreePreview(expanded, freeLines);
             preview = filterHiddenContentForPreview(truncated, postId, postPrice, userId, renderType)
                     + renderFullLockCard(postId, postPrice, freeLines);
         }

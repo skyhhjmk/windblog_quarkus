@@ -33,4 +33,11 @@ class CommentMarkdownHelperTest {
         assertFalse(html.contains("alert(1)"));
         assertTrue(html.contains("<b>safe</b>"));
     }
+
+    @Test
+    void shouldNotExpandTextTemplateShortcodeInComments() {
+        String html = CommentMarkdownHelper.toSafeHtml("literal [text-template id=1] stay");
+
+        assertTrue(html.contains("[text-template id=1]"));
+    }
 }
