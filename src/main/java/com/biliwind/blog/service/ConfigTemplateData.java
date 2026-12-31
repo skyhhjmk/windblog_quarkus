@@ -3,6 +3,7 @@ package com.biliwind.blog.service;
 import com.biliwind.blog.service.settings.SettingKey;
 import com.biliwind.blog.service.settings.SettingsReader;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.biliwind.blog.context.LanguageContext;
 import com.biliwind.blog.context.RegionContext;
 import com.biliwind.blog.model.BlogRegion;
 import io.quarkus.arc.Arc;
@@ -36,6 +37,72 @@ public class ConfigTemplateData {
         return settings().regionalText(key, field, currentRegion());
     }
 
+    private static String currentLanguage() {
+        try {
+            LanguageContext context = jakarta.enterprise.inject.spi.CDI.current()
+                    .select(LanguageContext.class).get();
+            return context == null ? null : context.getLang();
+        } catch (RuntimeException ignored) {
+            return null;
+        }
+    }
+
+    private static String localizedSiteInfo(String field, String i18nField) {
+        JsonNode siteInfoNode = settings().regionalObject(SettingKey.SITE_INFO, currentRegion());
+        String resolved = localizedText(siteInfoNode, field, i18nField, currentLanguage());
+        if (resolved != null) {
+            return resolved;
+        }
+        return regionalString(SettingKey.SITE_INFO, field);
+    }
+
+    static String localizedText(JsonNode siteInfoNode, String field, String i18nField, String language) {
+        if (siteInfoNode == null || !siteInfoNode.isObject()) {
+            return null;
+        }
+        JsonNode override = findLocalizedNode(siteInfoNode.get(i18nField), language);
+        if (override != null && override.isTextual()) {
+            String value = override.asText();
+            if (!value.isBlank()) {
+                return value;
+            }
+        }
+        JsonNode fallback = siteInfoNode.get(field);
+        return fallback != null && fallback.isTextual() ? fallback.asText() : null;
+    }
+
+    static String localizedKeywords(JsonNode siteInfoNode, String language) {
+        if (siteInfoNode == null || !siteInfoNode.isObject()) {
+            return "";
+        }
+        JsonNode override = findLocalizedNode(siteInfoNode.get("keywords_i18n"), language);
+        if (override != null) {
+            String overrideText = keywordsText(override);
+            if (!overrideText.isBlank()) {
+                return overrideText;
+            }
+        }
+        return keywordsText(siteInfoNode.get("keywords"));
+    }
+
+    private static JsonNode findLocalizedNode(JsonNode mapNode, String language) {
+        if (mapNode == null || !mapNode.isObject() || language == null || language.isBlank()) {
+            return null;
+        }
+        JsonNode direct = mapNode.get(language);
+        if (direct != null) {
+            return direct;
+        }
+        var names = mapNode.fieldNames();
+        while (names.hasNext()) {
+            String key = names.next();
+            if (key != null && key.equalsIgnoreCase(language)) {
+                return mapNode.get(key);
+            }
+        }
+        return null;
+    }
+
     public static String baseUrl() {
         try {
             PublicUrlService service = Arc.container().instance(PublicUrlService.class).get();
@@ -52,7 +119,8 @@ public class ConfigTemplateData {
     }
 
     public static String siteTitle() {
-        return regionalString(SettingKey.SITE_INFO, "title");
+        String value = localizedSiteInfo("title", "title_i18n");
+        return value == null ? "" : value;
     }
 
     public static String siteNavRoot() {
@@ -74,20 +142,23 @@ public class ConfigTemplateData {
     }
 
     public static String siteSubtitle() {
-        return regionalString(SettingKey.SITE_INFO, "subtitle");
+        String value = localizedSiteInfo("subtitle", "subtitle_i18n");
+        return value == null ? "" : value;
     }
 
     public static String siteDescription() {
-        return regionalString(SettingKey.SITE_INFO, "description");
+        String value = localizedSiteInfo("description", "description_i18n");
+        return value == null ? "" : value;
     }
 
     public static String siteBannerText() {
-        return regionalString(SettingKey.SITE_INFO, "banner_text");
+        String value = localizedSiteInfo("banner_text", "banner_text_i18n");
+        return value == null ? "" : value;
     }
 
     public static String siteKeywords() {
         JsonNode siteInfoNode = settings().regionalObject(SettingKey.SITE_INFO, currentRegion());
-        return siteInfoNode == null ? "" : keywordsText(siteInfoNode.get("keywords"));
+        return siteInfoNode == null ? "" : localizedKeywords(siteInfoNode, currentLanguage());
     }
 
     /**

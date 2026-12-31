@@ -45,6 +45,10 @@ public record AiProviderRequest(String operation, String systemPrompt, String pr
         return new AiProviderRequest(operation, null, prompt, true, List.of(), false, List.of(), List.of(), null, null);
     }
 
+    public static AiProviderRequest jsonStream(String operation, String systemPrompt, String prompt) {
+        return new AiProviderRequest(operation, systemPrompt, prompt, true, List.of(), true, List.of(), List.of(), null, null);
+    }
+
     public static AiProviderRequest stream(String operation, String systemPrompt, String prompt,
                                            List<String> imageUrls, boolean stream) {
         return new AiProviderRequest(operation, systemPrompt, prompt, false, imageUrls, stream, List.of(), List.of(), null, null);

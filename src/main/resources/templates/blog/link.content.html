@@ -27,7 +27,7 @@
                         <option value="All" {#if currentType == 'All' || ! currentType}selected{/if}>{i18n.t('link.all')}</option>
                         {#for type in linkTypes}
                             <option value="{type.name}"
-                                    {#if currentType == type.name}selected{/if}>{type.description}</option>
+                                    {#if currentType == type.name}selected{/if}>{i18n.t(type.labelKey)}</option>
                         {/for}
                     </select>
                 </div>

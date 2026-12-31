@@ -52,6 +52,12 @@ public class AdminPostApiController {
     com.biliwind.blog.service.ai.AiManager aiManager;
 
     @Inject
+    com.biliwind.blog.service.ArticleTranslationEngine translationEngine;
+
+    @Inject
+    com.fasterxml.jackson.databind.ObjectMapper objectMapper;
+
+    @Inject
     com.biliwind.blog.service.PostAiMetadataService postAiMetadataService;
 
     @Inject
@@ -608,25 +614,24 @@ public class AdminPostApiController {
             Post post = mustFindPost(id);
             return post.currentRevision == null ? null : post.currentRevision.id;
         });
-        Map<String, String> fields = new LinkedHashMap<>();
-        fields.put("title", request.title());
-        fields.put("summary", request.summary() == null ? "" : request.summary());
-        fields.put("contentMarkdown", request.contentMarkdown());
-        putIfPresent(fields, "seoTitle", request.seoTitle());
-        putIfPresent(fields, "seoDescription", request.seoDescription());
-        putIfPresent(fields, "seoKeywords", request.seoKeywords());
 
         try {
-            com.biliwind.blog.service.ai.AiResult result = aiManager
-                    .translate(sourceLanguage, targetLanguage, fields)
-                    .toCompletableFuture()
-                    .join();
-            String translatedTitle = requiredTranslation(result, "title");
-            String translatedSummary = requiredTranslation(result, "summary");
-            String translatedContent = requiredTranslation(result, "contentMarkdown");
-            String translatedSeoTitle = optionalTranslation(result, "seoTitle");
-            String translatedSeoDescription = optionalTranslation(result, "seoDescription");
-            String translatedSeoKeywords = optionalTranslation(result, "seoKeywords");
+            String checkpointScope = "post:" + id + ":rev:" + revisionId + ":" + targetLanguage;
+            com.biliwind.blog.service.ArticleTranslationEngine.TranslationExecutionResult execution =
+                    translationEngine.translateMarkdownDocument(
+                            sourceLanguage, targetLanguage,
+                            request.title(), request.summary(), request.contentMarkdown(),
+                            request.seoTitle(), request.seoDescription(), request.seoKeywords(),
+                            checkpointScope, null);
+            translationEngine.evictCheckpoint(checkpointScope);
+            Map<String, String> translated = execution.fields();
+            com.biliwind.blog.service.ai.AiResult result = execution.aggregatedAiResult();
+            String translatedTitle = requiredTranslation(translated, "title", request.title());
+            String translatedSummary = translated.getOrDefault("summary", "");
+            String translatedContent = requiredTranslation(translated, "contentMarkdown", request.contentMarkdown());
+            String translatedSeoTitle = optionalTranslation(translated, "seoTitle");
+            String translatedSeoDescription = optionalTranslation(translated, "seoDescription");
+            String translatedSeoKeywords = optionalTranslation(translated, "seoKeywords");
             auditService.log("post", id, "ai_translation", null,
                     Map.of("sourceLanguage", sourceLanguage, "targetLanguage", targetLanguage));
             postAiMetadataService.record(id, revisionId, "translate", result, "DRAFT");
@@ -634,10 +639,187 @@ public class AdminPostApiController {
                     translatedTitle, translatedSummary, translatedContent,
                     translatedSeoTitle, translatedSeoDescription, translatedSeoKeywords,
                     generateSlugWithAiFallback(translatedTitle));
-        } catch (java.util.concurrent.CompletionException exception) {
+        } catch (com.biliwind.blog.common.exception.BadRequestException exception) {
+            throw exception;
+        } catch (Exception exception) {
             Throwable cause = exception.getCause() == null ? exception : exception.getCause();
             throw badRequest("AI 翻译失败: " + safeErrorMessage(cause));
         }
+    }
+
+    @POST
+    @Path("/{id}/translation/stream")
+    @Produces(MediaType.SERVER_SENT_EVENTS)
+    @org.jboss.resteasy.reactive.RestStreamElementType(MediaType.TEXT_PLAIN)
+    @Operation(summary = "使用流式 SSE 翻译文章内容并推送分段进度")
+    public io.smallrye.mutiny.Multi<String> translateStream(@PathParam("id") Long id,
+                                                            PostTranslationRequest request) {
+        if (request == null) {
+            return io.smallrye.mutiny.Multi.createFrom()
+                    .item(encodeTranslationSseError("翻译请求不能为空"));
+        }
+        String sourceLanguage;
+        String targetLanguage;
+        try {
+            sourceLanguage = normalizeLanguage(request.sourceLanguage(), "sourceLanguage");
+            targetLanguage = normalizeLanguage(request.targetLanguage(), "targetLanguage");
+            if (sourceLanguage.equals(targetLanguage)) {
+                return io.smallrye.mutiny.Multi.createFrom()
+                        .item(encodeTranslationSseError("源语言和目标语言不能相同"));
+            }
+            if (request.title() == null || request.title().isBlank()) {
+                return io.smallrye.mutiny.Multi.createFrom()
+                        .item(encodeTranslationSseError("文章标题不能为空"));
+            }
+            if (request.contentMarkdown() == null || request.contentMarkdown().isBlank()) {
+                return io.smallrye.mutiny.Multi.createFrom()
+                        .item(encodeTranslationSseError("文章正文不能为空"));
+            }
+        } catch (Exception validationError) {
+            return io.smallrye.mutiny.Multi.createFrom()
+                    .item(encodeTranslationSseError(safeErrorMessage(validationError)));
+        }
+
+        final Long revisionId;
+        try {
+            revisionId = io.quarkus.narayana.jta.QuarkusTransaction.requiringNew().call(() -> {
+                Post post = mustFindPost(id);
+                return post.currentRevision == null ? null : post.currentRevision.id;
+            });
+        } catch (Exception lookupError) {
+            return io.smallrye.mutiny.Multi.createFrom()
+                    .item(encodeTranslationSseError(safeErrorMessage(lookupError)));
+        }
+        final Long operatorId = adminRequestContext.getUserId();
+        final String resolvedSource = sourceLanguage;
+        final String resolvedTarget = targetLanguage;
+
+        return io.smallrye.mutiny.Multi.createFrom().emitter(emitter -> {
+            emitTranslationSse(emitter, Map.of("type", "start"));
+
+            java.util.concurrent.ScheduledExecutorService heartbeat =
+                    java.util.concurrent.Executors.newSingleThreadScheduledExecutor(runnable -> {
+                        Thread t = new Thread(runnable, "translation-sse-ping");
+                        t.setDaemon(true);
+                        return t;
+                    });
+            java.util.concurrent.ScheduledFuture<?> pingTask = heartbeat.scheduleAtFixedRate(() -> {
+                if (!emitter.isCancelled()) {
+                    emitTranslationSse(emitter, Map.of("type", "ping"));
+                }
+            }, 10, 10, java.util.concurrent.TimeUnit.SECONDS);
+
+            emitter.onTermination(() -> {
+                pingTask.cancel(true);
+                heartbeat.shutdownNow();
+            });
+
+            java.util.concurrent.CompletableFuture.runAsync(() ->
+                    com.biliwind.blog.service.ai.AiRequestContexts.runWithRequestContext(() -> {
+                        try {
+                            String checkpointScope = "post:" + id + ":rev:" + revisionId + ":" + resolvedTarget;
+                            var execution = translationEngine.translateMarkdownDocument(
+                                    resolvedSource, resolvedTarget,
+                                    request.title(), request.summary(), request.contentMarkdown(),
+                                    request.seoTitle(), request.seoDescription(), request.seoKeywords(),
+                                    checkpointScope,
+                                    (completedChunks, totalChunks, completedFields, totalFields, message) -> {
+                                        if (emitter.isCancelled()) {
+                                            return;
+                                        }
+                                        Map<String, Object> progress = new LinkedHashMap<>();
+                                        progress.put("type", "progress");
+                                        progress.put("completedChunks", completedChunks);
+                                        progress.put("totalChunks", totalChunks);
+                                        progress.put("completedFields", completedFields);
+                                        progress.put("totalFields", totalFields);
+                                        progress.put("message", message == null ? "" : message);
+                                        emitTranslationSse(emitter, progress);
+                                    });
+                            translationEngine.evictCheckpoint(checkpointScope);
+                            Map<String, String> translated = execution.fields();
+                            com.biliwind.blog.service.ai.AiResult result = execution.aggregatedAiResult();
+                            String translatedTitle = requiredTranslation(translated, "title", request.title());
+                            String translatedSummary = translated.getOrDefault("summary", "");
+                            String translatedContent = requiredTranslation(
+                                    translated, "contentMarkdown", request.contentMarkdown());
+                            String translatedSeoTitle = optionalTranslation(translated, "seoTitle");
+                            String translatedSeoDescription = optionalTranslation(translated, "seoDescription");
+                            String translatedSeoKeywords = optionalTranslation(translated, "seoKeywords");
+                            String translatedSlug = generateSlugWithAiFallback(translatedTitle);
+
+                            try {
+                                io.quarkus.narayana.jta.QuarkusTransaction.requiringNew().run(() -> {
+                                    auditService.log("post", id, "ai_translation", null,
+                                            Map.of("sourceLanguage", resolvedSource,
+                                                    "targetLanguage", resolvedTarget),
+                                            null, operatorId);
+                                    postAiMetadataService.record(id, revisionId, "translate", result, "DRAFT");
+                                });
+                            } catch (Exception ignored) {
+                                // Metadata/audit recording should not drop a finished translation stream.
+                            }
+
+                            if (!emitter.isCancelled()) {
+                                PostTranslationResponse payload = new PostTranslationResponse(
+                                        resolvedSource, resolvedTarget,
+                                        translatedTitle, translatedSummary, translatedContent,
+                                        translatedSeoTitle, translatedSeoDescription, translatedSeoKeywords,
+                                        translatedSlug);
+                                emitTranslationSse(emitter, Map.of("type", "result", "data", payload));
+                                emitter.complete();
+                            }
+                        } catch (Throwable error) {
+                            Throwable cause = error.getCause() == null ? error : error.getCause();
+                            if (!emitter.isCancelled()) {
+                                emitTranslationSse(emitter, Map.of(
+                                        "type", "error",
+                                        "content", "AI 翻译失败: " + safeErrorMessage(cause)));
+                                emitter.complete();
+                            }
+                        } finally {
+                            pingTask.cancel(true);
+                            heartbeat.shutdownNow();
+                        }
+                    }));
+        });
+    }
+
+    private void emitTranslationSse(io.smallrye.mutiny.subscription.MultiEmitter<? super String> emitter,
+                                    Map<String, Object> payload) {
+        if (emitter.isCancelled()) {
+            return;
+        }
+        try {
+            emitter.emit(objectMapper.writeValueAsString(payload));
+        } catch (Exception ignored) {
+        }
+    }
+
+    private String encodeTranslationSseError(String message) {
+        try {
+            return objectMapper.writeValueAsString(Map.of(
+                    "type", "error",
+                    "content", message == null ? "AI 翻译失败" : message));
+        } catch (Exception exception) {
+            return "{\"type\":\"error\",\"content\":\"AI 翻译失败\"}";
+        }
+    }
+
+    private String requiredTranslation(Map<String, String> translated, String field, String fallback) {
+        String value = translated == null ? null : translated.get(field);
+        if (value == null || value.isBlank()) {
+            return fallback == null ? "" : fallback;
+        }
+        return value;
+    }
+
+    private String optionalTranslation(Map<String, String> translated, String field) {
+        if (translated == null) {
+            return null;
+        }
+        String value = translated.get(field);
+        return value == null || value.isBlank() ? null : value;
     }
 
     @POST
@@ -663,30 +845,27 @@ public class AdminPostApiController {
             throw badRequest("文章正文不能为空");
         }
 
-        Map<String, String> fields = new LinkedHashMap<>();
-        fields.put("title", request.title());
-        fields.put("summary", request.summary() == null ? "" : request.summary());
-        fields.put("contentMarkdown", request.contentMarkdown());
-        putIfPresent(fields, "seoTitle", request.seoTitle());
-        putIfPresent(fields, "seoDescription", request.seoDescription());
-        putIfPresent(fields, "seoKeywords", request.seoKeywords());
-
         try {
-            com.biliwind.blog.service.ai.AiResult result = aiManager
-                    .translate(sourceLanguage, targetLanguage, fields)
-                    .toCompletableFuture()
-                    .join();
-            String translatedTitle = requiredTranslation(result, "title");
-            String translatedSummary = requiredTranslation(result, "summary");
-            String translatedContent = requiredTranslation(result, "contentMarkdown");
-            String translatedSeoTitle = optionalTranslation(result, "seoTitle");
-            String translatedSeoDescription = optionalTranslation(result, "seoDescription");
-            String translatedSeoKeywords = optionalTranslation(result, "seoKeywords");
+            com.biliwind.blog.service.ArticleTranslationEngine.TranslationExecutionResult execution =
+                    translationEngine.translateMarkdownDocument(
+                            sourceLanguage, targetLanguage,
+                            request.title(), request.summary(), request.contentMarkdown(),
+                            request.seoTitle(), request.seoDescription(), request.seoKeywords(),
+                            null, null);
+            Map<String, String> translated = execution.fields();
+            String translatedTitle = requiredTranslation(translated, "title", request.title());
+            String translatedSummary = translated.getOrDefault("summary", "");
+            String translatedContent = requiredTranslation(translated, "contentMarkdown", request.contentMarkdown());
+            String translatedSeoTitle = optionalTranslation(translated, "seoTitle");
+            String translatedSeoDescription = optionalTranslation(translated, "seoDescription");
+            String translatedSeoKeywords = optionalTranslation(translated, "seoKeywords");
             return new PostTranslationResponse(sourceLanguage, targetLanguage,
                     translatedTitle, translatedSummary, translatedContent,
                     translatedSeoTitle, translatedSeoDescription, translatedSeoKeywords,
                     generateSlugWithAiFallback(translatedTitle));
-        } catch (java.util.concurrent.CompletionException exception) {
+        } catch (com.biliwind.blog.common.exception.BadRequestException exception) {
+            throw exception;
+        } catch (Exception exception) {
             Throwable cause = exception.getCause() == null ? exception : exception.getCause();
             throw badRequest("AI 翻译失败: " + safeErrorMessage(cause));
         }

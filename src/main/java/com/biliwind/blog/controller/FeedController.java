@@ -80,8 +80,7 @@ public class FeedController {
                 .data("baseUrl", feedService.getBaseUrl())
                 .data("postPages", feedService.getPostSitemapPages())
                 .data("categoryPages", feedService.getCategorySitemapPages())
-                .data("tagPages", feedService.getTagSitemapPages())
-                .data("linkPages", feedService.getLinkSitemapPages());
+                .data("tagPages", feedService.getTagSitemapPages());
     }
 
     @GET

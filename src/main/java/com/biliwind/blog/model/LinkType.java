@@ -69,6 +69,10 @@ public enum LinkType {
         return description;
     }
 
+    public String getLabelKey() {
+        return "link.type." + name();
+    }
+
     /**
      * 判断给定的链接类型代码是否支持
      *

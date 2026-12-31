@@ -38,6 +38,9 @@ import java.net.http.HttpResponse.BodyHandlers;
 import java.net.http.HttpClient.Version;
 import javax.net.ssl.SSLSession;
 import java.nio.ByteBuffer;
+import java.nio.CharBuffer;
+import java.nio.charset.CharsetDecoder;
+import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -50,6 +53,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Flow;
 import java.util.concurrent.Future;
 import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 
 /**
  * Keeps the JDK HttpClient contract used by AI providers while pinning direct
@@ -57,8 +62,11 @@ import java.util.concurrent.Executor;
  */
 final class AiPinnedHttpClient {
 
+    record StreamLinesResult(int statusCode, String errorBody) {}
+
     private static final int MAX_REQUEST_BODY_BYTES = 16 * 1024 * 1024;
     private static final int MAX_RESPONSE_BODY_BYTES = 8 * 1024 * 1024;
+    private static final int MAX_ERROR_BODY_BYTES = 64 * 1024;
 
     private final HttpClient jdkClient;
     private final CloseableHttpAsyncClient apacheClient;
@@ -158,6 +166,90 @@ final class AiPinnedHttpClient {
         } catch (Exception exception) {
             return CompletableFuture.failedFuture(exception);
         }
+    }
+
+    CompletableFuture<StreamLinesResult> sendStreamLines(
+            HttpRequest request, Consumer<String> onLine) {
+        Consumer<String> lineSink = onLine == null ? ignored -> {} : onLine;
+        if (jdkClient != null) {
+            try {
+                AiHttpClientHelper.validateRequest(request);
+            } catch (Exception exception) {
+                return CompletableFuture.failedFuture(exception);
+            }
+            return jdkClient.sendAsync(request, BodyHandlers.ofLines())
+                    .thenApplyAsync(response -> consumeLineStream(response, lineSink));
+        }
+        if (wespEgressService != null) {
+            return sendViaWespEgress(request, BodyHandlers.ofLines())
+                    .thenApplyAsync(response -> consumeLineStream(response, lineSink));
+        }
+
+        try {
+            URI uri = ExternalHttpEndpointPolicy.validateHttpUri(request.uri(), "AI endpoint");
+            InetAddress[] addresses = ExternalHttpEndpointPolicy.resolveAddresses(uri.getHost());
+            dnsResolver.pin(uri.getHost(), addresses);
+            SimpleHttpRequest apacheRequest = toApacheRequest(request);
+            CompletableFuture<StreamLinesResult> result = new CompletableFuture<>();
+            Future<StreamLinesResult> requestFuture = apacheClient.execute(
+                    SimpleRequestProducer.create(apacheRequest),
+                    new ProgressiveLineResponseConsumer(MAX_RESPONSE_BODY_BYTES, MAX_ERROR_BODY_BYTES, lineSink),
+                    new FutureCallback<>() {
+                        @Override
+                        public void completed(StreamLinesResult streamResult) {
+                            result.complete(streamResult);
+                        }
+
+                        @Override
+                        public void failed(Exception exception) {
+                            result.completeExceptionally(exception);
+                        }
+
+                        @Override
+                        public void cancelled() {
+                            result.cancel(false);
+                        }
+                    });
+            result.whenComplete((value, error) -> {
+                if (result.isCancelled()) {
+                    requestFuture.cancel(true);
+                }
+            });
+            return result;
+        } catch (Exception exception) {
+            return CompletableFuture.failedFuture(exception);
+        }
+    }
+
+    private static StreamLinesResult consumeLineStream(
+            java.net.http.HttpResponse<java.util.stream.Stream<String>> response,
+            Consumer<String> onLine) {
+        int statusCode = response.statusCode();
+        AtomicInteger responseBytes = new AtomicInteger();
+        if (statusCode >= 400) {
+            StringBuilder errorBuilder = new StringBuilder();
+            try (java.util.stream.Stream<String> lines = response.body()) {
+                lines.forEach(line -> {
+                    AiHttpClientHelper.consumeStreamingResponseBudget(responseBytes, line);
+                    if (errorBuilder.length() < MAX_ERROR_BODY_BYTES) {
+                        int remaining = MAX_ERROR_BODY_BYTES - errorBuilder.length();
+                        if (line.length() <= remaining) {
+                            errorBuilder.append(line).append('\n');
+                        } else {
+                            errorBuilder.append(line, 0, remaining);
+                        }
+                    }
+                });
+            }
+            return new StreamLinesResult(statusCode, errorBuilder.toString().trim());
+        }
+        try (java.util.stream.Stream<String> lines = response.body()) {
+            lines.forEach(line -> {
+                AiHttpClientHelper.consumeStreamingResponseBudget(responseBytes, line);
+                onLine.accept(line);
+            });
+        }
+        return new StreamLinesResult(statusCode, "");
     }
 
     static SimpleHttpRequest toApacheRequest(HttpRequest request) {
@@ -547,6 +639,191 @@ final class AiPinnedHttpClient {
         @Override
         public void releaseResources() {
             output.reset();
+        }
+    }
+
+    static final class ProgressiveLineResponseConsumer
+            implements org.apache.hc.core5.http.nio.AsyncResponseConsumer<StreamLinesResult> {
+        private final ProgressiveLineEntityConsumer entityConsumer;
+        private int statusCode = 200;
+
+        ProgressiveLineResponseConsumer(int maxBytes, int maxErrorBytes, Consumer<String> onLine) {
+            this.entityConsumer = new ProgressiveLineEntityConsumer(maxBytes, maxErrorBytes, onLine);
+        }
+
+        @Override
+        public void consumeResponse(
+                HttpResponse response,
+                org.apache.hc.core5.http.EntityDetails entityDetails,
+                org.apache.hc.core5.http.protocol.HttpContext context,
+                FutureCallback<StreamLinesResult> resultCallback)
+                throws org.apache.hc.core5.http.HttpException, IOException {
+            this.statusCode = response.getCode();
+            this.entityConsumer.setStatusCode(this.statusCode);
+            if (entityDetails == null) {
+                if (resultCallback != null) {
+                    resultCallback.completed(new StreamLinesResult(this.statusCode, ""));
+                }
+                return;
+            }
+            this.entityConsumer.streamStart(entityDetails, resultCallback);
+        }
+
+        @Override
+        public void informationResponse(
+                HttpResponse response,
+                org.apache.hc.core5.http.protocol.HttpContext context) {
+        }
+
+        @Override
+        public void failed(Exception cause) {
+            entityConsumer.failed(cause);
+        }
+
+        @Override
+        public void updateCapacity(org.apache.hc.core5.http.nio.CapacityChannel capacityChannel)
+                throws IOException {
+            entityConsumer.updateCapacity(capacityChannel);
+        }
+
+        @Override
+        public void consume(ByteBuffer src) throws IOException {
+            entityConsumer.consume(src);
+        }
+
+        @Override
+        public void streamEnd(List<? extends Header> trailers)
+                throws org.apache.hc.core5.http.HttpException, IOException {
+            entityConsumer.streamEnd(trailers);
+        }
+
+        @Override
+        public void releaseResources() {
+            entityConsumer.releaseResources();
+        }
+    }
+
+    static final class ProgressiveLineEntityConsumer
+            extends AbstractBinAsyncEntityConsumer<StreamLinesResult> {
+        private final int maxBytes;
+        private final int maxErrorBytes;
+        private final Consumer<String> onLine;
+        private final CharsetDecoder decoder = StandardCharsets.UTF_8.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPLACE)
+                .onUnmappableCharacter(CodingErrorAction.REPLACE);
+        private final CharBuffer charBuffer = CharBuffer.allocate(4096);
+        private final StringBuilder lineBuffer = new StringBuilder();
+        private final ByteArrayOutputStream errorBuffer = new ByteArrayOutputStream();
+        private int receivedBytes;
+        private int statusCode = 200;
+
+        ProgressiveLineEntityConsumer(int maxBytes, int maxErrorBytes, Consumer<String> onLine) {
+            this.maxBytes = maxBytes;
+            this.maxErrorBytes = maxErrorBytes;
+            this.onLine = onLine == null ? ignored -> {} : onLine;
+        }
+
+        void setStatusCode(int statusCode) {
+            this.statusCode = statusCode;
+        }
+
+        @Override
+        protected void streamStart(ContentType contentType) {
+        }
+
+        @Override
+        protected void data(ByteBuffer source, boolean endOfStream) throws IOException {
+            int remaining = source.remaining();
+            if (remaining > maxBytes - receivedBytes) {
+                throw new IOException("AI 流响应内容超过限制");
+            }
+            receivedBytes += remaining;
+
+            if (statusCode >= 400) {
+                int space = maxErrorBytes - errorBuffer.size();
+                if (space > 0 && remaining > 0) {
+                    int toCopy = Math.min(space, remaining);
+                    byte[] bytes = new byte[toCopy];
+                    source.get(bytes);
+                    errorBuffer.write(bytes);
+                }
+                source.position(source.limit());
+                return;
+            }
+
+            while (source.hasRemaining() || endOfStream) {
+                charBuffer.clear();
+                var coderResult = decoder.decode(source, charBuffer, endOfStream);
+                charBuffer.flip();
+                drainDecodedChars(charBuffer);
+                if (coderResult.isUnderflow()) {
+                    break;
+                }
+                if (coderResult.isOverflow()) {
+                    continue;
+                }
+                coderResult.throwException();
+            }
+
+            if (endOfStream) {
+                while (true) {
+                    charBuffer.clear();
+                    var flushResult = decoder.flush(charBuffer);
+                    charBuffer.flip();
+                    drainDecodedChars(charBuffer);
+                    if (flushResult.isUnderflow()) {
+                        break;
+                    }
+                    if (flushResult.isOverflow()) {
+                        continue;
+                    }
+                    flushResult.throwException();
+                }
+                if (!lineBuffer.isEmpty()) {
+                    emitLine();
+                }
+            }
+        }
+
+        private void drainDecodedChars(CharBuffer chars) {
+            while (chars.hasRemaining()) {
+                char c = chars.get();
+                if (c == '\n') {
+                    emitLine();
+                } else {
+                    lineBuffer.append(c);
+                }
+            }
+        }
+
+        private void emitLine() {
+            int len = lineBuffer.length();
+            if (len > 0 && lineBuffer.charAt(len - 1) == '\r') {
+                lineBuffer.setLength(len - 1);
+            }
+            String line = lineBuffer.toString();
+            lineBuffer.setLength(0);
+            onLine.accept(line);
+        }
+
+        @Override
+        protected StreamLinesResult generateContent() {
+            String errorBody = statusCode >= 400
+                    ? errorBuffer.toString(StandardCharsets.UTF_8).trim()
+                    : "";
+            return new StreamLinesResult(statusCode, errorBody);
+        }
+
+        @Override
+        protected int capacityIncrement() {
+            return 8192;
+        }
+
+        @Override
+        public void releaseResources() {
+            lineBuffer.setLength(0);
+            errorBuffer.reset();
+            decoder.reset();
         }
     }
 

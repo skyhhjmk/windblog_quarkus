@@ -72,7 +72,7 @@ public class LinkController {
     public TemplateInstance application(@Context HttpHeaders httpHeaders) {
         return pageRenderer.render(PageView.LINK_APPLY, httpHeaders, new PageRenderModel()
                 .put("pjaxRequest", PjaxHelper.isPjaxRequest(httpHeaders))
-                .put("pageTitle", "申请友情链接")
+                .put("pageTitle", i18n.t("link.apply_page.title"))
                 .put("language", languageContext.getLang()));
     }
 
@@ -162,7 +162,7 @@ public class LinkController {
 
         String pageTitle = linkEntity.seoTitle;
         if (pageTitle == null || pageTitle.isBlank()) {
-            pageTitle = linkEntity.name + " - 资源详情";
+            pageTitle = linkEntity.name + " - " + i18n.t("link.detail.suffix");
         }
 
         String lang = languageContext.getLang();
@@ -212,12 +212,12 @@ public class LinkController {
 
         String linkName = linkEntity.name;
         if (linkName == null || linkName.isBlank()) {
-            linkName = "本站";
+            linkName = i18n.t("link.go.default_site");
         }
 
         // 默认显示中间页
         return goTemplate
-                .data("pageTitle", "正在离开 " + linkName)
+                .data("pageTitle", i18n.t("link.go.title_prefix") + " " + linkName)
                 .data("language", languageContext.getLang())
                 .data("targetUrl", linkEntity.url)
                 .data("linkName", linkEntity.name);

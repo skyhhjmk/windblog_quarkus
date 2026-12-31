@@ -27,10 +27,14 @@ public class SeoManagementService {
     public String robots(String path) {
         boolean noindex = false;
         boolean nofollow = false;
+        String plain = path.replaceFirst("^/(?i:zh-cn|en-us)(?=/|$)", "").replace("/amp/post/", "/post/");
+        if (plain.equals("/link") || plain.startsWith("/link/")) {
+            noindex = true;
+            nofollow = true;
+        }
         if (path.matches("(?i)(/zh-cn|/en-us)?/(search|offline|user)(/.*)?") || path.startsWith("/admin")
                 || path.startsWith("/api/") || path.startsWith("/og/")
                 || path.startsWith("/link/go/")) noindex = true;
-        String plain = path.replaceFirst("^/(?i:zh-cn|en-us)(?=/|$)", "").replace("/amp/post/", "/post/");
         if (plain.startsWith("/post/")) {
             String slug = java.net.URLDecoder.decode(plain.substring(6), java.nio.charset.StandardCharsets.UTF_8);
             Post post = Post.find("slug", slug).firstResult();

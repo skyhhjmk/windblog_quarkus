@@ -104,6 +104,9 @@ public class OllamaAiService implements AiService {
                 Map<String, Object> payload = new HashMap<>();
                 payload.put("model", chooseModel(config, "llama3"));
                 payload.put("stream", request.stream());
+                if (request.jsonResponse()) {
+                    payload.put("format", "json");
+                }
                 if (Boolean.TRUE.equals(request.enableDeepThinking())) {
                     String effort = request.reasoningEffort();
                     payload.put("think", (effort != null && !effort.isBlank()) ? effort.trim() : true);
@@ -144,7 +147,7 @@ public class OllamaAiService implements AiService {
                         .header("Content-Type", "application/json")
                         .POST(HttpRequest.BodyPublishers.ofString(
                                 objectMapper.writeValueAsString(payload), StandardCharsets.UTF_8));
-                AiHttpClientHelper.attachClientFeatureHeaders(builder, "test");
+                AiHttpClientHelper.attachClientFeatureHeaders(builder, request.operation());
 
                 if (request.stream()) {
                     streamResponse(config, builder.build(), emitter);
@@ -159,53 +162,63 @@ public class OllamaAiService implements AiService {
 
     private void streamResponse(AiProviderConfig config, HttpRequest request,
                                 MultiEmitter<? super String> emitter) {
-        AiHttpClientHelper.sendAsync(AiHttpClientHelper.getClient(config, objectMapper), request,
-                        HttpResponse.BodyHandlers.ofLines())
-                .whenComplete((response, error) -> {
-                    if (error != null) {
-                        emitter.fail(error);
-                        return;
-                    }
-                    if (response.statusCode() >= 400) {
-                        String bodyText = "";
-                        try (java.util.stream.Stream<String> lines = response.body()) {
-                            AtomicInteger responseBytes = new AtomicInteger();
-                            StringBuilder sb = new StringBuilder();
-                            lines.forEach(line -> {
-                                AiHttpClientHelper.consumeStreamingResponseBudget(responseBytes, line);
-                                sb.append(line).append("\n");
-                            });
-                            bodyText = sb.toString().trim();
-                        } catch (Exception ignored) {
-                        }
-                        String detail = bodyText.isEmpty() ? "" : ": " + SensitiveMessageSanitizer.sanitize(bodyText);
-                        emitter.fail(new RuntimeException("Ollama 接口返回 HTTP " + response.statusCode() + detail));
-                        return;
-                    }
-                    try (java.util.stream.Stream<String> lines = response.body()) {
-                        AtomicInteger responseBytes = new AtomicInteger();
-                        lines.forEach(line -> {
-                            AiHttpClientHelper.consumeStreamingResponseBudget(responseBytes, line);
-                            if (line.isBlank()) return;
-                            try {
-                                JsonNode root = objectMapper.readTree(line);
-                                String thinking = root.path("message").path("thinking").asText("");
-                                emitChunk(emitter, "reasoning", thinking);
-                                String content = root.path("message").path("content").asText("");
-                                emitChunk(emitter, "content", content);
-                            } catch (Exception ignored) {
-                                // Ignore provider keep-alives and partial lines.
-                            }
-                        });
-                    } catch (Exception streamException) {
-                        String detail = streamException.getMessage();
-                        emitter.fail(new IllegalStateException("AI 流响应处理失败: "
-                                + SensitiveMessageSanitizer.sanitize(detail == null || detail.isBlank()
-                                ? streamException.getClass().getSimpleName() : detail), streamException));
-                        return;
-                    }
-                    emitter.complete();
-                });
+        CompletableFuture<AiPinnedHttpClient.StreamLinesResult> future =
+                AiHttpClientHelper.sendStreamLines(
+                        AiHttpClientHelper.getClient(config, objectMapper),
+                        request,
+                        line -> handleStreamLine(line, emitter));
+        emitter.onTermination(() -> future.cancel(true));
+        future.whenComplete((result, error) -> {
+            if (error != null) {
+                if (!emitter.isCancelled()) {
+                    emitter.fail(error);
+                }
+                return;
+            }
+            if (result != null && result.statusCode() >= 400) {
+                if (!emitter.isCancelled()) {
+                    String bodyText = result.errorBody();
+                    String detail = (bodyText == null || bodyText.isBlank())
+                            ? "" : ": " + SensitiveMessageSanitizer.sanitize(bodyText);
+                    emitter.fail(new RuntimeException(
+                            "Ollama 接口返回 HTTP " + result.statusCode() + detail));
+                }
+                return;
+            }
+            if (!emitter.isCancelled()) {
+                emitter.complete();
+            }
+        });
+    }
+
+    private void handleStreamLine(String line, MultiEmitter<? super String> emitter) {
+        if (line == null || line.isBlank() || emitter.isCancelled()) {
+            return;
+        }
+        try {
+            JsonNode root = objectMapper.readTree(line);
+            String thinking = root.path("message").path("thinking").asText("");
+            emitChunk(emitter, "reasoning", thinking);
+            String content = root.path("message").path("content").asText("");
+            emitChunk(emitter, "content", content);
+            if (root.path("done").asBoolean(false)) {
+                if ("length".equalsIgnoreCase(root.path("done_reason").asText(""))) {
+                    emitter.emit(objectMapper.writeValueAsString(
+                            Map.of("type", "meta", "finishReason", "length")));
+                }
+                int promptTokens = root.path("prompt_eval_count").asInt(0);
+                int completionTokens = root.path("eval_count").asInt(0);
+                if (promptTokens > 0 || completionTokens > 0) {
+                    emitter.emit(objectMapper.writeValueAsString(Map.of(
+                            "type", "usage",
+                            "promptTokens", promptTokens,
+                            "completionTokens", completionTokens,
+                            "totalTokens", promptTokens + completionTokens)));
+                }
+            }
+        } catch (Exception ignored) {
+            // Ignore provider keep-alives and partial lines.
+        }
     }
 
     private void completeResponse(AiProviderConfig config, HttpRequest request,

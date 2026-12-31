@@ -139,6 +139,19 @@ public final class SettingCatalogue {
         fields.addObject().put("key", "description").put("label", "SEO描述").put("widget", "textarea");
         fields.addObject().put("key", "banner_text").put("label", "顶部横幅公告").put("widget", "input")
                 .put("hint", "显示在站点顶部的横幅公告文字；留空则不显示横幅。访客可关闭，关闭状态保存在浏览器本地。");
+        for (String lang : com.biliwind.blog.common.constant.LanguageConstant.SUPPORTED_LANG_ORDER) {
+            String langLabel = "zh-cn".equalsIgnoreCase(lang) ? "中文" : "English";
+            fields.addObject().put("key", "title_i18n." + lang).put("label", "站点标题（" + langLabel + "）")
+                    .put("widget", "input").put("hint", "可选；留空时使用默认站点标题");
+            fields.addObject().put("key", "subtitle_i18n." + lang).put("label", "站点副标题（" + langLabel + "）")
+                    .put("widget", "input").put("hint", "可选；留空时使用默认站点副标题");
+            fields.addObject().put("key", "keywords_i18n." + lang).put("label", "SEO关键词（" + langLabel + "）")
+                    .put("widget", "tag_input").put("hint", "可选；留空时使用默认SEO关键词");
+            fields.addObject().put("key", "description_i18n." + lang).put("label", "SEO描述（" + langLabel + "）")
+                    .put("widget", "textarea").put("hint", "可选；留空时使用默认SEO描述");
+            fields.addObject().put("key", "banner_text_i18n." + lang).put("label", "顶部横幅公告（" + langLabel + "）")
+                    .put("widget", "input").put("hint", "可选；留空时使用默认顶部横幅公告");
+        }
         fields.addObject().put("key", "author").put("label", "站点作者").put("widget", "input");
         fields.addObject().put("key", "author_url").put("label", "作者公开介绍页").put("widget", "input")
                 .put("hint", "填写真实可公开访问的作者主页；仅用于作者姓名与站点作者一致的文章。");
@@ -167,6 +180,11 @@ public final class SettingCatalogue {
         value.putArray("keywords").add("blog").add("tech").add("quarkus");
         value.put("description", "基于 Quarkus 和 Flutter 构建的极简博客系统，支持 AI 摘要与多端同步。");
         value.put("banner_text", "");
+        value.putObject("title_i18n");
+        value.putObject("subtitle_i18n");
+        value.putObject("keywords_i18n");
+        value.putObject("description_i18n");
+        value.putObject("banner_text_i18n");
         value.put("author", "BiliWind");
         value.put("author_url", "");
         value.putArray("author_same_as");
@@ -945,6 +963,10 @@ public final class SettingCatalogue {
                 .put("hint", "文章发布或更新后自动向 IndexNow（Bing / Yandex 等）推送 URL。");
         fields.addObject().put("key", "indexnow_key").put("widget", "input").put("label", "IndexNow API Key")
                 .put("hint", "8-128 位字母、数字或连字符；配置后将在 /{key}.txt 自动提供验证文件。");
+        fields.addObject().put("key", "redirect_apex_to_www").put("widget", "switch").put("label", "根域名自动 301 跳转至 www")
+                .put("hint", "开启后，访问根域名（如 example.com）会自动 301 跳转到 www 子域名（如 www.example.com），避免重复收录。");
+        fields.addObject().put("key", "auto_seo_enabled").put("widget", "switch").put("label", "自动生成文章 SEO 信息")
+                .put("hint", "开启后，后台会定期为已发布但缺少 SEO 标题、描述或关键词的文章自动调用 AI 生成并保存。");
         ObjectNode value = MAPPER.createObjectNode();
         value.put("google_site_verification", "");
         value.put("index_enabled", true);
@@ -954,6 +976,8 @@ public final class SettingCatalogue {
         value.put("llms_txt_enabled", true);
         value.put("indexnow_enabled", false);
         value.put("indexnow_key", "");
+        value.put("redirect_apex_to_www", false);
+        value.put("auto_seo_enabled", false);
         return definition(SettingKey.SEO, value, "seo", schema, "SEO 收录控制与站点验证");
     }
 

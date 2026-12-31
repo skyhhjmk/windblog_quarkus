@@ -139,7 +139,7 @@ public class ChatGlmAiService implements AiService {
                 ZhipuAiClient client = createClient(config, baseUrl);
                 try {
                     ChatCompletionResponse response = client.chat().createChatCompletion(
-                            buildRequest(config, messages, request.stream(), false,
+                            buildRequest(config, messages, request.stream(), request.jsonResponse(),
                                     request.enableDeepThinking(), request.reasoningEffort()));
                     return new TestCall(client, response);
                 } catch (RuntimeException exception) {
@@ -436,16 +436,45 @@ public class ChatGlmAiService implements AiService {
 
     private void emitStreamData(ModelData data, AtomicInteger responseBytes,
             MultiEmitter<? super String> emitter) {
-        if (data == null || data.getChoices() == null) {
+        if (data == null) {
             return;
         }
-        for (Choice choice : data.getChoices()) {
-            Delta delta = choice == null ? null : choice.getDelta();
-            if (delta == null) {
-                continue;
+        if (data.getChoices() != null) {
+            for (Choice choice : data.getChoices()) {
+                if (choice == null) {
+                    continue;
+                }
+                Delta delta = choice.getDelta();
+                if (delta != null) {
+                    emitChunk("reasoning", delta.getReasoningContent(), responseBytes, emitter);
+                    emitChunk("content", delta.getContent(), responseBytes, emitter);
+                }
+                if ("length".equalsIgnoreCase(choice.getFinishReason())) {
+                    try {
+                        String encoded = objectMapper.writeValueAsString(
+                                Map.of("type", "meta", "finishReason", "length"));
+                        AiHttpClientHelper.consumeStreamingResponseBudget(responseBytes, encoded);
+                        emitter.emit(encoded);
+                    } catch (Exception exception) {
+                        throw new CompletionException(exception);
+                    }
+                }
             }
-            emitChunk("reasoning", delta.getReasoningContent(), responseBytes, emitter);
-            emitChunk("content", delta.getContent(), responseBytes, emitter);
+        }
+        Usage usage = data.getUsage();
+        if (usage != null && (usage.getPromptTokens() > 0 || usage.getCompletionTokens() > 0
+                || usage.getTotalTokens() > 0)) {
+            try {
+                String encoded = objectMapper.writeValueAsString(Map.of(
+                        "type", "usage",
+                        "promptTokens", usage.getPromptTokens(),
+                        "completionTokens", usage.getCompletionTokens(),
+                        "totalTokens", usage.getTotalTokens()));
+                AiHttpClientHelper.consumeStreamingResponseBudget(responseBytes, encoded);
+                emitter.emit(encoded);
+            } catch (Exception exception) {
+                throw new CompletionException(exception);
+            }
         }
     }
 

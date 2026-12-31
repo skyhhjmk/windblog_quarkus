@@ -96,7 +96,14 @@ public class TranslationTaskWorker {
         try {
             TranslatePostResult result = translationService.translatePost(
                     task.postId, task.targetLanguage, task.sourceLanguage, task.overwrite,
-                    task.createdBy);
+                    task.createdBy,
+                    (completedChunks, totalChunks, completedFields, totalFields, message) -> {
+                        try {
+                            tasks.updateProgress(id, message);
+                        } catch (Exception ignored) {
+                            // Heartbeat failure must not abort an active translation.
+                        }
+                    });
             tasks.markResult(id, result);
             log.info("[翻译队列] 任务完成 id={}, status={}, revision={}",
                     id, result.skipped() ? "SKIPPED" : "SUCCEEDED", result.revisionNumber());

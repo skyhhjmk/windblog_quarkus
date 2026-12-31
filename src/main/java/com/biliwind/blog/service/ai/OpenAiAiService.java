@@ -99,6 +99,9 @@ public class OpenAiAiService implements AiService {
             }
             try {
                 Map<String, Object> payload = basePayload(config, request.stream());
+                if (request.jsonResponse()) {
+                    payload.put("response_format", Map.of("type", "json_object"));
+                }
                 applyThinkingOptions(payload, request);
                 List<Map<String, Object>> messages = new ArrayList<>();
                 if (request.systemPrompt() != null && !request.systemPrompt().isBlank()) {
@@ -125,7 +128,7 @@ public class OpenAiAiService implements AiService {
                         .header("Content-Type", "application/json")
                         .POST(HttpRequest.BodyPublishers.ofString(
                                 objectMapper.writeValueAsString(payload), StandardCharsets.UTF_8));
-                AiHttpClientHelper.attachClientFeatureHeaders(builder, "test");
+                AiHttpClientHelper.attachClientFeatureHeaders(builder, request.operation());
                 attachApiKeyHeader(builder, config);
 
                 if (request.stream()) {
@@ -142,62 +145,93 @@ public class OpenAiAiService implements AiService {
 
     private void streamResponse(AiProviderConfig config, HttpRequest request,
                                 MultiEmitter<? super String> emitter) {
-        AiHttpClientHelper.sendAsync(AiHttpClientHelper.getClient(config, objectMapper), request,
-                        HttpResponse.BodyHandlers.ofLines())
-                .whenComplete((response, error) -> {
-                    if (error != null) {
-                        emitJson(emitter, "error", "[接口调用超时或异常]: " + safeError(error));
-                        emitter.complete();
-                        return;
-                    }
-                    if (response.statusCode() >= 400) {
-                        String bodyText = "";
-                        try (java.util.stream.Stream<String> lines = response.body()) {
-                            AtomicInteger responseBytes = new AtomicInteger();
-                            StringBuilder builder = new StringBuilder();
-                            lines.forEach(line -> {
-                                AiHttpClientHelper.consumeStreamingResponseBudget(responseBytes, line);
-                                builder.append(line).append("\n");
-                            });
-                            bodyText = builder.toString();
-                        } catch (Exception ignored) {
-                        }
-                        emitJson(emitter, "error", "[接口返回 HTTP " + response.statusCode() + "]: "
-                                + SensitiveMessageSanitizer.sanitize(bodyText));
-                        emitter.complete();
-                        return;
-                    }
-                    try (java.util.stream.Stream<String> lines = response.body()) {
-                        AtomicInteger responseBytes = new AtomicInteger();
-                        lines.forEach(line -> {
-                            AiHttpClientHelper.consumeStreamingResponseBudget(responseBytes, line);
-                            if (!line.startsWith("data: ")) {
-                                return;
-                            }
-                            String data = line.substring(6).trim();
-                            if ("[DONE]".equals(data)) {
-                                return;
-                            }
-                            try {
-                                JsonNode root = objectMapper.readTree(data);
-                                JsonNode delta = root.path("choices").path(0).path("delta");
-                                if (!delta.isMissingNode()) {
-                                    String reasoning = delta.path("reasoning_content").asText("");
-                                    if (reasoning.isEmpty()) {
-                                        reasoning = delta.path("reasoning").asText("");
-                                    }
-                                    emitJson(emitter, "reasoning", reasoning);
-                                    emitJson(emitter, "content", delta.path("content").asText(""));
-                                }
-                            } catch (Exception ignored) {
-                                // Ignore partial json
-                            }
-                        });
-                    } catch (Exception streamException) {
-                        emitJson(emitter, "error", "[接口流响应异常]: " + safeError(streamException));
-                    }
+        CompletableFuture<AiPinnedHttpClient.StreamLinesResult> future =
+                AiHttpClientHelper.sendStreamLines(
+                        AiHttpClientHelper.getClient(config, objectMapper),
+                        request,
+                        line -> handleSseLine(line, emitter));
+        emitter.onTermination(() -> future.cancel(true));
+        future.whenComplete((result, error) -> {
+            if (error != null) {
+                if (!emitter.isCancelled()) {
+                    emitJson(emitter, "error", "[接口调用超时或异常]: " + safeError(error));
                     emitter.complete();
-                });
+                }
+                return;
+            }
+            if (result != null && result.statusCode() >= 400) {
+                if (!emitter.isCancelled()) {
+                    emitJson(emitter, "error", "[接口返回 HTTP " + result.statusCode() + "]: "
+                            + SensitiveMessageSanitizer.sanitize(result.errorBody()));
+                    emitter.complete();
+                }
+                return;
+            }
+            if (!emitter.isCancelled()) {
+                emitter.complete();
+            }
+        });
+    }
+
+    private void handleSseLine(String line, MultiEmitter<? super String> emitter) {
+        if (line == null || emitter.isCancelled() || !line.startsWith("data:")) {
+            return;
+        }
+        String data = line.substring(5).trim();
+        if (data.isEmpty() || "[DONE]".equals(data)) {
+            return;
+        }
+        try {
+            JsonNode root = objectMapper.readTree(data);
+            JsonNode choice = root.path("choices").path(0);
+            if (!choice.isMissingNode()) {
+                JsonNode delta = choice.path("delta");
+                if (!delta.isMissingNode()) {
+                    String reasoning = delta.path("reasoning_content").asText("");
+                    if (reasoning.isEmpty()) {
+                        reasoning = delta.path("reasoning").asText("");
+                    }
+                    emitJson(emitter, "reasoning", reasoning);
+                    emitJson(emitter, "content", delta.path("content").asText(""));
+                }
+                String finishReason = choice.path("finish_reason").asText("");
+                if ("length".equalsIgnoreCase(finishReason)) {
+                    emitMeta(emitter, "length");
+                }
+            }
+            if (root.has("usage") && !root.get("usage").isNull()) {
+                JsonNode usage = root.get("usage");
+                int promptTokens = usage.path("prompt_tokens").asInt(0);
+                int completionTokens = usage.path("completion_tokens").asInt(0);
+                int totalTokens = usage.path("total_tokens").asInt(promptTokens + completionTokens);
+                emitUsage(emitter, promptTokens, completionTokens, totalTokens);
+            }
+        } catch (Exception ignored) {
+            // Ignore partial or non-JSON keep-alive lines.
+        }
+    }
+
+    private void emitMeta(MultiEmitter<? super String> emitter, String finishReason) {
+        try {
+            emitter.emit(objectMapper.writeValueAsString(
+                    Map.of("type", "meta", "finishReason", finishReason)));
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void emitUsage(MultiEmitter<? super String> emitter,
+                           int promptTokens, int completionTokens, int totalTokens) {
+        if (promptTokens <= 0 && completionTokens <= 0 && totalTokens <= 0) {
+            return;
+        }
+        try {
+            emitter.emit(objectMapper.writeValueAsString(Map.of(
+                    "type", "usage",
+                    "promptTokens", promptTokens,
+                    "completionTokens", completionTokens,
+                    "totalTokens", totalTokens)));
+        } catch (Exception ignored) {
+        }
     }
 
     private void completeResponse(AiProviderConfig config, HttpRequest request,

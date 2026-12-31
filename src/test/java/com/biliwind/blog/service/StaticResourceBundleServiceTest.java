@@ -51,6 +51,7 @@ class StaticResourceBundleServiceTest {
         assertNotNull(extractedDir);
         assertTrue(Files.isRegularFile(extractedDir.resolve("favicon.svg")));
         assertTrue(Files.isRegularFile(extractedDir.resolve("sw.js")));
+        assertTrue(Files.isRegularFile(extractedDir.resolve("app-ads.txt")));
         assertTrue(Files.isDirectory(extractedDir.resolve("assets")));
         assertEquals(bundleHash, Files.readString(extractedDir.resolve(".bundle-hash"), StandardCharsets.UTF_8).trim());
 
@@ -129,6 +130,12 @@ class StaticResourceBundleServiceTest {
                     HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/favicon.svg")).GET().build(),
                     HttpResponse.BodyHandlers.ofString());
             assertEquals(200, faviconSvg.statusCode(), "/favicon.svg should be served");
+
+            HttpResponse<String> appAdsTxt = client.send(
+                    HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/app-ads.txt")).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertEquals(200, appAdsTxt.statusCode(), "/app-ads.txt should be served");
+            assertEquals("google.com, pub-4006222603298393, DIRECT, f08c47fec0942fa0", appAdsTxt.body().trim());
 
             HttpResponse<Void> adminRedirect = client.send(
                     HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/admin")).GET().build(),

@@ -113,12 +113,23 @@ public class TranslationTaskService {
     }
 
     @Transactional
+    public void updateProgress(Long id, String message) {
+        if (id == null) return;
+        entityManager.createNativeQuery(
+                        "update translation_tasks set message = ?1, updated_at = now() "
+                                + "where id = ?2 and status = 'RUNNING'")
+                .setParameter(1, safe(message))
+                .setParameter(2, id)
+                .executeUpdate();
+    }
+
+    @Transactional
     public int requeueStuck(java.time.Duration olderThan) {
         OffsetDateTime cutoff = OffsetDateTime.now().minus(olderThan);
         return entityManager.createNativeQuery(
                         "update translation_tasks set status = 'QUEUED', next_attempt_at = now(), "
                                 + "message = coalesce(message, '任务执行超时，已重新排队'), updated_at = now() "
-                                + "where status = 'RUNNING' and started_at < ?1")
+                                + "where status = 'RUNNING' and coalesce(updated_at, started_at) < ?1")
                 .setParameter(1, cutoff)
                 .executeUpdate();
     }

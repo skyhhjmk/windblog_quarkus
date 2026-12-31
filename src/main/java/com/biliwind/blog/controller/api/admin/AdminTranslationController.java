@@ -6,6 +6,7 @@ import com.biliwind.blog.controller.api.admin.dto.AdminTranslationDtos.AutoTrans
 import com.biliwind.blog.controller.api.admin.dto.AdminTranslationDtos.BatchTranslateRequest;
 import com.biliwind.blog.controller.api.admin.dto.AdminTranslationDtos.TranslatePostRequest;
 import com.biliwind.blog.controller.api.admin.dto.AdminTranslationDtos.TranslatePostResult;
+import com.biliwind.blog.controller.api.admin.dto.AdminTranslationDtos.TranslateSeoResult;
 import com.biliwind.blog.controller.api.admin.dto.AdminTranslationDtos.SubmitTranslationTasksRequest;
 import com.biliwind.blog.controller.api.admin.dto.AdminTranslationDtos.TranslationBatchView;
 import com.biliwind.blog.controller.api.admin.dto.AdminTranslationDtos.TranslationPage;
@@ -109,6 +110,20 @@ public class AdminTranslationController {
             throw new BadRequestException("翻译请求不能为空");
         }
         return translationService.translatePost(id,
+                request.targetLanguage(),
+                request.sourceLanguage(),
+                Boolean.TRUE.equals(request.overwrite()));
+    }
+
+    @POST
+    @Path("/{id}/translate-seo")
+    @Blocking
+    @Operation(summary = "一键自动翻译文章 SEO 字段（标题、描述、关键词）")
+    public TranslateSeoResult translateSeo(@PathParam("id") Long id, TranslatePostRequest request) {
+        if (request == null) {
+            throw new BadRequestException("翻译请求不能为空");
+        }
+        return translationService.translateSeo(id,
                 request.targetLanguage(),
                 request.sourceLanguage(),
                 Boolean.TRUE.equals(request.overwrite()));

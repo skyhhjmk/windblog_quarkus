@@ -6,6 +6,7 @@ import com.biliwind.blog.common.helper.LanguageHelper;
 import com.biliwind.blog.common.helper.MarkdownParagraphHelper;
 import com.biliwind.blog.common.helper.PostHelper;
 import com.biliwind.blog.controller.api.admin.dto.AdminTranslationDtos.TranslatePostResult;
+import com.biliwind.blog.controller.api.admin.dto.AdminTranslationDtos.TranslateSeoResult;
 import com.biliwind.blog.controller.api.admin.dto.AdminTranslationDtos.TranslationItem;
 import com.biliwind.blog.controller.api.admin.dto.AdminTranslationDtos.TranslationPage;
 import com.biliwind.blog.context.AdminRequestContext;
@@ -57,6 +58,9 @@ public class AdminTranslationService {
 
     @Inject
     AiManager aiManager;
+
+    @Inject
+    ArticleTranslationEngine translationEngine;
 
     @Inject
     MediaManagementService mediaService;
@@ -162,16 +166,177 @@ public class AdminTranslationService {
     public TranslatePostResult translatePost(Long postId, String targetLanguage,
                                              String sourceLanguage, boolean overwrite,
                                              Long operatorId) {
+        return translatePost(postId, targetLanguage, sourceLanguage, overwrite, operatorId, null);
+    }
+
+    public TranslatePostResult translatePost(Long postId, String targetLanguage,
+                                             String sourceLanguage, boolean overwrite,
+                                             Long operatorId,
+                                             ArticleTranslationEngine.ProgressListener progressListener) {
         PreparedTranslation prepared = io.quarkus.narayana.jta.QuarkusTransaction
                 .requiringNew()
                 .call(() -> prepareTranslation(postId, targetLanguage, sourceLanguage, overwrite));
         if (prepared.skipped()) {
             return prepared.skippedResult();
         }
-        TranslatedFields translated = translatePrepared(prepared);
-        return io.quarkus.narayana.jta.QuarkusTransaction
+        String checkpointScope = checkpointScope(prepared);
+        TranslatedFields translated = translatePrepared(prepared, checkpointScope, progressListener);
+        TranslatePostResult saved = io.quarkus.narayana.jta.QuarkusTransaction
                 .requiringNew()
                 .call(() -> saveTranslation(prepared, translated, operatorId));
+        translationEngine.evictCheckpoint(checkpointScope);
+        return saved;
+    }
+
+    /**
+     * Translates only a post's SEO metadata fields (seoTitle, seoDescription,
+     * seoKeywords) without re-translating the article body.
+     */
+    public TranslateSeoResult translateSeo(Long postId, String targetLanguage,
+                                           String sourceLanguage, boolean overwrite) {
+        return translateSeo(postId, targetLanguage, sourceLanguage, overwrite, null);
+    }
+
+    public TranslateSeoResult translateSeo(Long postId, String targetLanguage,
+                                           String sourceLanguage, boolean overwrite,
+                                           Long operatorId) {
+        PreparedSeoTranslation prepared = io.quarkus.narayana.jta.QuarkusTransaction
+                .requiringNew()
+                .call(() -> prepareSeoTranslation(postId, targetLanguage, sourceLanguage, overwrite));
+        if (prepared.skipped()) {
+            return prepared.skippedResult();
+        }
+        String checkpointScope = "post:" + prepared.postId() + ":seo:"
+                + prepared.targetLanguage().toLowerCase(Locale.ROOT);
+        ArticleTranslationEngine.TranslationExecutionResult execution =
+                translationEngine.translateFields(
+                        prepared.sourceLanguage(),
+                        prepared.targetLanguage(),
+                        prepared.fieldsToTranslate(),
+                        prepared.sourceTitle(),
+                        checkpointScope,
+                        null);
+        AiResult aiResult = execution.aggregatedAiResult() != null
+                ? execution.aggregatedAiResult() : new AiResult();
+        Map<String, String> result = execution.fields() != null ? execution.fields() : Map.of();
+        TranslateSeoResult saved = io.quarkus.narayana.jta.QuarkusTransaction
+                .requiringNew()
+                .call(() -> saveSeoTranslation(prepared, result, aiResult, operatorId));
+        translationEngine.evictCheckpoint(checkpointScope);
+        return saved;
+    }
+
+    private PreparedSeoTranslation prepareSeoTranslation(Long postId, String targetLanguage,
+                                                         String sourceLanguage, boolean overwrite) {
+        Post post = postId == null ? null : Post.find("id = ?1 and deletedAt is null", postId).firstResult();
+        if (post == null) {
+            throw new NotFoundException("文章不存在");
+        }
+        String target = canonicalLanguage(normalizeLanguage(
+                targetLanguage == null || targetLanguage.isBlank() ? defaultTargetLanguage() : targetLanguage,
+                "targetLanguage"));
+        String source = resolveSourceLanguage(post, target, sourceLanguage);
+        if (target.equalsIgnoreCase(source)) {
+            throw new BadRequestException("源语言和目标语言不能相同");
+        }
+        Map<String, String> fieldsToTranslate = new LinkedHashMap<>();
+        addSeoFieldIfNeeded(fieldsToTranslate, "seoTitle", post.seoTitle, source, target, overwrite);
+        addSeoFieldIfNeeded(fieldsToTranslate, "seoDescription", post.seoDescription, source, target, overwrite);
+        addSeoFieldIfNeeded(fieldsToTranslate, "seoKeywords", post.seoKeywords, source, target, overwrite);
+        if (fieldsToTranslate.isEmpty()) {
+            boolean hasAnySource = hasNonBlank(post.seoTitle, source)
+                    || hasNonBlank(post.seoDescription, source)
+                    || hasNonBlank(post.seoKeywords, source);
+            String msg = hasAnySource ? "该文章目标语言 SEO 字段已存在" : "源语言暂无 SEO 字段可翻译";
+            TranslateSeoResult skipped = new TranslateSeoResult(post.id, post.slug, source, target,
+                    false, true, msg,
+                    LanguageHelper.lookupIgnoreCase(post.seoTitle, target),
+                    LanguageHelper.lookupIgnoreCase(post.seoDescription, target),
+                    LanguageHelper.lookupIgnoreCase(post.seoKeywords, target));
+            return new PreparedSeoTranslation(post.id, post.slug, source, target, post.version,
+                    null, Map.of(), true, skipped);
+        }
+        String sourceTitle = LanguageHelper.resolveLocalizedValue(post.title, source);
+        return new PreparedSeoTranslation(post.id, post.slug, source, target, post.version,
+                sourceTitle, fieldsToTranslate, false, null);
+    }
+
+    private TranslateSeoResult saveSeoTranslation(PreparedSeoTranslation prepared,
+                                                  Map<String, String> translated,
+                                                  AiResult aiResult,
+                                                  Long operatorId) {
+        Post post = Post.find("id = ?1 and deletedAt is null", prepared.postId()).firstResult();
+        if (post == null) {
+            throw new NotFoundException("文章不存在");
+        }
+        if (post.version == null || !post.version.equals(prepared.postVersion())) {
+            throw new com.biliwind.blog.common.exception.ConflictException(
+                    "文章在 SEO 翻译期间已被修改，请重试");
+        }
+        String targetKey = targetKeyForWrite(post, post.currentRevision, prepared.targetLanguage());
+        Map<String, String> nextSeoTitle = copyLocalized(post.seoTitle);
+        Map<String, String> nextSeoDescription = copyLocalized(post.seoDescription);
+        Map<String, String> nextSeoKeywords = copyLocalized(post.seoKeywords);
+        putIfPresent(nextSeoTitle, targetKey, translated.get("seoTitle"));
+        putIfPresent(nextSeoDescription, targetKey, translated.get("seoDescription"));
+        putIfPresent(nextSeoKeywords, targetKey, translated.get("seoKeywords"));
+        post.seoTitle = nextSeoTitle.isEmpty() ? null : nextSeoTitle;
+        post.seoDescription = nextSeoDescription.isEmpty() ? null : nextSeoDescription;
+        post.seoKeywords = nextSeoKeywords.isEmpty() ? null : nextSeoKeywords;
+        post.updatedAt = OffsetDateTime.now();
+
+        User operator = currentOperator(operatorId);
+        auditService.log("post", post.id, "ai_seo_translation_saved", null,
+                Map.of("sourceLanguage", prepared.sourceLanguage(),
+                        "targetLanguage", prepared.targetLanguage(),
+                        "fields", prepared.fieldsToTranslate().keySet().stream().toList()),
+                null, operator.id);
+        postAiMetadataService.record(post.id,
+                post.currentRevision == null ? null : post.currentRevision.id,
+                "translate_seo", aiResult,
+                post.status == PostStatus.PUBLISHED ? "PUBLISHED" : "DRAFT");
+        esSyncEvent.fire(new PostSyncedEvent(post.id));
+        adminPostEventService.broadcastPostUpdated(post, "AI_SEO_TRANSLATION");
+        return new TranslateSeoResult(post.id, post.slug, prepared.sourceLanguage(), prepared.targetLanguage(),
+                true, false, "SEO 字段已自动翻译并保存",
+                LanguageHelper.lookupIgnoreCase(post.seoTitle, targetKey),
+                LanguageHelper.lookupIgnoreCase(post.seoDescription, targetKey),
+                LanguageHelper.lookupIgnoreCase(post.seoKeywords, targetKey));
+    }
+
+    private static void addSeoFieldIfNeeded(Map<String, String> out, String key,
+                                            Map<String, String> map, String source,
+                                            String target, boolean overwrite) {
+        String sourceVal = LanguageHelper.lookupIgnoreCase(map, source);
+        if (sourceVal == null || sourceVal.isBlank()) {
+            return;
+        }
+        String targetVal = LanguageHelper.lookupIgnoreCase(map, target);
+        if (overwrite || targetVal == null || targetVal.isBlank()) {
+            out.put(key, sourceVal);
+        }
+    }
+
+    private static boolean hasNonBlank(Map<String, String> map, String lang) {
+        String value = LanguageHelper.lookupIgnoreCase(map, lang);
+        return value != null && !value.isBlank();
+    }
+
+    private record PreparedSeoTranslation(
+            Long postId,
+            String slug,
+            String sourceLanguage,
+            String targetLanguage,
+            Integer postVersion,
+            String sourceTitle,
+            Map<String, String> fieldsToTranslate,
+            boolean skipped,
+            TranslateSeoResult skippedResult) {
+    }
+
+    private static String checkpointScope(PreparedTranslation prepared) {
+        return "post:" + prepared.postId() + ":rev:" + prepared.revisionId()
+                + ":" + prepared.targetLanguage().toLowerCase(Locale.ROOT);
     }
 
     private PreparedTranslation prepareTranslation(Long postId, String targetLanguage,
@@ -254,10 +419,22 @@ public class AdminTranslationService {
                 sourceSeoTitle, sourceSeoDescription, sourceSeoKeywords, prepResult);
     }
 
-    private TranslatedFields translatePrepared(PreparedTranslation prepared) {
+    private TranslatedFields translatePrepared(
+            PreparedTranslation prepared,
+            String checkpointScope,
+            ArticleTranslationEngine.ProgressListener progressListener) {
         Map<String, String> fields = prepared.prepResult().fieldsToTranslate();
-        AiResult aiResult = requestTranslation(prepared.sourceLanguage(), prepared.targetLanguage(), fields);
-        Map<String, String> result = aiResult.contents != null ? aiResult.contents : Map.of();
+        ArticleTranslationEngine.TranslationExecutionResult execution =
+                translationEngine.translateFields(
+                        prepared.sourceLanguage(),
+                        prepared.targetLanguage(),
+                        fields,
+                        prepared.sourceTitle(),
+                        checkpointScope,
+                        progressListener);
+        AiResult aiResult = execution.aggregatedAiResult() != null
+                ? execution.aggregatedAiResult() : new AiResult();
+        Map<String, String> result = execution.fields() != null ? execution.fields() : Map.of();
 
         String translatedTitle = result.get("title");
         if (translatedTitle == null || translatedTitle.isBlank()) {
@@ -520,7 +697,7 @@ public class AdminTranslationService {
                 return key;
             }
         }
-        if (revision.contentMarkdown != null) {
+        if (revision != null && revision.contentMarkdown != null) {
             for (String key : revision.contentMarkdown.keySet()) {
                 if (key != null && key.equalsIgnoreCase(target)) {
                     return key;

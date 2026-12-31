@@ -125,6 +125,115 @@ class AiCallExecutorTest {
         assertEquals(List.of("topic", "topic"), recorded);
     }
 
+    @Test
+    void translatesUsingStreamingEndpointAndExtractsUsage() {
+        AiProviderConfig config = provider(1L, "stream-tr", "STREAM_TR", AiConfigType.PROVIDER);
+        List<AiProviderRequest> seen = new CopyOnWriteArrayList<>();
+        AiService streamTranslator = new AiService() {
+            @Override
+            public boolean supports(AiProviderConfig cfg) {
+                return true;
+            }
+
+            @Override
+            public CompletionStage<AiResult> complete(AiProviderConfig cfg, AiProviderRequest request) {
+                return CompletableFuture.failedFuture(new AssertionError("应优先走流式翻译"));
+            }
+
+            @Override
+            public Multi<String> stream(AiProviderConfig cfg, AiProviderRequest request) {
+                seen.add(request);
+                return Multi.createFrom().items(
+                        "{\"type\":\"content\",\"content\":\"{\\\"title\\\":\"}",
+                        "{\"type\":\"content\",\"content\":\"\\\"Hello\\\"}\"}",
+                        "{\"type\":\"usage\",\"promptTokens\":12,\"completionTokens\":8,\"totalTokens\":20}");
+            }
+        };
+
+        AiCallExecutor executor = executor(List.of(config), Map.of("STREAM_TR", streamTranslator),
+                new CopyOnWriteArrayList<>(), Map.of(1L, config));
+        AiResult result = executor.call(AiCallRequest.translate("zh-cn", "en-US",
+                        Map.of("title", "你好"), "prompt"))
+                .toCompletableFuture().join();
+
+        assertEquals(1, seen.size());
+        assertTrue(seen.get(0).stream());
+        assertTrue(seen.get(0).jsonResponse());
+        assertEquals("Hello", result.contents.get("title"));
+        assertEquals(12, result.inputTokens);
+        assertEquals(8, result.outputTokens);
+        assertEquals(20, result.totalTokens);
+    }
+
+    @Test
+    void detectsTruncatedTranslationStream() {
+        AiProviderConfig config = provider(1L, "trunc", "TRUNC", AiConfigType.PROVIDER);
+        AiService truncatedService = new AiService() {
+            @Override
+            public boolean supports(AiProviderConfig cfg) {
+                return true;
+            }
+
+            @Override
+            public CompletionStage<AiResult> complete(AiProviderConfig cfg, AiProviderRequest request) {
+                return CompletableFuture.failedFuture(new UnsupportedOperationException());
+            }
+
+            @Override
+            public Multi<String> stream(AiProviderConfig cfg, AiProviderRequest request) {
+                return Multi.createFrom().items(
+                        "{\"type\":\"content\",\"content\":\"{\\\"title\\\":\\\"Hel\"}",
+                        "{\"type\":\"meta\",\"finishReason\":\"length\"}");
+            }
+        };
+
+        AiCallExecutor executor = executor(List.of(config), Map.of("TRUNC", truncatedService),
+                new CopyOnWriteArrayList<>(), Map.of(1L, config));
+
+        java.util.concurrent.CompletionException thrown =
+                org.junit.jupiter.api.Assertions.assertThrows(
+                        java.util.concurrent.CompletionException.class,
+                        () -> executor.call(AiCallRequest.translate("zh-cn", "en-US",
+                                        Map.of("title", "你好"), "prompt"))
+                                .toCompletableFuture().join());
+        assertTrue(thrown.getCause() instanceof AiTranslationTruncatedException);
+    }
+
+    @Test
+    void failsOverPollingNodeOnStreamErrorEnvelope() {
+        AiProviderConfig group = provider(99L, "group", "GROUP", AiConfigType.POLLING_GROUP);
+        group.config = "{\"nodes\":[{\"id\":11},{\"id\":12}]}";
+        AiProviderConfig first = provider(11L, "node-1", "ERR_NODE", AiConfigType.PROVIDER);
+        AiProviderConfig second = provider(12L, "node-2", "OK_NODE", AiConfigType.PROVIDER);
+
+        Map<String, AiService> services = new HashMap<>();
+        services.put("ERR_NODE", new AiService() {
+            @Override
+            public boolean supports(AiProviderConfig cfg) {
+                return true;
+            }
+
+            @Override
+            public CompletionStage<AiResult> complete(AiProviderConfig cfg, AiProviderRequest request) {
+                return CompletableFuture.failedFuture(new UnsupportedOperationException());
+            }
+
+            @Override
+            public Multi<String> stream(AiProviderConfig cfg, AiProviderRequest request) {
+                return Multi.createFrom().item("{\"type\":\"error\",\"content\":\"upstream boom\"}");
+            }
+        });
+        services.put("OK_NODE", translationService("{\"title\":\"recovered\"}"));
+
+        AiCallExecutor executor = executor(List.of(group), services,
+                new CopyOnWriteArrayList<>(), Map.of(11L, first, 12L, second));
+        AiResult result = executor.call(AiCallRequest.translate("zh-cn", "en-US",
+                        Map.of("title", "你好"), "prompt"))
+                .toCompletableFuture().join();
+
+        assertEquals("recovered", result.contents.get("title"));
+    }
+
     private static AiCallExecutor executor(List<AiProviderConfig> configs,
                                            Map<String, AiService> services,
                                            List<String> recorded,

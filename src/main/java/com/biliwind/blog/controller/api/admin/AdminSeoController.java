@@ -21,6 +21,7 @@ public class AdminSeoController {
     @Inject GoogleSearchConsoleService gsc;
     @Inject EntityManager em;
     @Inject SeoAiService ai;
+    @Inject PostAutoSeoService autoSeo;
     @Inject AuditService auditLog;
 
     @GET @Path("/redirects")
@@ -126,6 +127,22 @@ public class AdminSeoController {
         return ai.suggest(post(id), language(language));
     }
 
+    @POST @Path("/posts/{id}/generate")
+    @io.smallrye.common.annotation.Blocking
+    public PostAutoSeoService.AutoSeoResult generate(
+            @PathParam("id") Long id,
+            @QueryParam("language") String language,
+            @QueryParam("overwrite") @DefaultValue("false") boolean overwrite) {
+        return autoSeo.generateForPost(id, language, overwrite);
+    }
+
+    @POST @Path("/generate-batch")
+    @io.smallrye.common.annotation.Blocking
+    public PostAutoSeoService.AutoSeoBatchResult generateBatch(GenerateSeoBatchRequest request) {
+        if (request == null) throw new BadRequestException("请求不能为空");
+        return autoSeo.generateBatch(request.postIds(), request.language(), Boolean.TRUE.equals(request.overwrite()));
+    }
+
     @GET @Path("/gsc")
     public Map<String, Object> gscStatus() { return gsc.status(); }
 
@@ -150,4 +167,5 @@ public class AdminSeoController {
         return post;
     }
     public record RedirectRequest(Long id, String source, String target, int status, boolean enabled) {}
+    public record GenerateSeoBatchRequest(List<Long> postIds, String language, Boolean overwrite) {}
 }

@@ -312,9 +312,9 @@ class PublicSeoPagesTest {
     }
 
     @Test
-    void sitemapIndexIncludesTheLinkShard() {
+    void sitemapIndexExcludesTheLinkShard() {
         given().get("/sitemap.xml").then().statusCode(200)
-                .body(containsString("/sitemap-links-1.xml"));
+                .body(not(containsString("/sitemap-links-")));
     }
 
     @Test
@@ -435,9 +435,14 @@ class PublicSeoPagesTest {
     }
 
     @Test
-    void linkInterstitialIsNoindex() {
+    void linkPagesAreNoindexAndNofollow() {
         given().get("/link/go/missing-token").then()
-                .header("X-Robots-Tag", "noindex,follow");
+                .header("X-Robots-Tag", "noindex,nofollow");
+        given().get("/link").then().statusCode(200)
+                .header("X-Robots-Tag", "noindex,nofollow")
+                .body(containsString("<meta name=\"robots\" content=\"noindex,nofollow\""));
+        given().get("/zh-cn/link").then().statusCode(200)
+                .header("X-Robots-Tag", "noindex,nofollow");
     }
 
     @Test

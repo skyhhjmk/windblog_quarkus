@@ -1,4 +1,4 @@
-﻿<div id="pjax-content-root" data-seeray-layout-version="windblog-pjax-v1" data-page-title="{pageTitle ?: '资源详情'}">
+﻿<div id="pjax-content-root" data-seeray-layout-version="windblog-pjax-v1" data-page-title="{pageTitle ?: i18n.t('link.detail.suffix')}">
 {#if pjaxRequest}
 <template id="pjax-head-metadata">
 {#include fragments/head-metadata.html /}
@@ -18,11 +18,11 @@
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
                         </svg>
-                        返回列表
+                        {i18n.t('link.detail.back')}
                     </a>
                 </div>
                 <div class="flex items-center gap-3">
-                    <span class="meta-mono text-accent">资源</span>
+                    <span class="meta-mono text-accent">{i18n.t('link.detail.badge')}</span>
                     <span class="w-8 h-[1px] bg-accent/30"></span>
                 </div>
             </div>
@@ -53,7 +53,7 @@
                         </a>
                         {#if link.type}
                             <div class="mt-3">
-                                <span class="tag-pill">{link.type.description}</span>
+                                <span class="tag-pill">{i18n.t(link.type.labelKey)}</span>
                             </div>
                         {/if}
                     </div>
@@ -63,7 +63,7 @@
 
         {#if link.description}
             <div class="space-y-4">
-                <h2 class="text-xl font-bold text-main">简介</h2>
+                <h2 class="text-xl font-bold text-main">{i18n.t('link.detail.summary')}</h2>
                 <div class="card p-6">
                     <p class="text-body leading-relaxed">{link.description}</p>
                 </div>
@@ -72,7 +72,7 @@
 
         {#if link.content}
             <div class="space-y-4">
-                <h2 class="text-xl font-bold text-main">详细内容</h2>
+                <h2 class="text-xl font-bold text-main">{i18n.t('link.detail.content')}</h2>
                 <div class="card p-6 prose prose-invert max-w-none">
                     {link.content.raw}
                 </div>
@@ -91,7 +91,7 @@
                     {/if}
                 </div>
                 <a href="{link.url}" target="{link.target ?: '_blank'}" class="btn-action-primary px-8 py-2.5">
-                    访问资源
+                    {i18n.t('link.detail.visit')}
                     <svg class="w-4 h-4 ml-2 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                               d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/>
@@ -102,7 +102,7 @@
 
         {#if link.email || link.callbackUrl || link.note}
             <div class="space-y-4">
-                <h2 class="text-xl font-bold text-main">联系信息</h2>
+                <h2 class="text-xl font-bold text-main">{i18n.t('link.detail.contact')}</h2>
                 <div class="card p-6 space-y-3">
                     {#if link.email}
                         <div class="flex items-center gap-3">

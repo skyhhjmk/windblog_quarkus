@@ -199,4 +199,46 @@ class AiHttpClientHelperTest {
         assertTrue(headers.firstValue("X-Empty").isEmpty());
         assertEquals(1, headers.map().size());
     }
+
+    @Test
+    void shouldExtractJsonObjectFromFencedAndProseWrappedResponses() {
+        assertEquals("{\"title\":\"ok\"}",
+                AiJson.extractJsonObject("```json\n{\"title\":\"ok\"}\n```"));
+        assertEquals("{\"title\":\"ok\"}",
+                AiJson.extractJsonObject("Here is the result:\n{\"title\":\"ok\"}\nDone."));
+        assertEquals("", AiJson.extractJsonObject("   "));
+    }
+
+    @Test
+    void shouldDecodeProgressiveUtf8StreamLinesAcrossSplitMultiByteCharacters() throws Exception {
+        java.util.List<String> lines = new java.util.ArrayList<>();
+        AiPinnedHttpClient.ProgressiveLineEntityConsumer consumer =
+                new AiPinnedHttpClient.ProgressiveLineEntityConsumer(1024, 256, lines::add);
+        consumer.setStatusCode(200);
+
+        byte[] full = "data: {\"content\":\"你好\"}\r\ndata: {\"content\":\"世界\"}".getBytes(StandardCharsets.UTF_8);
+        // Split right inside a 3-byte UTF-8 sequence of '你'
+        int split = 18;
+        consumer.data(ByteBuffer.wrap(full, 0, split), false);
+        assertEquals(0, lines.size(), "Incomplete line must not emit before newline");
+
+        consumer.data(ByteBuffer.wrap(full, split, full.length - split), true);
+        assertEquals(List.of("data: {\"content\":\"你好\"}", "data: {\"content\":\"世界\"}"), lines);
+    }
+
+    @Test
+    void shouldCaptureErrorBodyWithoutCallingLineConsumerForHttpErrors() throws Exception {
+        java.util.List<String> lines = new java.util.ArrayList<>();
+        AiPinnedHttpClient.ProgressiveLineEntityConsumer consumer =
+                new AiPinnedHttpClient.ProgressiveLineEntityConsumer(1024, 64, lines::add);
+        consumer.setStatusCode(429);
+
+        byte[] err = "{\"error\":\"rate limit\"}".getBytes(StandardCharsets.UTF_8);
+        consumer.data(ByteBuffer.wrap(err), true);
+        AiPinnedHttpClient.StreamLinesResult result = consumer.generateContent();
+
+        assertEquals(429, result.statusCode());
+        assertEquals("{\"error\":\"rate limit\"}", result.errorBody());
+        assertTrue(lines.isEmpty());
+    }
 }

@@ -14,4 +14,24 @@ public final class AiJson {
         }
         return text;
     }
+
+    /**
+     * Extracts the outer JSON object substring after stripping Markdown code
+     * fences, tolerating accidental leading or trailing prose.
+     */
+    public static String extractJsonObject(String raw) {
+        String cleaned = clean(raw);
+        if (cleaned.isEmpty()) {
+            return "";
+        }
+        if (cleaned.startsWith("{") && cleaned.endsWith("}")) {
+            return cleaned;
+        }
+        int start = cleaned.indexOf('{');
+        int end = cleaned.lastIndexOf('}');
+        if (start >= 0 && end > start) {
+            return cleaned.substring(start, end + 1);
+        }
+        return cleaned;
+    }
 }

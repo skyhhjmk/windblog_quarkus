@@ -38,7 +38,9 @@ public final class AiStreamText {
                     if (node.has("type") && ("ping".equalsIgnoreCase(node.path("type").asText())
                             || "start".equalsIgnoreCase(node.path("type").asText())
                             || "reasoning".equalsIgnoreCase(node.path("type").asText())
-                            || "heartbeat".equalsIgnoreCase(node.path("type").asText()))) {
+                            || "heartbeat".equalsIgnoreCase(node.path("type").asText())
+                            || "usage".equalsIgnoreCase(node.path("type").asText())
+                            || "meta".equalsIgnoreCase(node.path("type").asText()))) {
                         continue;
                     }
                     if (node.has("content") && node.get("content").isTextual()) {

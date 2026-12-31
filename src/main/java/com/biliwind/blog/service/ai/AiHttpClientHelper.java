@@ -24,6 +24,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Flow;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 
 /**
  * AI 专用 HTTP 客户端服务类。
@@ -36,6 +37,8 @@ public class AiHttpClientHelper {
     // 设置连接超时与默认 AI 响应超时（默认 300 秒，避免长文翻译等慢请求超时）
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(60);
     private static final Duration DEFAULT_AI_TIMEOUT = Duration.ofSeconds(300);
+    private static final Duration DEFAULT_STREAM_IDLE_TIMEOUT = Duration.ofSeconds(90);
+    private static final Duration MIN_STREAM_IDLE_TIMEOUT = Duration.ofSeconds(10);
     private static final int MAX_NON_STREAM_RESPONSE_BYTES = 8 * 1024 * 1024;
 
     public static Duration getAiTimeout() {
@@ -45,6 +48,18 @@ public class AiHttpClientHelper {
                     .orElse(DEFAULT_AI_TIMEOUT);
         } catch (Exception e) {
             return DEFAULT_AI_TIMEOUT;
+        }
+    }
+
+    public static Duration getStreamIdleTimeout() {
+        try {
+            Duration configured = ConfigProvider.getConfig()
+                    .getOptionalValue("windblog.ai.stream-idle-timeout", Duration.class)
+                    .orElse(DEFAULT_STREAM_IDLE_TIMEOUT);
+            return configured.compareTo(MIN_STREAM_IDLE_TIMEOUT) < 0
+                    ? MIN_STREAM_IDLE_TIMEOUT : configured;
+        } catch (Exception e) {
+            return DEFAULT_STREAM_IDLE_TIMEOUT;
         }
     }
 
@@ -180,6 +195,16 @@ public class AiHttpClientHelper {
             validateRequest(request);
         }
         return client.sendAsync(request, bodyHandler);
+    }
+
+    static CompletableFuture<AiPinnedHttpClient.StreamLinesResult> sendStreamLines(
+            AiPinnedHttpClient client,
+            HttpRequest request,
+            Consumer<String> onLine) {
+        if (!client.isDirect()) {
+            validateRequest(request);
+        }
+        return client.sendStreamLines(request, onLine);
     }
 
     /** 保留测试和旧调用方使用 JDK 客户端时的输入校验契约。 */

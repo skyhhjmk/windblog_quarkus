@@ -54,6 +54,33 @@ public class MockAiService implements AiService {
     public Multi<String> stream(com.biliwind.blog.model.AiProviderConfig config,
                                 AiProviderRequest request) {
         java.util.List<String> items = new java.util.ArrayList<>();
+        if (request.jsonResponse()) {
+            String prompt = request.prompt() == null ? "" : request.prompt();
+            String text = "moderate".equals(request.operation())
+                    ? moderationJson(prompt) : translationJson(prompt);
+            int len = text.length();
+            if (len <= 2) {
+                items.add(chunk("content", text));
+            } else {
+                int cut1 = Math.max(1, len / 3);
+                int cut2 = Math.max(cut1 + 1, (len * 2) / 3);
+                items.add(chunk("content", text.substring(0, cut1)));
+                items.add(chunk("content", text.substring(cut1, cut2)));
+                items.add(chunk("content", text.substring(cut2)));
+            }
+            int promptTokens = Math.max(1, prompt.length() / 4);
+            int completionTokens = Math.max(1, len / 4);
+            try {
+                items.add(objectMapper.writeValueAsString(Map.of(
+                        "type", "usage",
+                        "promptTokens", promptTokens,
+                        "completionTokens", completionTokens,
+                        "totalTokens", promptTokens + completionTokens)));
+            } catch (Exception exception) {
+                throw new IllegalStateException("Mock AI 响应编码失败", exception);
+            }
+            return Multi.createFrom().iterable(items);
+        }
         if (Boolean.TRUE.equals(request.enableDeepThinking())) {
             String effort = request.reasoningEffort();
             String reasoning = (effort != null && !effort.isBlank())

@@ -42,7 +42,7 @@ public class StaticResourceBundleService {
     private static final Path DEV_SOURCE_RESOURCES_DIR = Path.of("src/main/resources/META-INF/resources");
 
     private static final String ROOT_STATIC_FILES_REGEX =
-            "^/(sw\\.js|favicon\\.png|favicon\\.svg|baidu_verify_codeva-J7gXfQgEla\\.html)$";
+            "^/(sw\\.js|favicon\\.png|favicon\\.svg|baidu_verify_codeva-J7gXfQgEla\\.html|app-ads\\.txt)$";
 
     private static volatile Path activeResourcesDir;
 

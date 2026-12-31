@@ -56,6 +56,19 @@ public final class AdminTranslationDtos {
             String contentMarkdown) {
     }
 
+    public record TranslateSeoResult(
+            Long postId,
+            String slug,
+            String sourceLanguage,
+            String targetLanguage,
+            boolean translated,
+            boolean skipped,
+            String message,
+            String seoTitle,
+            String seoDescription,
+            String seoKeywords) {
+    }
+
     public record BatchTranslateRequest(
             List<Long> postIds,
             String targetLanguage,

@@ -214,18 +214,20 @@ public class AiCallExecutor {
             return CompletableFuture.failedFuture(
                     new RuntimeException("轮询组中所有节点调用失败或没有可用节点"));
         }
-        return tryNode(nodes, 0, request);
+        return tryNode(nodes, 0, request, null);
     }
 
     private CompletionStage<AiResult> tryNode(List<AiProviderConfig> nodes, int index,
-                                              AiCallRequest request) {
+                                              AiCallRequest request, Throwable lastError) {
         if (index >= nodes.size()) {
-            return CompletableFuture.failedFuture(new RuntimeException("轮询组中所有节点调用失败"));
+            String detail = lastError == null ? "" : ": " + safeMessage(lastError);
+            return CompletableFuture.failedFuture(
+                    new RuntimeException("轮询组中所有节点调用失败" + detail, lastError));
         }
         AiProviderConfig node = nodes.get(index);
         return executeProvider(node, request).exceptionallyCompose(error -> {
             log.warn("轮询节点 {} 调用失败: {}", node.name, safeMessage(error));
-            return tryNode(nodes, index + 1, request);
+            return tryNode(nodes, index + 1, request, unwrapCause(error));
         });
     }
 
@@ -356,8 +358,111 @@ public class AiCallExecutor {
             return CompletableFuture.failedFuture(exception);
         }
         Set<String> fields = request.structuredValues().keySet();
-        return service.complete(config, AiProviderRequest.json("translate", prompt))
+        AiProviderRequest streamRequest = AiProviderRequest.jsonStream(
+                "translate", TranslationPrompt.SYSTEM_PROMPT, prompt);
+        CompletionStage<AiResult> stage;
+        try {
+            stage = service.stream(config, streamRequest)
+                    .ifNoItem().after(AiHttpClientHelper.getStreamIdleTimeout())
+                    .failWith(() -> new AiStreamTimeoutException(
+                            "AI 翻译流式响应超时（长时间未收到新内容）"))
+                    .collect().asList()
+                    .subscribeAsCompletionStage()
+                    .thenApply(chunks -> assembleStreamResult(chunks, prompt));
+        } catch (UnsupportedOperationException unsupported) {
+            stage = service.complete(config, AiProviderRequest.json("translate", prompt));
+        }
+        return stage.exceptionallyCompose(error -> {
+                    Throwable cause = unwrapCause(error);
+                    if (cause instanceof UnsupportedOperationException) {
+                        return service.complete(config, AiProviderRequest.json("translate", prompt));
+                    }
+                    return CompletableFuture.failedFuture(cause);
+                })
                 .thenApply(result -> parseTranslation(result, fields));
+    }
+
+    private AiResult assembleStreamResult(List<String> chunks, String prompt) {
+        StringBuilder text = new StringBuilder();
+        int promptTokens = 0;
+        int completionTokens = 0;
+        int totalTokens = 0;
+        boolean hasUsage = false;
+        boolean truncated = false;
+
+        if (chunks != null) {
+            for (String chunk : chunks) {
+                if (chunk == null || chunk.isBlank()) {
+                    continue;
+                }
+                String value = chunk.trim();
+                if (value.startsWith("data:")) {
+                    value = value.substring(5).trim();
+                }
+                if (value.isEmpty() || "[DONE]".equals(value)) {
+                    continue;
+                }
+                if (value.startsWith("{")) {
+                    try {
+                        JsonNode node = objectMapper.readTree(value);
+                        String type = node.path("type").asText("");
+                        if ("error".equalsIgnoreCase(type)) {
+                            throw new IllegalStateException(
+                                    node.path("content").asText("AI 提供商返回错误"));
+                        }
+                        if ("usage".equalsIgnoreCase(type)) {
+                            promptTokens = node.path("promptTokens").asInt(promptTokens);
+                            completionTokens = node.path("completionTokens").asInt(completionTokens);
+                            totalTokens = node.path("totalTokens").asInt(promptTokens + completionTokens);
+                            hasUsage = hasUsage || promptTokens > 0 || completionTokens > 0 || totalTokens > 0;
+                            continue;
+                        }
+                        if ("meta".equalsIgnoreCase(type)) {
+                            if ("length".equalsIgnoreCase(node.path("finishReason").asText(""))) {
+                                truncated = true;
+                            }
+                            continue;
+                        }
+                        if ("ping".equalsIgnoreCase(type)
+                                || "start".equalsIgnoreCase(type)
+                                || "reasoning".equalsIgnoreCase(type)
+                                || "heartbeat".equalsIgnoreCase(type)) {
+                            continue;
+                        }
+                        if (node.has("content") && node.get("content").isTextual()) {
+                            text.append(node.get("content").asText());
+                            continue;
+                        }
+                        if (node.has("text") && node.get("text").isTextual()) {
+                            text.append(node.get("text").asText());
+                            continue;
+                        }
+                    } catch (IllegalStateException exception) {
+                        throw exception;
+                    } catch (Exception ignored) {
+                        // Not a JSON envelope: keep raw chunk below.
+                    }
+                }
+                text.append(value);
+            }
+        }
+
+        if (truncated) {
+            throw new AiTranslationTruncatedException("AI 翻译输出被截断（达到模型最大输出长度限制）");
+        }
+        String joined = text.toString().trim();
+        AiResult result = new AiResult();
+        result.contents.put("text", joined);
+        result.rawResponse = joined;
+        if (hasUsage) {
+            result.addUsage(promptTokens, completionTokens,
+                    totalTokens > 0 ? totalTokens : promptTokens + completionTokens);
+        } else {
+            int estPrompt = Math.max(1, (prompt == null ? 0 : prompt.length()) / 4);
+            int estCompletion = Math.max(1, joined.length() / 4);
+            result.addUsage(estPrompt, estCompletion, estPrompt + estCompletion);
+        }
+        return result;
     }
 
     private CompletionStage<AiResult> moderate(AiService service, AiProviderConfig config,
@@ -385,18 +490,24 @@ public class AiCallExecutor {
     }
 
     private AiResult parseTranslation(AiResult providerResult, Set<String> fields) {
-        String text = AiJson.clean(textOf(providerResult));
+        String text = AiJson.extractJsonObject(textOf(providerResult));
+        if (text.isBlank()) {
+            throw new AiTranslationTruncatedException("AI 翻译返回内容为空");
+        }
         JsonNode translated;
         try {
             translated = objectMapper.readTree(text);
         } catch (Exception exception) {
-            throw new IllegalStateException("解析 AI 翻译响应失败", exception);
+            throw new AiTranslationTruncatedException("解析 AI 翻译响应失败（可能因输出过长被截断）", exception);
+        }
+        if (translated == null || !translated.isObject()) {
+            throw new AiTranslationTruncatedException("AI 翻译响应不是有效的 JSON 对象");
         }
         AiResult result = new AiResult();
         for (String field : fields) {
             JsonNode value = translated.get(field);
             if (value == null || !value.isTextual()) {
-                throw new IllegalStateException("AI 翻译结果缺少字段: " + field);
+                throw new AiTranslationTruncatedException("AI 翻译结果缺少字段: " + field);
             }
             result.contents.put(field, value.asText());
         }
@@ -404,6 +515,16 @@ public class AiCallExecutor {
                 providerResult.totalTokens);
         result.rawResponse = providerResult.rawResponse;
         return result;
+    }
+
+    private static Throwable unwrapCause(Throwable error) {
+        Throwable cause = error;
+        while ((cause instanceof java.util.concurrent.CompletionException
+                || cause instanceof java.util.concurrent.ExecutionException)
+                && cause.getCause() != null) {
+            cause = cause.getCause();
+        }
+        return cause;
     }
 
     private AiResult parseModeration(AiResult providerResult) {
