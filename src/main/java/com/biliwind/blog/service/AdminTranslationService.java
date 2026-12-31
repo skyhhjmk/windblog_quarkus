@@ -381,14 +381,17 @@ public class AdminTranslationService {
             }
         }
 
-        if (alreadyTranslated && !overwrite && !isOutdated) {
+        String source = resolveSourceLanguage(post, target, sourceLanguage);
+        String sourceAiSummary = LanguageHelper.lookupIgnoreCase(post.aiSummary, source);
+        boolean aiSummaryMissing = sourceAiSummary != null && !sourceAiSummary.isBlank()
+                && !hasNonBlank(post.aiSummary, target);
+        if (alreadyTranslated && !overwrite && !isOutdated && !aiSummaryMissing) {
             return new PreparedTranslation(post.id, post.slug, null, target,
                     revision.id, revision.revisionNumber, post.version, true,
                     "该文章已存在最新目标语言译本", published,
-                    null, null, null, null, null, null, null);
+                    null, null, null, null, null, null, null, false, null);
         }
 
-        String source = resolveSourceLanguage(post, target, sourceLanguage);
         String sourceKey = findLanguageKey(revision.contentMarkdown, source);
         String sourceTitle = LanguageHelper.resolveLocalizedValue(post.title, source);
         String sourceSummary = post.summary == null ? null
@@ -407,6 +410,9 @@ public class AdminTranslationService {
             throw new BadRequestException("源语言和目标语言不能相同");
         }
 
+        boolean translateAiSummary = sourceAiSummary != null && !sourceAiSummary.isBlank()
+                && (overwrite || aiSummaryMissing);
+
         MarkdownParagraphHelper.IncrementalPrepResult prepResult =
                 MarkdownParagraphHelper.prepareTranslationFields(
                         source, target, sourceTitle, sourceSummary == null ? "" : sourceSummary,
@@ -415,15 +421,20 @@ public class AdminTranslationService {
 
         return new PreparedTranslation(post.id, post.slug, source, target,
                 revision.id, revision.revisionNumber, post.version, false, null, published,
-                sourceTitle, sourceSummary == null ? "" : sourceSummary, sourceContent,
-                sourceSeoTitle, sourceSeoDescription, sourceSeoKeywords, prepResult);
+                sourceTitle, sourceSummary == null ? "" : sourceSummary, sourceAiSummary,
+                sourceContent, sourceSeoTitle, sourceSeoDescription, sourceSeoKeywords,
+                translateAiSummary, prepResult);
     }
 
     private TranslatedFields translatePrepared(
             PreparedTranslation prepared,
             String checkpointScope,
             ArticleTranslationEngine.ProgressListener progressListener) {
-        Map<String, String> fields = prepared.prepResult().fieldsToTranslate();
+        Map<String, String> fields = new LinkedHashMap<>(prepared.prepResult().fieldsToTranslate());
+        if (prepared.translateAiSummary() && prepared.sourceAiSummary() != null
+                && !prepared.sourceAiSummary().isBlank()) {
+            fields.put("aiSummary", prepared.sourceAiSummary());
+        }
         ArticleTranslationEngine.TranslationExecutionResult execution =
                 translationEngine.translateFields(
                         prepared.sourceLanguage(),
@@ -444,6 +455,7 @@ public class AdminTranslationService {
         if (translatedSummary == null) {
             translatedSummary = "";
         }
+        String translatedAiSummary = result.get("aiSummary");
         String translatedSeoTitle = result.get("seoTitle");
         String translatedSeoDescription = result.get("seoDescription");
         String translatedSeoKeywords = result.get("seoKeywords");
@@ -461,8 +473,9 @@ public class AdminTranslationService {
         );
         String translatedContent = MarkdownParagraphHelper.assembleMarkdown(updatedMeta.paragraphs());
 
-        return new TranslatedFields(translatedTitle, translatedSummary, translatedContent,
-                translatedSeoTitle, translatedSeoDescription, translatedSeoKeywords, updatedMeta, aiResult);
+        return new TranslatedFields(translatedTitle, translatedSummary, translatedAiSummary,
+                translatedContent, translatedSeoTitle, translatedSeoDescription, translatedSeoKeywords,
+                updatedMeta, aiResult);
     }
 
     private TranslatePostResult saveTranslation(PreparedTranslation prepared,
@@ -486,6 +499,8 @@ public class AdminTranslationService {
         if (!translated.summary().isBlank()) {
             nextSummary.put(targetKey, translated.summary());
         }
+        Map<String, String> nextAiSummary = copyLocalized(post.aiSummary);
+        putIfPresent(nextAiSummary, targetKey, translated.aiSummary());
         Map<String, String> nextContent = new LinkedHashMap<>(revision.contentMarkdown);
         nextContent.put(targetKey, translated.contentMarkdown());
         nextContent = PostHelper.injectBlockIds(nextContent);
@@ -523,6 +538,7 @@ public class AdminTranslationService {
         }
         post.title = nextTitle;
         post.summary = nextSummary;
+        post.aiSummary = nextAiSummary.isEmpty() ? null : nextAiSummary;
         post.seoTitle = nextSeoTitle.isEmpty() ? null : nextSeoTitle;
         post.seoDescription = nextSeoDescription.isEmpty() ? null : nextSeoDescription;
         post.seoKeywords = nextSeoKeywords.isEmpty() ? null : nextSeoKeywords;
@@ -551,9 +567,11 @@ public class AdminTranslationService {
                                        String targetLanguage, Long revisionId, int revisionNumber,
                                        Integer postVersion,
                                        boolean skipped, String skipMessage, boolean published,
-                                       String sourceTitle, String sourceSummary, String sourceContent,
+                                       String sourceTitle, String sourceSummary, String sourceAiSummary,
+                                       String sourceContent,
                                        String sourceSeoTitle, String sourceSeoDescription,
                                        String sourceSeoKeywords,
+                                       boolean translateAiSummary,
                                        MarkdownParagraphHelper.IncrementalPrepResult prepResult) {
         TranslatePostResult skippedResult() {
             return new TranslatePostResult(postId, slug, null, targetLanguage, false, true,
@@ -561,7 +579,8 @@ public class AdminTranslationService {
         }
     }
 
-    private record TranslatedFields(String title, String summary, String contentMarkdown,
+    private record TranslatedFields(String title, String summary, String aiSummary,
+                                    String contentMarkdown,
                                     String seoTitle, String seoDescription, String seoKeywords,
                                     ParagraphTranslationMeta updatedMeta,
                                     AiResult aiResult) {

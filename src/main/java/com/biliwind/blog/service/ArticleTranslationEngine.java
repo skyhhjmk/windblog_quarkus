@@ -58,7 +58,7 @@ public class ArticleTranslationEngine {
     private static final Logger log = LoggerFactory.getLogger(ArticleTranslationEngine.class);
 
     private static final Set<String> METADATA_KEYS = Set.of(
-            "title", "summary", "seoTitle", "seoDescription", "seoKeywords");
+            "title", "summary", "aiSummary", "seoTitle", "seoDescription", "seoKeywords");
 
     private static final Pattern FENCED_CODE_ONLY = Pattern.compile(
             "^(`{3,}|~{3,})[^\\n]*\\n[\\s\\S]*\\n\\1\\s*$");
